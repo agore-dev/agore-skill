@@ -1,0 +1,104 @@
+---
+title: Architecture
+description: The package map of the repository and the data flow through the CLI.
+---
+
+## Repository layout
+
+<FileTree title="agore-skill">
+  <FileTree.Folder name="cmd/agore-skill" note="entry point">
+    <FileTree.File name="main.go" />
+  </FileTree.Folder>
+  <FileTree.Folder name="internal" note="the eight packages of the CLI" />
+  <FileTree.Folder name="docs" note="the Fumadocs documentation site" />
+  <FileTree.Folder name="scripts" note="coverage, e2e and act helper scripts" />
+  <FileTree.Folder name=".github" note="workflows, act environment, dependabot, templates" />
+  <FileTree.File name="mise.toml" note="pinned toolchain and task definitions" />
+  <FileTree.File name=".goreleaser.yaml" note="the CLI binary release configuration" />
+</FileTree>
+
+## Entry point
+
+`cmd/agore-skill/main.go` is the only `main` package. It wires an `App`
+(the process dependency surface) into the cobra command tree and hands it
+to `charmbracelet/fang` for execution and styling. Any returned error
+becomes exit code `1`; otherwise `0`. `main_test.go` covers the wiring.
+
+## Package map
+
+<FileTree title="internal">
+  <FileTree.Folder name="cli" note="six cobra commands + the App dependency surface" />
+  <FileTree.Folder name="config" note="agore.yaml model, defaults, loader, validation" />
+  <FileTree.Folder name="workspace" note="skill discovery and git-diff change filtering" />
+  <FileTree.Folder name="skill" note="SKILL.md parser + embedded scaffold templates" />
+  <FileTree.Folder name="inspect" note="token estimation and the L1/L2/L3 analysis" />
+  <FileTree.Folder name="lint" note="ten deterministic rules and the Diagnostic type" />
+  <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub publisher" />
+  <FileTree.Folder name="ui" note="lipgloss theme and terminal renderers" />
+</FileTree>
+
+Dependency direction is one-way: `cli` imports the domain packages and
+`ui`; no domain package imports `cli` or `ui`.
+
+<Mermaid
+  ariaLabel="Package dependency graph"
+  chart={`
+flowchart TD
+    MAIN["cmd/agore-skill"] --> CLI["cli"]
+    CLI --> CONFIG["config"]
+    CLI --> WORKSPACE["workspace"]
+    CLI --> SKILL["skill"]
+    CLI --> INSPECT["inspect"]
+    CLI --> LINT["lint"]
+    CLI --> RELEASE["release"]
+    CLI --> UI["ui"]
+    WORKSPACE --> CONFIG
+    RELEASE --> SKILL
+    RELEASE --> LINT
+    INSPECT --> SKILL
+    LINT --> SKILL
+    NOTE["dependency direction is one-way: domain packages never import cli or ui"] -.-> CLI
+    NOTE -.-> UI
+`}
+/>
+
+## Data flow through a command
+
+Taking `agore-skill inspect --changed` as the example:
+
+1. **Command dispatch** (`cli/root.go`) — cobra parses flags
+   (`--config`, `--verbose`, `--changed`, targets).
+2. **Config load** (`config`) — `agore.yaml` or the built-in defaults;
+   unknown top-level sub-domains are tolerated.
+3. **Discovery** (`workspace`) — the configured path patterns expand to
+   directories that directly contain `SKILL.md`; the root skill sorts
+   first. `--changed` then filters via
+   `git diff --name-only <base>...HEAD` (through `App.ChangedFiles`).
+4. **Skill parsing** (`skill`) — each target directory's `SKILL.md`
+   becomes a `Skill` (frontmatter, body, extracted local references).
+5. **Analysis** (`inspect`) — deterministic token estimation and the
+   L1/L2/L3 report, including `broken_refs` and `orphan_files`.
+6. **Rendering** (`ui`) — the lipgloss panel per skill, or `--json` output
+   straight from the report structs.
+
+The other commands follow the same skeleton with their own middle steps:
+`lint` runs the rule engine (`lint`) on parsed skills; `release` resolves
+the tag (`release.ParseReleaseTag`), gates on lint, bundles
+(`release.BuildBundle`), and optionally publishes (`release` GitHub
+publisher through `App.PublishGitHub`).
+
+## Cross-cutting invariants
+
+- **Determinism** — same input, same output: sorted discovery, pinned
+  archive timestamps, pure token estimator.
+- **Offline-first** — no network except the GitHub publisher in a real
+  release.
+- **SKILL.md is read-only** — no code path writes into a skill directory.
+- **Injection** — every effect is an `App` field; fakes replace it in
+  tests (see [Testability and injection](../explanation/testability-and-injection.mdx)).
+
+## Related
+
+- File-by-file package contents: [Packages reference](./packages.mdx)
+- What each command does:
+  [CLI overview](../../user/reference/cli.mdx)

@@ -1,0 +1,54 @@
+---
+title: eval
+description: Reference for agore-skill eval — the passthrough contract and missing-binary behavior.
+---
+
+## Usage
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill eval [args...]</TerminalLine>
+</Terminal>
+
+Takes arbitrary arguments. Flag parsing is disabled: every argument after
+`eval` is passed through verbatim.
+
+## Flags
+
+None. `eval` has no flags of its own; `--config` and `--verbose` are **not**
+recognized here — a leading `--verbose` would be forwarded to `agore-eval`
+as a plain argument.
+
+## Behavior
+
+`eval` looks up `agore-eval` on `PATH`:
+
+- **Found** — it executes `agore-eval <args...>` with stdin, stdout and
+  stderr inherited from the current process. The exit path is
+  `agore-eval failed: <err>` if the child fails.
+- **Not found** — it prints the hint below and exits `0`.
+
+## Missing-binary message
+
+The exact text:
+
+<Terminal title="agore-skill eval" tone="muted">
+  <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
+</Terminal>
+
+The message is informational: a missing engine is not a failure, and
+automation that unconditionally runs `eval` keeps succeeding.
+
+## Notes
+
+- The evaluation engine is a **separate distribution**. This CLI only mounts
+  it; it contains no evaluation logic itself.
+- Because arguments are forwarded untouched, quoting rules of your shell
+  apply as they would when calling `agore-eval` directly.
+
+## Examples
+
+```bash
+agore-skill eval                                    # status check / hint
+agore-skill eval run --skill demo-skill             # forwarded verbatim
+agore-skill eval -- --json some-arg                 # even "--json" is forwarded
+```

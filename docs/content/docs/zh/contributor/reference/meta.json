@@ -1,0 +1,21 @@
+{
+  "title": "参考",
+  "icon": "BookText",
+  "pages": [
+    "index",
+    "architecture",
+    "packages",
+    "---构建与测试---",
+    "testing-and-coverage",
+    "mise-tasks",
+    "---流水线---",
+    "ci-workflows",
+    "release-process",
+    "---文档站点---",
+    "docs-stack",
+    "i18n-layout",
+    "docs-components",
+    "---协作约定---",
+    "repository-conventions"
+  ]
+}

@@ -1,0 +1,113 @@
+---
+title: 如何发布一个 Skill
+description: 基于 Tag 的发布，各 Skill 拥有独立版本，快照测试运行，以及 dist/ 中的四种产物。
+---
+
+你有一个准备发布的 Skill，想为这一个 Skill 生成它的发布产物——并最终创建 GitHub release——使用属于它自己的独立版本 Tag。
+
+## 先理解两种模式
+
+`release` 有两种相互独立的模式，它们的要求不同：
+
+- **真实发布** —— 要求 `HEAD` 上有一个精确的 git Tag（或通过 `--tag` 传入）、干净的工作树，以及仓库中的 `agore.yaml`。通过已配置的发布器发布。
+- **快照** —— `--snapshot`。对 git 没有任何要求。以固定版本 `v0.0.0-snapshot` 打包，且从不上传任何内容。
+
+在打任何 Tag 之前，先用快照验证打包是否正常。
+
+## 用快照测试
+
+```bash
+agore-skill release --skill demo-skill --snapshot --clean
+```
+
+<Terminal title="agore-skill release --skill demo-skill --snapshot --clean">
+  <TerminalLine type="output" tone="success">✓ Bundled demo-skill v0.0.0-snapshot</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
+</Terminal>
+
+<VhsDemo
+  name="lint-release"
+  caption="端到端演示 lint、快照发布以及 dist/ 中的产物。"
+  alt="发布演练的终端录屏：agore-skill lint --strict 通过并显示 No lint issues found，agore-skill release --skill demo-skill --snapshot --clean 将该 Skill 打包进 dist/，ls dist/ 列出 zip、tar.gz、checksums 和 changelog 文件，并打印 SHA-256 校验和文件。没有发布任何内容——录屏仅使用快照模式。"
+/>
+
+- `--skill` 指定要打包的 Skill。在单 Skill 工作区中它是可选的，但一旦有多个 Skill 就**必须**指定：
+
+<Terminal title="agore-skill release --snapshot (2 skills)" tone="error">
+  <TerminalLine type="output" tone="error">ERROR</TerminalLine>
+  <TerminalLine type="output" tone="error">Release --snapshot requires --skill in a workspace with 2 skills.</TerminalLine>
+</Terminal>
+
+- `--clean` 在打包前移除 `dist/`，避免旧产物残留在你的提交或上传集合中。
+
+## 执行真实发布
+
+为要发布的 Skill 打 Tag——版本按 Skill 独立：
+
+```bash
+git tag diataxis/v1.2.0
+git push origin diataxis/v1.2.0
+agore-skill release
+```
+
+`HEAD` 上有 Tag 时，`release` 会 lint 该 Skill（任何 `Error` 都会中止发布）、把产物构建到 `dist/`，并且——如果启用了 `github` 发布器——创建 GitHub release 并上传产物。
+
+几个有用的变体：
+
+- `--tag diataxis/v1.2.0` —— 显式指定 Tag，而不是从 `HEAD` 读取。
+- 纯 `v1.2.0`（不带 Skill 前缀）仅当工作区恰好只有一个 Skill 时才被接受。
+- 既没有 Tag 也没有 `--snapshot` 时，命令失败：
+  `No exact tag on HEAD (use --tag or --snapshot): ...`
+
+## 四种产物
+
+| 文件                                     | 内容                                                     |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| `<skill>_<version>.zip`                  | Zip 归档，顶层目录为 `<skill>/`。                  |
+| `<skill>_<version>.tar.gz`               | gzip 压缩的 tar，布局相同。                                     |
+| `<skill>_<version>_checksums.txt`        | 两个归档的 SHA-256，每行一个十六进制摘要。          |
+| `<skill>_<version>_CHANGELOG.md`         | 安装命令加上限定路径范围的提交列表。             |
+
+归档内部每条路径都以 Skill 名称作为前缀，因此使用者解压后直接得到一个就绪的 `demo-skill/` 文件夹。匹配 `skill.release.exclude` glob（默认：`evals/**`、`tests/**`、`**/*_test.*`）的文件以及 `dist/` 内的任何内容都会被跳过。归档时间戳固定为某个日期，这使得相同内容的重复打包逐字节一致。
+
+## 变更日志
+
+变更日志以面向使用者的安装命令开头，使用由 `project.repository`（或 git 远程，或项目名称）推导出的仓库 slug：
+
+```markdown
+# diataxis v1.2.0
+
+## Install via skills.sh
+
+```bash
+npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
+```
+
+## Changes
+```
+
+其下列出 `git log <prev-tag>..<curr-tag> -- <skill dir>` 得到的提交——即仅涉及该 Skill 目录的提交。上一个 Tag 是最新的其他 `<skill>/v*` Tag。对快照而言没有 git 区间，因此 changes 一节会显示 `_No changes recorded for this skill._`，安装行使用固定的快照版本（`@v0.0.0-snapshot`）。
+
+## 发布拒绝启动时
+
+| 消息                                                       | 含义与解决方法                                                      |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `Agore.yaml not found; run agore-skill init before releasing.` | `release` 从不在零配置下运行；先运行 `init`。                   |
+| `No exact tag on HEAD (use --tag or --snapshot)`              | 先给 `HEAD` 打 Tag、传 `--tag`，或使用 `--snapshot`。                  |
+| `Tag "wrongtag" is not <skill>/vX.Y.Z or vX.Y.Z.`             | Tag 必须以 SemVer 版本号结尾。                                 |
+| `Tag "x/v1.0.0" references unknown skill "x".`                | Skill 前缀必须与某个已发现的 Skill 匹配。                       |
+| `Working tree is not clean; commit or stash changes before releasing x` | 提交或 stash；真实发布要求工作树干净。          |
+
+## 相关内容
+
+- Tag 语法与单 Skill 规则的完整说明：
+  [发布格式参考](../reference/release-format.mdx)
+- 为什么版本信息存放在 Tag 中，而不存放在 `SKILL.md` 里：
+  [为什么 Git Tag 是单一事实来源（SSOT）](../explanation/git-tag-ssot.mdx)
+- 把产物推送到 GitHub：
+  [如何发布到 GitHub](./publish-to-github.mdx)
+- CLI 二进制本身如何发布——一个不同的 Tag 命名空间：
+  [发布流程参考](../../contributor/reference/release-process.mdx)

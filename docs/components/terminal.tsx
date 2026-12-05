@@ -1,0 +1,146 @@
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
+import { Check, Copy, TerminalSquare } from 'lucide-react';
+import { useI18n } from 'fumadocs-ui/contexts/i18n';
+import { cn } from '@/lib/utils';
+
+/**
+ * Terminal renders a command/output transcript as a terminal window:
+ *
+ * <Terminal title="agore-skill init --yes">
+ *   <TerminalLine type="command">agore-skill init --yes</TerminalLine>
+ *   <TerminalLine type="output" tone="success">✓ Created agore.yaml</TerminalLine>
+ *   <TerminalLine type="output" noWrap>╭──────────────╮</TerminalLine>
+ * </Terminal>
+ *
+ * - `title` labels the window (traffic lights + monospaced title).
+ * - Command lines carry a `$` prompt and a copy button.
+ * - `tone` colors output lines: success / warning / error / muted.
+ * - Output wraps by default (`whitespace-pre-wrap`); pass `noWrap` for
+ *   aligned ASCII panels, which then scroll horizontally.
+ */
+
+export type TerminalLineTone = 'default' | 'success' | 'warning' | 'error' | 'muted';
+
+function toPlainText(node: ReactNode): string {
+  if (node === null || node === undefined || node === false || node === true) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(toPlainText).join('');
+  if (typeof node === 'object' && 'props' in node) {
+    const element = node as { props?: { children?: ReactNode } };
+    return toPlainText(element.props?.children);
+  }
+  return '';
+}
+
+const toneClasses: Record<TerminalLineTone, string> = {
+  default: '',
+  success: 'text-emerald-700 dark:text-emerald-400',
+  warning: 'text-amber-700 dark:text-amber-400',
+  error: 'text-red-700 dark:text-red-400',
+  muted: 'text-fd-muted-foreground',
+};
+
+function CopyLineButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const { locale } = useI18n();
+  const copyLabel = locale === 'zh' ? '复制命令' : 'Copy command';
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  return (
+    <button
+      type="button"
+      aria-label={copyLabel}
+      className="absolute inset-y-0 end-0 my-auto hidden size-7 items-center justify-center rounded-md text-fd-muted-foreground opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-fd-foreground focus-visible:opacity-100 md:flex"
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => setCopied(true));
+      }}
+    >
+      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+    </button>
+  );
+}
+
+export function TerminalLine({
+  type = 'output',
+  tone = 'default',
+  noWrap = false,
+  prompt,
+  children,
+  className,
+}: {
+  /** `command` renders a copyable `$` prompt line; `output` is a result line. */
+  type?: 'command' | 'output';
+  tone?: TerminalLineTone;
+  /** Disable wrapping — used for aligned ASCII panels; the box scrolls. */
+  noWrap?: boolean;
+  /** Override the prompt glyph; empty string hides it. */
+  prompt?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const isCommand = type === 'command';
+  const text = toPlainText(children);
+  const promptGlyph = prompt ?? (isCommand ? '$' : undefined);
+
+  return (
+    <div className="group/line relative flex">
+      <pre
+        className={cn(
+          'min-w-0 flex-1 px-2 py-0.5 text-[0.8125rem] leading-relaxed',
+          noWrap ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]',
+          isCommand ? 'font-semibold text-fd-foreground' : toneClasses[tone],
+          className,
+        )}
+      >
+        {promptGlyph !== undefined && promptGlyph.length > 0 && (
+          <span className="me-2 select-none text-fd-muted-foreground">{promptGlyph}</span>
+        )}
+        {children}
+      </pre>
+      {isCommand && text.length > 0 && <CopyLineButton text={text} />}
+    </div>
+  );
+}
+
+export function Terminal({
+  title,
+  tone = 'default',
+  className,
+  children,
+}: {
+  /** Window title, shown in the title bar. */
+  title?: string;
+  className?: string;
+  tone?: TerminalLineTone;
+  children: ReactNode;
+}) {
+  return (
+    <figure
+      className={cn('not-prose my-6 overflow-hidden rounded-lg border bg-fd-muted/30', className)}
+      data-terminal=""
+      aria-label={title}
+    >
+      <figcaption className="flex items-center gap-2 border-b bg-fd-muted/60 px-3 py-2">
+        <span className="flex gap-1.5" aria-hidden>
+          <span className="size-2.5 rounded-full bg-red-400/90 dark:bg-red-500/70" />
+          <span className="size-2.5 rounded-full bg-amber-400/90 dark:bg-amber-500/70" />
+          <span className="size-2.5 rounded-full bg-emerald-400/90 dark:bg-emerald-500/70" />
+        </span>
+        {title !== undefined && (
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-mono text-fd-muted-foreground">
+            <TerminalSquare className="size-3.5 shrink-0" />
+            <span className="truncate">{title}</span>
+          </span>
+        )}
+      </figcaption>
+      <div className={cn('overflow-x-auto px-2 py-2', toneClasses[tone])}>{children}</div>
+    </figure>
+  );
+}

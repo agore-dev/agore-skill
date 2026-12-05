@@ -1,0 +1,20 @@
+{
+  "title": "Reference",
+  "icon": "BookText",
+  "pages": [
+    "index",
+    "cli",
+    "---Commands---",
+    "init",
+    "create",
+    "inspect",
+    "lint",
+    "eval",
+    "release",
+    "---Formats---",
+    "config",
+    "lint-rules",
+    "release-format",
+    "json-schemas"
+  ]
+}

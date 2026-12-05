@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to `agore-skill` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+This is the initial implementation baseline. The repository has not been tagged or published yet; this entry records the code and documentation that the first release will ship.
+
+### Added
+
+- **Six-command skill SDLC CLI** (`agore-skill`): `init`, `create`, `inspect`, `lint`, `eval` and `release`, built on Cobra and the Charm stack (`fang`, `huh`, `lipgloss` table/tree, `bubbles` progress).
+- **`--version`** reports the build version, injected through `-X main.version` at release time; local builds report `dev`.
+- **`init`** generates a formatted `agore.yaml` from the current directory name and the `origin` git remote, with an interactive `huh` form or `--yes` for non-interactive use. An existing file is only replaced with `--force`.
+- **`create`** scaffolds skills from three embedded templates: `minimal` (SKILL.md only), `progressive` (SKILL.md plus `references/guide.md`) and `scripted` (both plus `scripts/run.sh`, written `0755` with a `#!/usr/bin/env sh` shebang). With a conforming description, all three lint with zero errors and zero warnings. `--dir` overrides the output parent directory.
+- **`inspect`** reports the L1 metadata budget, the L2 body budget and the L3 progressive-disclosure tree. It renders budget progress bars, per-file token counts, `[ORPHAN]` markers for unreferenced attachments and `[MISSING]` markers for dead references. Supports `--changed` git-delta filtering and `--json` output of `[]inspect.Report`.
+- **`lint`** runs ten deterministic, fully offline rules with fixed IDs, severities and messages: `SPEC-001`, `SPEC-002`, `SPEC-003`, `LAYOUT-001`, `TRIG-001`, `CTX-001`, `CTX-002`, `CTX-003`, `SEC-001` and `SEC-002`. Supports per-rule `ignore`, `--strict`, `--changed`, `--json` and the documented exit codes.
+- **`eval`** transparently passes arguments, stdin, stdout and stderr to a separately distributed `agore-eval` binary when it is on `PATH`, and prints a friendly notice with exit code 0 when it is not.
+- **`release`** implements independent, tag-driven skill versioning. It parses `<skill>/vX.Y.Z` tags, and plain `vX.Y.Z` only when the workspace contains exactly one skill. It lints before bundling and aborts on any Error.
+- Release bundles contain a `.zip`, a `.tar.gz`, a SHA-256 `checksums.txt` and a path-scoped `_CHANGELOG.md` with a `skills.sh` install block. Archives use a `<skill-name>/` top-level directory, honor `skill.release.exclude` globs and preserve script modes.
+- The GitHub publisher uses an authenticated `gh` CLI when available and otherwise the GitHub REST API with `GITHUB_TOKEN`.
+- `release --snapshot` produces a local `v0.0.0-snapshot` bundle without requiring a git tag or a clean working tree and without calling the GitHub publisher. `--clean` removes `dist/` before bundling. No command rewrites `SKILL.md`.
+- **Zero-config operation**: `skill.paths` defaults to `.` and `skills/*`, there is no `mode` field, and `inspect` and `lint` run without an `agore.yaml`. Unknown top-level config domains (for example a future `eval:`) are tolerated.
+- **Deterministic offline token estimator** for mixed Latin/CJK text: four ASCII bytes per token, 1.5 tokens per non-ASCII rune, minimum one token for non-empty text.
+- **Bilingual documentation site v2** with 65 pages per locale (English `/en`, Chinese `/zh`, 130 pages total), organized for two audiences (User and Contributor) across the four Diátaxis quadrants (tutorials, how-to guides, reference and explanation). It contains 13 Mermaid diagrams per locale, four VHS-recorded terminal demos (GIF and MP4), and builds 403 static pages. The site also provides `llms.txt`, `llms-full.txt`, per-page OpenGraph images and a search API.
+- **Engineering and CI**: `mise.toml` pins the Go, Node, pnpm and tooling versions and defines the local `ci`, `lint`, `security`, `e2e`, `docs:build`, `docs:vhs`, `ci:act`, `release:act-dry-run` and `check` tasks.
+- GitHub Actions run the Go build/test matrix on ubuntu, macos and windows, plus race detection, a coverage gate, lint, `govulncheck`, docs build, CodeQL for Go and javascript-typescript, OpenSSF Scorecard, dependency review, and a GoReleaser/cosign release workflow.
+- A local `act` setup (`scripts/act-*.sh`, `.github/act/`) runs CI and release dry runs without writing to GitHub. Dependabot covers `gomod`, docs `npm` and `github-actions`.
+- **Community and policy files**: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SECURITY-INSIGHTS.yml`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `OPENSSF.md`, issue templates, a pull-request template and `CODEOWNERS`.
+- **Apache-2.0 license**.
+
+### Changed
+
+- Documentation was restructured into the v2 bilingual information architecture, with structurally mirrored English and Chinese navigation and shared MDX components (`FileTree`, `Terminal`, `CommandTabs`, `Mermaid`, `VhsDemo`).
+- CLI releases are triggered by `v*` tags while skill releases use `<skill>/vX.Y.Z`, so the two version namespaces remain independent.
+- Release execution is deterministic: bundle entries are sorted and archive timestamps are pinned, so repeated bundles of unchanged inputs are reproducible.
+
+### Fixed
+
+- CRLF `SKILL.md` files are normalized before frontmatter parsing, so Windows-style line endings parse the same way as LF files.
+- Generated scripts keep their executable bit even under a restrictive umask by applying an explicit `chmod` after writing.
+- `--changed` discovery returns a descriptive error instead of failing opaquely when the configured base or `HEAD` cannot be resolved.
+- The release lint gate runs before any archive is written, so a skill with blocking diagnostics cannot leave partial bundle artifacts.
+- Inspect and lint tolerate a missing `agore.yaml` and still apply the built-in defaults.
+
+### Security
+
+- The module floor is **Go 1.25** rather than 1.24: Go 1.24 is end-of-life and the security-patched `golang.org/x/text` release requires the newer language version. `mise.toml` pins the build toolchain to a patched Go 1.26 release, and `govulncheck ./...` reports no vulnerabilities.
+- `SEC-001` detects hardcoded credentials and local absolute paths, and `SEC-002` requires executable scripts under `scripts/` to carry both the executable bit and a shebang.
+- GitHub Actions are pinned to full commit SHAs, workflow permissions are least-privilege, the release, dependency-review and Scorecard checkouts use `persist-credentials: false`, CLI release checksums are signed with keyless cosign, and Scorecard runs with `publish_results: false`.
+- Dependabot and dependency review continuously surface vulnerable dependency changes, and `SECURITY.md` / `SECURITY-INSIGHTS.yml` document private vulnerability reporting.

@@ -1,0 +1,90 @@
+---
+title: 你的第一次贡献
+description: 从一个想法，到一个经过测试、lint、评审的 pull request。
+---
+
+在本教程中，我们将落地一个小而真实的变更——为 `MatchExclude` glob
+方言的测试添加一个用例——并带它走完完整的贡献路径：变更、测试、门禁、
+pull request。
+
+<Callout>
+切勿直接提交到 `main`；分支保护要求通过 pull request。仓库自身的发布
+Tag 使用两个命名空间——`vX.Y.Z` 对应 CLI 二进制，`<skill>/vX.Y.Z` 对应
+Skill 发布——在评审完成之前，任何变更都不会触及其中任何一个。
+</Callout>
+
+## 我们最终要达成的效果
+
+结束时你将拥有：
+
+- 一个只包含一次聚焦提交的功能分支，
+- 一次全绿的 `mise run check`，
+- 一个已填写完整模板的公开 pull request。
+
+## 第 1 步 — 创建分支
+
+```bash
+git checkout -b fix/exclude-glob-docs
+```
+
+## 第 2 步 — 进行修改
+
+每一处变更都从拥有该行为的包开始。排除 glob 规则位于
+`internal/release/bundle.go`（`MatchExclude`），其测试也在同一个包中。
+打开测试文件，扩展一个表驱动用例。
+
+代码库遵循的经验法则：
+
+- 一个包只负责一件事（参见
+  [包结构图](../reference/packages.mdx)）；
+- 测试采用表驱动风格，并与代码放在一起；
+- 领域包绝不导入 `internal/cli`。
+
+## 第 3 步 — 测试变更
+
+```bash
+mise run test
+```
+
+你按同样风格添加的每一个测试，都有助于覆盖率门禁（`mise run cover`，
+最低 90.0%，当前为 93.0%）。
+
+## 第 4 步 — 通过门禁
+
+```bash
+mise run check
+```
+
+这一步会运行构建、vet、带竞态检测的单元测试、覆盖率、golangci-lint、
+actionlint、shellcheck、`goreleaser check`、文档构建以及 e2e
+生命周期。提交之前，先修复所有报红的项。
+
+## 第 5 步 — 提交
+
+提交信息遵循 GoReleaser 分组所用的前缀——`feat:`、`fix:`、
+`docs:`、`test:`、`chore:`——例如
+`test(release): cover negated character classes in MatchExclude`。
+
+`docs:` 和 `test:` 提交会被 GoReleaser 过滤器排除在 CLI 变更日志之外。
+
+## 第 6 步 — 推送并创建 pull request
+
+```bash
+git push -u origin fix/exclude-glob-docs
+```
+
+针对 `main` 创建 PR，并填写 `.github/PULL_REQUEST_TEMPLATE.md`。
+随后 CI（`.github/workflows/ci.yml`）会在 ubuntu/macos/
+windows 上运行 Go 矩阵、竞态与覆盖率任务、lint、govulncheck 以及文档
+构建；CodeQL、依赖审查和 OpenSSF Scorecard 则运行各自的工作流。
+
+## 你注意到了吗？
+
+- 你完全不需要网络：整个门禁都在本地运行。
+- 如果你的改动涉及 `.github/workflows/`，`mise run lint` 中的
+  `actionlint` 会赶在 CI 之前发现 schema 错误。
+
+## 接下来去哪里
+
+- 在本地驱动真实工作流：[用 act 在本地运行 CI](../how-to-guides/run-ci-locally-with-act.mdx)。
+- 所有内容的存放位置：[仓库约定](../reference/repository-conventions.mdx)。

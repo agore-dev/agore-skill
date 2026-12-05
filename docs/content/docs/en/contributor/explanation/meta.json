@@ -1,0 +1,13 @@
+{
+  "title": "Explanation",
+  "icon": "Lightbulb",
+  "pages": [
+    "index",
+    "deterministic-offline-design",
+    "testability-and-injection",
+    "docs-information-architecture",
+    "i18n-strategy",
+    "local-ci-with-act",
+    "versioning-and-ssot"
+  ]
+}

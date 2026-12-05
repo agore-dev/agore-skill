@@ -1,0 +1,13 @@
+{
+  "title": "贡献者文档",
+  "description": "面向开发该 CLI、其 CI、文档站点与发布流程的人。",
+  "icon": "Wrench",
+  "root": true,
+  "pages": [
+    "index",
+    "tutorials",
+    "how-to-guides",
+    "reference",
+    "explanation"
+  ]
+}

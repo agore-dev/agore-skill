@@ -1,0 +1,79 @@
+---
+title: 安装并构建 CLI
+description: 通过前置条件、验证和其他方式，获得一个可用的 agore-skill 二进制文件。
+---
+
+在本教程中，我们将安装 `agore-skill` 并验证它可以正常运行。整个课程大约需要五分钟。
+
+## 我们的目标
+
+读完本教程后，在你的终端中应能实现如下效果：
+
+<Terminal title="agore-skill --help">
+  <TerminalLine type="command">agore-skill --help</TerminalLine>
+  <TerminalLine type="output">  agore-skill initializes, scaffolds, inspects, lints, evaluates and releases</TerminalLine>
+  <TerminalLine type="output">  Agent Skills. Versioning is driven by independent git tags; SKILL.md is</TerminalLine>
+  <TerminalLine type="output">  never modified.</TerminalLine>
+  <TerminalLine type="output">&nbsp;</TerminalLine>
+  <TerminalLine type="output">  USAGE</TerminalLine>
+  <TerminalLine type="output">&nbsp;</TerminalLine>
+  <TerminalLine type="output">    agore-skill [command] [--flags]</TerminalLine>
+</Terminal>
+
+## 前置条件
+
+- **Go 1.25 或更新版本。** `go.mod` 声明的语言下限是 `go 1.25.0`，因此 1.25.0 及之后的任何工具链都可以使用。用以下命令检查：
+
+```bash
+go version
+```
+
+如果它输出类似 `go version go1.25.2 darwin/arm64` 的内容，你就准备好了。如果该命令执行失败，请从 [go.dev/dl](https://go.dev/dl/) 安装 Go。本仓库自身的开发环境使用 mise 固定工具链版本（Go 1.26.11），但那是贡献者层面的事情 —— 参见[开发环境搭建](../../../contributor/tutorials/development-setup.mdx)。
+
+- **Git。** CLI 通过 `git` 命令读取 Tag、diff 和 remote。用 `git --version` 检查。
+
+仅此而已。`agore-skill` 除了 Go 工具链和 git 之外没有任何运行时依赖 —— 它是一个单一的静态二进制文件，可以离线工作，除了启用 GitHub 发布器的 `release` 之外不会发起任何网络调用。
+
+## 安装或构建
+
+两种途径都会产出同一个二进制文件 —— 选择适合你环境的那一种即可。**从源码构建今天就能用**；`go install` 需要仓库公开且存在带 Tag 的 release，目前尚不存在：
+
+<CommandTabs items={['从源码构建（推荐）', 'go install（首个 release 之后）']}>
+  <Tab>
+    <Terminal title="从源码构建">
+      <TerminalLine type="command">git clone https://github.com/agore-dev/agore-skill.git</TerminalLine>
+      <TerminalLine type="command">cd agore-skill</TerminalLine>
+      <TerminalLine type="command">mise install</TerminalLine>
+      <TerminalLine type="command">mise run build</TerminalLine>
+      <TerminalLine type="command">export PATH="$PWD/bin:$PATH"</TerminalLine>
+    </Terminal>
+
+    `mise run build` 产出 `bin/agore-skill`，工具链版本由仓库的 `mise.toml` 固定（贡献者使用 Go 1.26.11），最后一行把该目录加入当前 shell 会话的 `PATH`。没有 mise？用 1.25.0 及之后的任意 Go 工具链执行 `go build -o bin/agore-skill ./cmd/agore-skill`，再执行同样的 `export PATH` 步骤，即可得到同一个二进制文件。
+  </Tab>
+  <Tab>
+    <Terminal title="go install —— 需要公开仓库与带 Tag 的 release">
+      <TerminalLine type="command">go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest</TerminalLine>
+      <TerminalLine type="output" tone="muted">二进制文件进入 $GOBIN（通常是 $GOPATH/bin）</TerminalLine>
+    </Terminal>
+
+    仓库尚未发布任何带 Tag 的 release，因此这条命令今天会报 module-not-found 错误。在此之前请使用源码构建；首个 Tag 出现之后它即可正常解析。
+  </Tab>
+</CommandTabs>
+
+使用 `go install` 时，二进制文件会进入你的 `GOBIN` 目录（通常是 `$GOPATH/bin`），它应该已经在你的 `PATH` 中。源码构建则把它放进仓库的 `bin/` 目录，上面那一步 `export PATH` 会把该目录加入当前 shell 会话 —— 把它写进 shell 配置文件即可永久生效。无论哪种方式，`agore-skill` 都是一个单一的可执行文件；运行时不需要其他任何东西。
+
+## 验证安装
+
+```bash
+agore-skill --help
+agore-skill --version
+```
+
+你应该会看到六个命令 —— `create`、`eval`、`init`、`inspect`、`lint`、`release` —— 以及全局 flag `--config`、`--verbose` 和 `--version`。本地源码构建的 `agore-skill --version` 输出 `agore-skill version dev`；由 GoReleaser 从 `v*` Tag 构建的发布二进制文件会报告该 Tag（去掉开头的 `v`），例如 `agore-skill version 0.1.0`。如果你的 shell 找不到该二进制文件，请检查它所在的目录是否在 `PATH` 中：`go install` 之后是 `$GOPATH/bin`，源码构建之后是仓库的 `bin/`。
+
+注意版本行：`go.mod` 声明了 `go 1.25.0`，因此 1.25.0 及之后的任何 Go 工具链都可以使用。
+
+## 下一步
+
+- 继续[你的第一个 Skill 全流程](./first-skill.mdx)。
+- 想在动手之前先了解这六个命令各自的用途？阅读 [CLI 概览](../reference/cli.mdx)。

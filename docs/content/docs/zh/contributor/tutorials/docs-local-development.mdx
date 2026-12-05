@@ -1,0 +1,74 @@
+---
+title: 文档本地开发
+description: 以开发模式运行 Fumadocs 站点，进行类型检查，并产出其生产构建。
+---
+
+在本教程中，我们将让文档站点在你的工作站上运行起来，验证类型检查通过，
+并产出与 CI 相同的生产构建。
+
+## 我们最终要达成的效果
+
+```bash
+pnpm --dir docs dev      # http://localhost:3000
+pnpm --dir docs build    # green production build
+```
+
+## 前置条件
+
+- Node 24 和 pnpm 10.32.1，两者均由 `mise.toml` 固定版本——进入仓库即
+  自动激活（`mise run setup` 会安装文档依赖图；`mise run docs:install`
+  只做这一步）。
+
+## 运行开发服务器
+
+```bash
+pnpm --dir docs dev
+```
+
+打开 [http://localhost:3000](http://localhost:3000)：这是语言选择页。
+从那里，`/en` 和 `/zh` 通向落地页，`/en/docs`、`/zh/docs` 通向文档。
+MDX 编辑支持热重载；对 `lib/` 或 `app/` 的改动会重载整个服务器。
+
+## 不构建而只做类型检查
+
+```bash
+pnpm --dir docs types:check
+```
+
+这一步会运行 `next typegen && tsc --noEmit`——当你只改了 TSX/TS 时，
+比完整构建的反馈更快。
+
+## 产出生产构建
+
+```bash
+pnpm --dir docs build
+```
+
+生产构建会进行类型检查，为每个语言和路由生成静态页面，它正是 `docs`
+CI 任务和 `mise run docs:build` 所运行的构建。可用
+`pnpm --dir docs start` 对构建结果提供服务。
+
+## 各文件的位置
+
+| 路径                | 是什么                                                       |
+| ------------------- | -------------------------------------------------------- |
+| `docs/content/docs/`| MDX 内容，分为 `en/` 和 `zh/` 两个镜像           |
+| `docs/lib/source.ts`| 内容加载器（`loader()` + i18n 配置）             |
+| `docs/lib/i18n.ts`  | 语言列表与解析器模式                           |
+| `docs/lib/layout.shared.tsx` | 导航选项与 UI 翻译字符串       |
+| `docs/app/[lang]/`  | 落地页、文档布局、文档兜底页            |
+| `docs/app/(entry)/` | 位于 `/` 的语言选择页                               |
+
+## 编辑内容的约定
+
+- 永远不要在一个页面中混用类型；[文档约定](../how-to-guides/extend-the-docs.mdx)中的
+  Diátaxis 规则适用。
+- 参考类内容必须与实现保持一致——通过运行 CLI 来核实事实，绝不要凭记忆
+  书写。
+- 保持 `en/` 与 `zh/` 结构完全一致（相同的文件路径、相同的 meta
+  结构）；参见[如何翻译文档](../how-to-guides/translate-the-docs.mdx)。
+
+## 后续步骤
+
+- 新增一个页面：[如何扩展文档](../how-to-guides/extend-the-docs.mdx)。
+- 技术栈是什么、为什么：[文档技术栈参考](../reference/docs-stack.mdx)。

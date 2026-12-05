@@ -1,0 +1,126 @@
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+
+	"github.com/agore-dev/agore-skill/internal/config"
+	"github.com/agore-dev/agore-skill/internal/inspect"
+	"github.com/agore-dev/agore-skill/internal/lint"
+	"github.com/agore-dev/agore-skill/internal/skill"
+	"github.com/agore-dev/agore-skill/internal/ui"
+	"github.com/agore-dev/agore-skill/internal/workspace"
+)
+
+// ErrLintFailed is returned when lint finds blocking diagnostics. The CLI maps
+// it to exit code 1 without hard-exiting inside library code.
+var ErrLintFailed = errors.New("lint found blocking diagnostics")
+
+type lintOptions struct {
+	Changed bool
+	Strict  bool
+	JSON    bool
+}
+
+func newLintCmd(app *App) *cobra.Command {
+	opts := &lintOptions{}
+	cmd := &cobra.Command{
+		Use:   "lint [target...]",
+		Short: "Run deterministic static checks on one or more skills",
+		Args:  cobra.ArbitraryArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runLint(cmd, app, opts, args)
+		},
+	}
+	cmd.Flags().BoolVar(&opts.Changed, "changed", false, "only lint skills changed against workspace.base")
+	cmd.Flags().BoolVar(&opts.Strict, "strict", false, "treat warnings as failures")
+	cmd.Flags().BoolVar(&opts.JSON, "json", false, "print diagnostics as JSON")
+	return cmd
+}
+
+func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string) error {
+	configPath, err := app.configPath(cmd)
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		return err
+	}
+	root, targets, err := selectedTargets(app, cfg, explicit)
+	if err != nil {
+		return err
+	}
+	if opts.Changed {
+		targets, err = filterChangedTargets(app, root, cfg.Workspace.Base, targets)
+		if err != nil {
+			return err
+		}
+	}
+	if len(targets) == 0 {
+		if opts.JSON {
+			if _, err := fmt.Fprintln(app.out(), "[]"); err != nil {
+				return err
+			}
+		} else if opts.Changed {
+			if _, err := fmt.Fprintln(app.out(), ui.MutedStyle.Render("No changed skills.")); err != nil {
+				return err
+			}
+		} else {
+			if _, err := fmt.Fprintln(app.out(), ui.MutedStyle.Render("No skills found.")); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	diagnostics := make([]lint.Diagnostic, 0)
+	for _, target := range targets {
+		diagnostics = append(diagnostics, lintTarget(root, target, cfg.Skill.Lint)...)
+	}
+
+	if opts.JSON {
+		data, err := json.MarshalIndent(diagnostics, "", "  ")
+		if err != nil {
+			return fmt.Errorf("encode lint JSON: %w", err)
+		}
+		if _, err := fmt.Fprintln(app.out(), string(data)); err != nil {
+			return err
+		}
+	} else if err := ui.RenderLint(app.out(), diagnostics); err != nil {
+		return err
+	}
+
+	strict := opts.Strict || cfg.Skill.Lint.Strict
+	if lint.HasError(diagnostics) || (strict && lint.HasWarning(diagnostics)) {
+		return ErrLintFailed
+	}
+	return nil
+}
+
+func lintTarget(root string, target workspace.Target, lintConfig config.LintConfig) []lint.Diagnostic {
+	s, err := skill.Load(target.Dir)
+	report := &inspect.Report{
+		SkillName:   target.Name,
+		SkillDir:    target.RelPath,
+		Files:       []inspect.FileStat{},
+		BrokenRefs:  []string{},
+		OrphanFiles: []string{},
+	}
+	if err != nil {
+		s = skill.ParseFile(filepath.Join(target.Dir, skill.FileName))
+		s.Dir = target.Dir
+	} else {
+		s.Root = root
+		s.RelPath = target.RelPath
+		if analyzed, analyzeErr := inspect.Analyze(s); analyzeErr == nil {
+			report = analyzed
+		}
+	}
+	s.RelPath = target.RelPath
+	return lint.Lint(s, report, lintConfig)
+}

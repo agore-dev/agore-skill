@@ -1,0 +1,29 @@
+# Build output
+/bin/
+/dist/
+coverage.out
+*.test
+
+# OpenChamber session state
+/.openchamber/
+
+# Docs app build caches and dependencies
+/docs/node_modules/
+/docs/.next/
+/docs/.source/
+/docs/out/
+/docs/build/
+/docs/*.tsbuildinfo
+/docs/next-env.d.ts
+
+# Editor and OS noise
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~

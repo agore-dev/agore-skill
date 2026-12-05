@@ -1,0 +1,95 @@
+# Contributing to agore-skill
+
+Thanks for your interest in contributing. This document covers the local setup, the quality gates a pull request must pass, and the conventions the project uses. The deeper context lives in the [contributor docs](docs/content/docs/en/contributor/index.mdx) ([中文](docs/content/docs/zh/contributor/index.mdx)).
+
+By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Setup
+
+Everything is pinned in [`mise.toml`](mise.toml): Go, Node, pnpm, golangci-lint, actionlint, shellcheck, goreleaser, govulncheck, act and VHS. Install mise first, then:
+
+```bash
+git clone https://github.com/agore-dev/agore-skill
+cd agore-skill
+mise install      # installs every pinned tool
+mise run setup    # go mod download + pnpm --dir docs install --frozen-lockfile
+```
+
+## Build, test, coverage
+
+```bash
+mise run build    # go build -trimpath -o bin/agore-skill ./cmd/agore-skill
+mise run vet      # go vet ./...
+mise run test     # go test ./...
+mise run test:race
+mise run cover    # tests with coverage; fails below 90.0%
+```
+
+The coverage gate (`scripts/coverage.sh`) currently sits at 93.0% total with a 90.0% minimum. It honors `COVERAGE_PROFILE` and `COVERAGE_MIN` if you need to override either locally.
+
+## Lint, security, e2e
+
+```bash
+mise run lint     # golangci-lint, actionlint, shellcheck, goreleaser check
+mise run security # govulncheck ./...
+mise run e2e      # full CLI lifecycle in a temp dir; must not write to the repo
+```
+
+The e2e script builds the binary, runs `init → create → inspect → lint --strict → release --snapshot --clean`, verifies archive contents, checksums, that `SKILL.md` was never rewritten and that nothing leaked into the repository.
+
+## Docs development
+
+The docs site is a Fumadocs app in [`docs/`](docs/README.md), bilingual (`en`, `zh`), with content mirrored per locale under `docs/content/docs/{en,zh}/`.
+
+```bash
+pnpm --dir docs dev     # dev server at http://localhost:3000
+mise run docs:build     # production build (also type-checks)
+```
+
+Terminal demos are recorded as [VHS](https://github.com/charmbracelet/vhs) tapes in `docs/vhs/` and rendered into `docs/public/demos/`:
+
+```bash
+mise run build
+mise run docs:vhs       # requires ttyd and ffmpeg on PATH
+```
+
+Conventions for new or edited pages: one page, one Diátaxis type; the audience decides the section; cross-page links use relative file paths; `zh/` mirrors `en/` paths exactly. See [How to extend the docs](docs/content/docs/en/contributor/how-to-guides/extend-the-docs.mdx) and [How to translate the docs](docs/content/docs/en/contributor/how-to-guides/translate-the-docs.mdx).
+
+## Local CI and release dry-run with act
+
+Both tasks need Docker; the runner image is built locally from `.github/act/Dockerfile` (never pulled from a registry):
+
+```bash
+mise run ci:act                # the CI workflow's ubuntu Go job, locally
+mise run release:act-dry-run   # release workflow as a GoReleaser snapshot, no publish/sign
+```
+
+## Branch, commit and PR conventions
+
+- **Branches**: work in a feature branch off `main`; keep it up to date.
+- **Commits**: conventional-commit prefixes, matching the GoReleaser changelog groups — `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`. Dependency PRs from Dependabot use `chore(deps)` and workflow updates `chore(ci)`.
+- **Pull requests**: use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md); keep one logical change per PR; all checklist items must pass.
+- **Actions**: every GitHub Action is pinned to a full commit SHA with a version comment; keep that format when touching workflows.
+
+## Code review
+
+Every PR needs at least one review from a code owner (see [`CODEOWNERS`](.github/CODEOWNERS)) before merge. Reviewers check behavior, tests, docs impact and that the hard invariants hold: `SKILL.md` is never rewritten, git tags stay the only version source, and no new top-level command is added without an accepted proposal.
+
+## Tests are required
+
+- User-facing behavior changes need unit tests (table-driven where possible) and, where they touch the lifecycle, coverage in `scripts/e2e.sh`.
+- A new lint rule needs rule-level tests plus a check that the built-in templates still lint clean.
+- Statement coverage must stay at or above **90%** — `mise run ci` fails otherwise.
+- Docs-only changes skip the Go gates but must keep `mise run docs:build` green.
+
+## Security reporting
+
+Do not open public issues for security vulnerabilities. Follow the coordinated-disclosure process in [SECURITY.md](SECURITY.md) (GitHub private security advisories).
+
+## Code of Conduct
+
+See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1).
+
+---
+
+Copyright 2026 Agore. Licensed under [Apache-2.0](LICENSE).

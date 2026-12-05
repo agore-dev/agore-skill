@@ -1,0 +1,107 @@
+---
+title: CI 工作流
+description: .github/workflows 中的每个工作流——job、触发条件与权限。
+---
+
+五个工作流位于 `.github/workflows/`。每个第三方 action 都
+固定到 commit SHA。
+
+<Mermaid
+  ariaLabel="五个 CI 工作流及其触发条件"
+  chart={`
+flowchart LR
+    PUSH["push / PR 到 main"] --> CI["ci.yml"]
+    PUSH --> DEPREV["dependency-review.yml（仅 PR）"]
+    CI --> GO["go: 矩阵 ubuntu/macos/windows"]
+    CI --> QUALITY["quality: build, vet, test, race, 覆盖率门槛"]
+    CI --> LINT["lint: golangci-lint, actionlint, shellcheck, goreleaser check"]
+    CI --> SEC["security: govulncheck"]
+    CI --> DOCS["docs: pnpm --dir docs build"]
+    CODEQL["codeql.yml: 每周 cron + push/PR"] --> ANALYZE["analyze: Go + javascript-typescript, SARIF"]
+    SCORE["scorecard.yml: 每周 cron + push"] --> SARIF2["scorecard 结果作为 SARIF（私有期间不发布）"]
+    TAG["push tag v*（绝不匹配 skill tag）"] --> REL["release.yml: GoReleaser"]
+    REL -- "dry_run 默认为 true" --> SNAP["快照 artifact，不签名"]
+    REL -- "tag push" --> SIGN["publish + cosign 无密钥签名"]
+`}
+/>
+
+## ci.yml — CI
+
+| 方面      | 值                                                                 |
+| ----------- | ---------------------------------------------------------------------- |
+| 触发条件    | push 到 `main`、PR 到 `main`、`workflow_dispatch`                       |
+| 权限 | `contents: read`                                                       |
+| 并发 | 按 ref 分组，cancel-in-progress                                    |
+
+Job：
+
+- **go**——在 `ubuntu-latest`、`macos-latest`、`windows-latest` 上的
+  矩阵（`fail-fast: false`）；checkout、带缓存的 mise、`mise run build`、
+  `mise run test`。
+- **quality**——`mise run ci`（build、vet、test、race、覆盖率门槛），并
+  将 `coverage.out` 作为 artifact 上传（保留 14 天）。当 `env.ACT`
+  设置时会跳过上传步骤——act 的 artifact 服务器缺少
+  `upload-artifact@v7` 协议。
+- **lint**——`mise run lint`（golangci-lint、actionlint、shellcheck、
+  goreleaser check）。
+- **security**——`mise run security`（govulncheck）。
+- **docs**——从 lockfile 安装文档依赖并运行
+  `pnpm --dir docs build`。
+
+## codeql.yml — CodeQL
+
+| 方面      | 值                                                                    |
+| ----------- | -------------------------------------------------------------------------- |
+| 触发条件    | push/PR 到 `main`、每周 cron `24 3 * * 1`、`workflow_dispatch`           |
+| 权限 | `contents: read`；analyze job 另有 `actions/packages: read`、`security-events: write` |
+
+`analyze` job 在 **Go** 和 **javascript-typescript**（文档站点）上运行
+矩阵，初始化 CodeQL，为 Go 分支构建 `go build ./...`，
+并按每种语言的 category 上传 SARIF。
+
+## dependency-review.yml — 依赖审查
+
+| 方面      | 值                                        |
+| ----------- | ---------------------------------------------- |
+| 触发条件    | PR 到 `main`                                  |
+| 权限 | `contents: read`；该 job 另有 `pull-requests: write` |
+
+运行 `actions/dependency-review-action`（`fail-on-severity: high`），并将
+摘要评论到 PR 中。Checkout 使用 `persist-credentials: false`。
+
+## release.yml — 发布 CLI
+
+| 方面      | 值                                                                    |
+| ----------- | -------------------------------------------------------------------------- |
+| 触发条件    | push tag `v*`、带 `dry_run` 输入的 `workflow_dispatch`（默认 **true**） |
+| 权限 | `contents: write`、`id-token: write`                                        |
+| 并发 | 按 ref 分组，**不** cancel-in-progress                                 |
+
+`goreleaser` job：带完整历史且不持久化凭据的 checkout、mise 工具链、
+cosign **仅**在真实运行（tag push 或显式 `dry_run: false`）时安装。两条
+GoReleaser 路径：
+
+- **快照试运行**（使用默认输入 dispatch）——`release --snapshot
+  --clean --skip=publish,sign`，然后校验 `dist/checksums.txt` 存在
+  并列出 artifact；从不签名或发布。
+- **发布**（tag push 或显式 false）——带签名的 `release --clean`。
+
+Skill 发布 tag（`<skill>/vX.Y.Z`）**不**匹配 `v*` 过滤器，因此两个
+发布命名空间保持独立。
+
+## scorecard.yml — OpenSSF Scorecard
+
+| 方面      | 值                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| 触发条件    | `branch_protection_rule`、push 到 `main`、每周 cron `40 4 * * 1`、`workflow_dispatch` |
+| 权限 | `read-all`；该 job 另有 `id-token: write`、`security-events: write`           |
+
+运行 `ossf/scorecard-action`（`results_file: results.sarif` 与
+`publish_results: false`；仓库是私有的，在变为公开之前必须保持
+不发布）。上传 SARIF artifact（保留 14 天）并将其发布到
+代码扫描。
+
+## 相关页面
+
+- 在本地运行所有这些：[如何用 act 在本地运行 CI](../how-to-guides/run-ci-locally-with-act.mdx)
+- 端到端的发布流水线：[发布流程](./release-process.mdx)

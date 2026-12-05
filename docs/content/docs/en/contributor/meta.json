@@ -1,0 +1,13 @@
+{
+  "title": "Contributor docs",
+  "description": "For people developing the CLI, its CI, its docs site and its release process.",
+  "icon": "Wrench",
+  "root": true,
+  "pages": [
+    "index",
+    "tutorials",
+    "how-to-guides",
+    "reference",
+    "explanation"
+  ]
+}
