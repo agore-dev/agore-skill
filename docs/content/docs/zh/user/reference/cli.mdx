@@ -1,0 +1,73 @@
+---
+title: CLI 总览
+description: agore-skill 的命令面 —— 命令、全局旗标与退出码。
+---
+
+`agore-skill` 是一个单一二进制文件，恰好包含六个顶层命令。没有隐藏命令，没有模式字段，也没有子子命令。
+
+## 命令
+
+| 命令                          | 简要说明                                                     |
+| ----------------------------- | ------------------------------------------------------------ |
+| `agore-skill init`            | 为当前仓库创建一份 `agore.yaml`                               |
+| `agore-skill create [name]`   | 脚手架生成一个新的 Agent Skill                                |
+| `agore-skill inspect [target...]` | 显示一个或多个 Skill 的上下文占用                         |
+| `agore-skill lint [target...]`| 对一个或多个 Skill 运行确定性的静态检查                       |
+| `agore-skill eval [args...]`  | 运行单独分发的 `agore-eval` 引擎                              |
+| `agore-skill release`         | 对一个 Skill 执行 lint、打包并发布                            |
+
+每个命令各有一页参考：[init](./init.mdx)、
+[create](./create.mdx)、[inspect](./inspect.mdx)、
+[lint](./lint.mdx)、[eval](./eval.mdx)、
+[release](./release.mdx)。
+
+<VhsDemo
+  name="help"
+  caption="agore-skill --help 输出的完整命令面。"
+  alt="终端录像：先执行 agore-skill --help，再执行 agore-skill create --help。帮助界面列出六个命令（create、eval、help、init、inspect、lint、release）及其单行描述和全局旗标 --config、--help、--verbose，随后显示 create 子命令自身的用法说明和旗标。"
+/>
+
+## 全局旗标
+
+所有命令均可用：
+
+| 旗标        | 默认值      | 作用                                                       |
+| ----------- | ----------- | ---------------------------------------------------------- |
+| `--config`  | `agore.yaml`| 配置文件路径。相对路径基于工作目录解析。                    |
+| `--verbose` | off         | 在 stderr 上输出详细诊断信息（例如 `wrote config <path>`）。|
+| `-h --help` |             | 显示该命令的帮助。                                          |
+| `-v --version` |          | 输出构建版本并退出。本地源码构建报告 `dev`；发布二进制文件报告 Tag（去掉开头的 `v`）。 |
+
+不带任何参数运行 `agore-skill` 时显示的横幅文本：
+
+<Terminal title="agore-skill">
+  <TerminalLine type="output" tone="muted">agore-skill initializes, scaffolds, inspects, lints, evaluates and releases</TerminalLine>
+  <TerminalLine type="output" tone="muted">Agent Skills. Versioning is driven by independent git tags; SKILL.md is</TerminalLine>
+  <TerminalLine type="output" tone="muted">never modified.</TerminalLine>
+</Terminal>
+
+<Mermaid
+  ariaLabel="六个命令贯穿的 Skill 生命周期"
+  chart={`
+flowchart LR
+    I["init：写入 agore.yaml"] --> C["create：脚手架生成 Skill"]
+    C --> INS["inspect：上下文占用"]
+    C --> L["lint：十条确定性规则"]
+    L --> E["eval：透传给 agore-eval"]
+    INS --> REL["release：打 Tag + lint 关卡 + 打包 + 发布"]
+    L --> REL
+`}
+/>
+
+## 退出码
+
+| 退出码    | 何时                                                                     |
+| --------- | ------------------------------------------------------------------------ |
+| `0`       | 成功 —— 包括未安装引擎时的 `eval`，以及非严格模式下带警告的 `lint`。      |
+| `1`       | 任何命令失败：参数无效、文件缺失、git 状态受阻，或存在阻断性 lint 诊断（任何 `Error`，或严格模式下的任何 `Warning`）。 |
+
+lint 阻断通过错误消息 `Lint found blocking diagnostics.` 表达；其他所有失败都会打印一个带原因的 `ERROR` 横幅。
+
+## 环境
+
+除 GitHub 发布器外，CLI 不从环境变量读取任何配置；当 `gh` CLI 缺失时，GitHub 发布器会检查 `GITHUB_TOKEN`。所有 git 交互（Tag、diff、远程、工作树状态）都通过 `PATH` 上找到的 `git` 二进制完成。

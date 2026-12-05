@@ -1,0 +1,56 @@
+---
+title: Documentation
+description: One docs site, two audiences — pick User docs or Contributor docs, then the Diátaxis quadrant that matches your need.
+---
+
+Welcome to the `agore-skill` documentation.
+
+`agore-skill` is the **production-side lifecycle manager** for Agent Skills in
+the Agore ecosystem. It initializes a repository, scaffolds new skills, shows
+how much context each skill costs, enforces deterministic lint rules, and
+releases skills with independent git tags. It is strictly orthogonal to
+consumption tools such as `npx skills` (skills.sh), which install skills; this
+CLI builds and ships them.
+
+## Two audiences, one site
+
+The documentation has exactly two top-level sections, and every page belongs
+to one of them:
+
+| Section             | You are here to...                                                            | Start at                     |
+| ------------------- | ------------------------------------------------------------------------------ | ---------------------------- |
+| **User docs**       | Use the CLI on your skills: install, scaffold, lint, inspect, release.          | [User docs](./user/index.mdx) |
+| **Contributor docs**| Develop the CLI itself, its CI, its docs site, or its release process.          | [Contributor docs](./contributor/index.mdx) |
+
+Not sure which one you are? If the thing you are shipping is a *skill*, you
+are a user. If the thing you are shipping is a *change to `agore-skill`* — or
+you want to know how the tool, its tests and its release pipeline work — you
+are a contributor.
+
+## The four quadrants
+
+Each section is organized with the [Diátaxis](https://diataxis.fr) system.
+The switcher at the top of every docs page moves between the two sections;
+inside each section, the sidebar groups the same four quadrants:
+
+| Quadrant      | Question it answers                             | Start here when you...                          |
+| ------------- | ------------------------------------------------ | ------------------------------------------------ |
+| Tutorials     | How do I learn it, step by step?                 | Are new to the tool and want a guided lesson.    |
+| How-to guides | How do I get this specific thing done?           | Know the basics and have a concrete goal.        |
+| Reference     | What exactly does this command/field/rule mean?  | Need a precise fact while working.               |
+| Explanation   | Why is it designed this way?                     | Want to understand the reasoning behind it.      |
+
+Tutorials and how-to guides are action-oriented: follow the steps. Reference
+pages describe, they never teach. Explanation answers "why" and is the only
+place where trade-offs are on-topic.
+
+## Where to go first
+
+- Not installed yet? The first user tutorial covers prerequisites and
+  installation: [Install and build the CLI](./user/tutorials/installation.mdx).
+- Want the five-minute guided tour from empty directory to a snapshot
+  release? [Your first skill end-to-end](./user/tutorials/first-skill.mdx).
+- Setting up to work *on* this repository?
+  [Development setup](./contributor/tutorials/development-setup.mdx).
+- Curious why the site is organized this way?
+  [About the docs information architecture](./contributor/explanation/docs-information-architecture.mdx).

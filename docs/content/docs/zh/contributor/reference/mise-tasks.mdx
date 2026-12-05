@@ -1,0 +1,45 @@
+---
+title: mise 任务
+description: mise 定义的每条任务及其运行内容。
+---
+
+仓库根目录的 `mise.toml` 固定工具链版本（Go 1.26.11、Node
+24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint 1.7.12、shellcheck
+0.12.0、goreleaser 2.20.3、govulncheck 1.10.0、act 0.2.87、VHS 0.12.1），并
+定义下方所有任务。固定版本的二进制会排在系统安装之前
+（`activate_aggressive`），因此任务始终使用固定版本。
+
+## 任务
+
+| 任务                 | 依赖 | 运行内容                                                                                  |
+| -------------------- | ---------- | --------------------------------------------------------------------------------------- |
+| `setup`              | —          | `go mod download` 与 `pnpm --dir docs install --frozen-lockfile`                        |
+| `build`              | —          | `go build -trimpath -o bin/agore-skill ./cmd/agore-skill`                                |
+| `vet`                | —          | `go vet ./...`                                                                          |
+| `test`               | —          | `go test ./...`                                                                         |
+| `test:race`          | —          | `go test -race ./...`                                                                   |
+| `cover`              | —          | `sh scripts/coverage.sh`（带覆盖率的测试；低于 90.0% 时失败）                       |
+| `lint`               | —          | `golangci-lint run ./...`、`actionlint`、`shellcheck scripts/*.sh`、`goreleaser check`   |
+| `security`           | —          | `govulncheck ./...`                                                                     |
+| `docs:install`       | —          | `pnpm --dir docs install --frozen-lockfile`                                              |
+| `docs:build`         | —          | `pnpm --dir docs build`                                                                  |
+| `e2e`                | —          | `sh scripts/e2e.sh`（临时目录中的完整 CLI 生命周期）                             |
+| `ci`                 | build, vet, test, test:race, cover | 与 CI 等价的 Go 门槛。                                       |
+| `check`              | ci, lint, security, docs:build, e2e | 完整的本地门槛——PR 必须通过的内容。                      |
+| `ci:act`             | —          | `sh scripts/act-ci.sh`（经 act 在本地运行 CI 工作流，ubuntu Go 分支）                  |
+| `release:act-dry-run`| —          | `sh scripts/act-release-dry-run.sh`（作为 GoReleaser 快照运行的发布工作流）          |
+| `docs:vhs`           | —          | 用 VHS 渲染 `docs/vhs/*.tape`；在不存在 tape 时以通知并退出码 0 结束           |
+
+## 说明
+
+- `[env]` 中设置了 `NEXT_TELEMETRY_DISABLED=1`，因此文档构建不会发出
+  遥测调用。
+- `docs:vhs` 是终端录制阶段的集成点：一旦 `docs/vhs/` 下出现
+  `.tape` 文件，它就会被启用并立即生效。
+- `ci:act` 和 `release:act-dry-run` 需要 Docker；其余任务都不需要。
+- `cover` 读取 `COVERAGE_PROFILE` 和 `COVERAGE_MIN`（默认 90.0）。
+
+## 相关页面
+
+- 本地 CI 运行的详细说明：[如何用 act 在本地运行 CI](../how-to-guides/run-ci-locally-with-act.mdx)
+- 任务背后的脚本：[仓库约定](./repository-conventions.mdx)

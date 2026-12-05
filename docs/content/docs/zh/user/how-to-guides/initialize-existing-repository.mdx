@@ -1,0 +1,61 @@
+---
+title: 如何初始化一个已有仓库
+description: 在一个已有代码、历史记录或既有配置的仓库中加入 agore.yaml。
+---
+
+你已经有一个现成的仓库，希望在不打扰其中任何内容的前提下得到一份有效的 `agore.yaml`。
+
+## 基本用法
+
+在仓库根目录运行：
+
+```bash
+agore-skill init --yes
+```
+
+`init` 会把 `agore.yaml` 写在你的现有文件旁边，不改动其他任何内容。它会检测：
+
+- **项目名称** —— 当前目录的基础名称
+- **仓库 URL** —— `git remote get-url origin` 的输出（如果存在 `origin`
+  远程；否则留空）
+- **基准分支** —— 除非你另行指定，始终默认为 `main`
+
+在不带 `--yes` 且 stdin 是终端时，`init` 会显示一个交互式表单并预填检测到的值，因此你可以在写入任何内容之前调整项目名称、仓库 URL 和基准分支。在脚本或流水线中（无 TTY），请传入 `--yes`；在没有 TTY 的情况下运行交互式表单会以错误和退出码 `1` 取消。
+
+## 如果 agore.yaml 已经存在
+
+`init` 会拒绝运行并以退出码 `1` 结束：
+
+<Terminal title="agore-skill init" tone="error">
+  <TerminalLine type="output" tone="error">ERROR</TerminalLine>
+  <TerminalLine type="output" tone="error">Agore.yaml already exists (use --force to overwrite).</TerminalLine>
+</Terminal>
+
+先决定你要哪种结果：
+
+- **保留当前配置** —— 什么都不做；`init` 是一次空操作。
+- **重新生成配置** —— 传入 `--force`：
+
+```bash
+agore-skill init --yes --force
+```
+
+`--force` 会用全新的默认值加上新检测到的项目名称、仓库和基准分支覆盖该文件。你手工做过的每一项定制（预算、exclude 通配符、发布器列表）都会丢失，所以请先把旧文件中你在意的任何内容复制出来。
+
+## 使用不同的基准分支
+
+如果你的主干不是 `main`，请在 `init` 之后在配置中写明——或者在交互式表单中设置。该值写入 `workspace.base`：
+
+```yaml
+workspace:
+  base: trunk
+```
+
+`workspace.base` 是 `inspect --changed` 和 `lint --changed` 进行 diff 的基准；参见[如何运营 monorepo](./operate-monorepo.mdx)。
+
+## 相关内容
+
+- 文件中每个字段的类型和默认值：
+  [agore.yaml 参考](../reference/config.mdx)
+- 该文件在运行时的用途：
+  [零配置单仓库与 monorepo 的发现机制](../explanation/zero-config-discovery.mdx)

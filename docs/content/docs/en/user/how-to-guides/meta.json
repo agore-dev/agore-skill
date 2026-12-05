@@ -1,0 +1,18 @@
+{
+  "title": "How-to Guides",
+  "icon": "ListChecks",
+  "pages": [
+    "index",
+    "---Setting up---",
+    "initialize-existing-repository",
+    "scaffold-templates",
+    "---Day to day---",
+    "inspect-budgets",
+    "lint-in-ci",
+    "operate-monorepo",
+    "---Shipping---",
+    "release-a-skill",
+    "publish-to-github",
+    "delegate-evaluation"
+  ]
+}

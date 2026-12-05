@@ -1,0 +1,78 @@
+---
+title: lint
+description: agore-skill lint 参考 —— 旗标、严格模式、退出码与 JSON 输出。
+---
+
+## 用法
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill lint [target...] [--flags]</TerminalLine>
+</Terminal>
+
+## 旗标
+
+| 旗标       | 默认值       | 说明                                                  |
+| ---------- | ------------ | ------------------------------------------------------ |
+| `--changed`| off          | 仅 lint 相对 `workspace.base` 有变更的 Skill            |
+| `--strict` | off          | 将警告视为失败                                          |
+| `--json`   | off          | 以 JSON 打印诊断                                        |
+| `--config` | `agore.yaml` | 全局旗标：配置文件路径                                  |
+| `--verbose`| off          | 全局旗标：详细诊断                                      |
+
+## 行为
+
+`lint` 按固定顺序 SPEC-001、SPEC-002、SPEC-003、LAYOUT-001、TRIG-001、CTX-001、CTX-002、CTX-003、SEC-001、SEC-002 —— 对每个目标 Skill 运行全部十条确定性规则。列在 `skill.lint.ignore` 中的规则会被完全跳过。
+
+严格模式由两个来源共同决定：`--strict` 旗标强制开启严格模式；否则应用 `agore.yaml` 中的 `skill.lint.strict` 值（默认 `false`）。
+
+退出码：
+
+- 当任一诊断的严重级别为 `Error`，或 —— 在严格模式下 —— 任一诊断的严重级别为 `Warning` 时，退出码为 `1`。消息为 `Lint found blocking diagnostics.`
+- 否则为 `0`，包括非严格模式下的警告。
+
+零配置：没有 `agore.yaml` 时，应用内建默认值（包括默认预算）。
+
+空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`）并以退出码 `0` 结束；传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
+
+## 渲染
+
+不传 `--json` 时，干净通过会打印 `✓ No lint issues found.` 存在诊断时，以表格渲染，列为 Skill、Rule、Severity、File、Message，随后是汇总行 `<N> error(s), <M> warning(s)`。
+
+## JSON 输出
+
+`--json` 输出**扁平的 Diagnostic 对象 JSON 数组**（缩进两个空格），覆盖所有被 lint 的 Skill。含两条诊断的示例：
+
+```json
+[
+  {
+    "rule_id": "TRIG-001",
+    "severity": "Warning",
+    "skill": "broken-skill",
+    "file": "SKILL.md",
+    "message": "description should clearly state trigger conditions (e.g., \"Use when...\") and be at least 40 chars"
+  },
+  {
+    "rule_id": "CTX-002",
+    "severity": "Error",
+    "skill": "broken-skill",
+    "file": "references/missing.md",
+    "message": "referenced file \"references/missing.md\" does not exist in skill directory"
+  }
+]
+```
+
+字段定义见：[JSON Schema](./json-schemas.mdx)。干净通过时为 `[]`。
+
+## 与 release 的交互
+
+release 命令在打包前运行同一套规则引擎作为关卡，出现任何 `Error` 诊断即中止。警告不会阻断发布。
+
+## 错误场景
+
+| 条件                             | 消息                                                       | 退出码 |
+| -------------------------------- | ------------------------------------------------------------ | ------ |
+| 存在阻断性诊断                   | `Lint found blocking diagnostics.`                           | 1      |
+| 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
+| `--changed` 无法解析基础分支     | `cannot compute changed skills from <base>...HEAD: ...`      | 1      |
+
+关于损坏文件的说明：如果目标目录存在但其中的 `SKILL.md` 无法解析，lint 仍会产生诊断（通常是 `SPEC-001`）而非崩溃；它会 lint 那些能解析的部分。

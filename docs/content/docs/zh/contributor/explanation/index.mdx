@@ -1,0 +1,13 @@
+---
+title: 说明
+description: 仓库各项工程决策背后的背景与设计理由。
+---
+
+说明部分承载的是"为什么"：代码、测试、文档站点和流水线背后的设计决策与取舍。
+
+<Card title="确定性的离线优先设计" href="./deterministic-offline-design.mdx" description="为什么相同的输入必须处处得到相同的输出，且无需网络。" />
+<Card title="可测试性与注入" href="./testability-and-injection.mdx" description="为什么每个副作用都是 App 上的一个字段，以及这为测试带来了什么。" />
+<Card title="关于文档的信息架构" href="./docs-information-architecture.mdx" description="为什么是 User 与 Contributor × Diátaxis，而不是顶层四个象限。" />
+<Card title="i18n 策略" href="./i18n-strategy.mdx" description="为什么采用两个显式的 locale、一个选择页根路径和一棵镜像树。" />
+<Card title="用 act 进行本地 CI" href="./local-ci-with-act.mdx" description="为什么 GitHub 工作流在工作站上运行，以及这样做的代价。" />
+<Card title="版本管理与单一事实来源" href="./versioning-and-ssot.mdx" description="两个 Tag 命名空间和一条纯度规则如何让版本保持可信。" />

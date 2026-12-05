@@ -1,0 +1,72 @@
+---
+title: How to initialize an existing repository
+description: Add agore.yaml to a repository that already has code, history, or an existing config.
+---
+
+You have a repository that already exists and you want a valid `agore.yaml`
+without disturbing anything else in it.
+
+## Basic case
+
+From the repository root:
+
+```bash
+agore-skill init --yes
+```
+
+`init` writes `agore.yaml` next to your existing files and touches nothing
+else. It detects:
+
+- **project name** — the current directory's base name
+- **repository URL** — the output of `git remote get-url origin`, if an
+  `origin` remote exists (left empty otherwise)
+- **base branch** — always defaults to `main` unless you say otherwise
+
+Without `--yes`, and when stdin is a terminal, `init` shows an interactive
+form with the detected values pre-filled, so you can adjust the project name,
+repository URL and base branch before anything is written. In scripts or
+pipelines (no TTY), pass `--yes`; running the interactive form without a TTY
+cancels with an error and exit code `1`.
+
+## If agore.yaml already exists
+
+`init` refuses to run and exits with code `1`:
+
+<Terminal title="agore-skill init" tone="error">
+  <TerminalLine type="output" tone="error">ERROR</TerminalLine>
+  <TerminalLine type="output" tone="error">Agore.yaml already exists (use --force to overwrite).</TerminalLine>
+</Terminal>
+
+Decide which you want:
+
+- **Keep the current config** — do nothing; `init` was a no-op.
+- **Regenerate it** — pass `--force`:
+
+```bash
+agore-skill init --yes --force
+```
+
+`--force` overwrites the file with fresh defaults plus the newly detected
+project name, repository and base branch. Every customization you made by
+hand (budgets, exclude globs, publisher list) is lost, so copy anything you
+care about out of the old file first.
+
+## To use a different base branch
+
+If your trunk is not `main`, name it in the config after `init` — or set it in
+the interactive form. The value lands in `workspace.base`:
+
+```yaml
+workspace:
+  base: trunk
+```
+
+`workspace.base` is what `inspect --changed` and `lint --changed` diff against;
+see [How to operate a monorepo](./operate-monorepo.mdx).
+
+## Related
+
+- Every field in the file, with types and defaults:
+  [agore.yaml reference](../reference/config.mdx)
+- What the file is used for at runtime:
+  [Zero-config single-repo vs monorepo discovery](../explanation/zero-config-discovery.mdx)

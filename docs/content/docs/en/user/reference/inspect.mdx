@@ -1,0 +1,99 @@
+---
+title: inspect
+description: Reference for agore-skill inspect — flags, report rendering, and JSON output.
+---
+
+## Usage
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill inspect [target...] [--flags]</TerminalLine>
+</Terminal>
+
+## Flags
+
+| Flag       | Default      | Description                                            |
+| ---------- | ------------ | ------------------------------------------------------ |
+| `--changed`| off          | Only inspect skills changed against `workspace.base`   |
+| `--json`   | off          | Print a JSON array of inspect reports                  |
+| `--config` | `agore.yaml` | Global flag: path to the config file                   |
+| `--verbose`| off          | Global flag: verbose diagnostics                       |
+
+## Behavior
+
+`inspect` analyzes the context footprint of skills and prints one panel per
+skill. Targets are resolved from the arguments (skill names, paths, or
+`SKILL.md` file paths); with no arguments, every skill discovered through
+`skill.paths` is inspected.
+
+Zero-config: without an `agore.yaml`, the built-in defaults apply and the
+command still runs.
+
+With `--changed`, the target set is filtered by
+`git diff --name-only <workspace.base>...HEAD`; a skill survives when any
+changed file lies under its directory (the root skill survives any change).
+If nothing changed, it prints `No changed skills.` and exits `0`.
+
+With no skills discovered and no `--changed` flag, it prints
+`No skills found.` and exits `0`.
+
+## Panel rendering
+
+Each report renders as a bordered panel with:
+
+- the skill name and its path relative to the workspace root;
+- `L1 Metadata: <tokens> / <max> tokens` with a progress bar, where
+  `<max>` is `description_max_tokens` (default 120);
+- `L2 Body: <tokens> / <max> tokens (<lines> / <max_lines> lines)` with a
+  progress bar against `body_max_tokens` (2500);
+- `L3 Progressive Disclosure <total tokens>` followed by a tree of the
+  skill's `references/`, `scripts/` and `assets/` files. Leaves show
+  `(N tokens)`, `[ORPHAN]` for files never referenced from `SKILL.md`,
+  `[MISSING]` for referenced-but-absent files, and `[exec]` for files with
+  executable permission.
+
+When a skill has no files in those three directories, the tree reads
+`No attached references, scripts, or assets.`
+
+## JSON output
+
+`--json` prints a JSON array (`[]inspect.Report`), indented two spaces. A
+single-skill example:
+
+```json
+[
+  {
+    "skill_name": "demo-skill",
+    "skill_dir": "skills/demo-skill",
+    "l1_tokens": 21,
+    "l2_tokens": 128,
+    "l2_lines": 20,
+    "l3_total_tokens": 108,
+    "files": [
+      {
+        "rel_path": "references/guide.md",
+        "category": "references",
+        "tokens": 108,
+        "lines": 15,
+        "bytes": 431,
+        "referenced": true,
+        "exists": true,
+        "executable": false,
+        "has_shebang": false
+      }
+    ],
+    "broken_refs": [],
+    "orphan_files": []
+  }
+]
+```
+
+Field definitions: [JSON schemas](./json-schemas.mdx).
+
+## Error cases
+
+| Condition                        | Message                                                   | Exit |
+| -------------------------------- | --------------------------------------------------------- | ---- |
+| Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
+| `--changed` cannot resolve base  | `cannot compute changed skills from <base>...HEAD: ...`   | 1    |
+| Malformed `agore.yaml`           | `parse config <path>: ...`                                 | 1    |
+| Directory missing `SKILL.md`     | `load skill <name>: read <path>: ...`                      | 1    |

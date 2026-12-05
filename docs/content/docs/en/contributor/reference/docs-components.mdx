@@ -1,0 +1,266 @@
+---
+title: Docs components
+description: The MDX components available on every page — FileTree, Terminal, TerminalLine, CommandTabs, Mermaid and VhsDemo — with live examples and props.
+---
+
+Every page can use the components below **without any import** — they are
+registered in the global MDX component map (`docs/components/mdx.tsx`).
+Fumadocs built-ins (`Callout`, `Card`, `Cards`, `Steps`, `Step`, `Tabs`,
+`Tab`) are registered the same way. If you need a component that is not
+listed here, add it to the map before using it — pages never import
+components directly (see [How to extend the docs](../how-to-guides/extend-the-docs.mdx)).
+
+<Callout>
+Components must stay theme-aware and responsive: they are rendered on
+`/en` and `/zh`, in light and dark mode, on phones. Verify both themes
+before merging a change to a component.
+</Callout>
+
+## FileTree
+
+Renders a directory layout from structured props — folder and file icons,
+nested children, and a small `note` badge for annotations such as tokens,
+`entrypoint` or `[ORPHAN]`. Use it instead of an ASCII tree in a plain-text
+code block. Deep trees scroll horizontally.
+
+<FileTree title="demo-repo">
+  <FileTree.File name="agore.yaml" note="workspace config" />
+  <FileTree.Folder name="skills/demo-skill">
+    <FileTree.File name="SKILL.md" note="entrypoint" />
+    <FileTree.Folder name="references">
+      <FileTree.File name="guide.md" note="108 tokens" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+  <FileTree.Folder name="dist">
+    <FileTree.File name="demo-skill_v0.0.0-snapshot.zip" />
+    <FileTree.File name="demo-skill_v0.0.0-snapshot.tar.gz" />
+  </FileTree.Folder>
+</FileTree>
+
+<TypeTable
+  type={{
+    title: {
+      type: 'string',
+      description: 'Name of the tree root, rendered as the header row with a folder icon.',
+    },
+    'FileTree.Folder': {
+      type: '{ name, note?, children }',
+      description: 'A directory row; children nest one level deeper with a guide line.',
+    },
+    'FileTree.File': {
+      type: '{ name, note? }',
+      description: 'A file row; the icon is picked from the file extension (.md, .yaml, .sh, code files).',
+    },
+    note: {
+      type: 'ReactNode',
+      description: 'Optional annotation badge, e.g. tokens, "entrypoint", "[ORPHAN]".',
+    },
+  }}
+/>
+
+Source: `docs/components/file-tree.tsx`.
+
+## Terminal
+
+A terminal window: traffic lights and an optional title bar, command lines
+with a `$` prompt and a copy button, and output lines in five tones
+(`default`, `success`, `warning`, `error`, `muted`). Output wraps by
+default; pass `noWrap` for aligned ASCII panels, which then scroll
+horizontally instead.
+
+<Terminal title="agore-skill release --skill demo-skill --snapshot --clean">
+  <TerminalLine type="command">agore-skill release --skill demo-skill --snapshot --clean</TerminalLine>
+  <TerminalLine type="output" tone="success">✓ Bundled demo-skill v0.0.0-snapshot</TerminalLine>
+  <TerminalLine type="output" tone="muted">  snapshot mode: nothing was published</TerminalLine>
+  <TerminalLine type="output" tone="warning">warning: example warning tone</TerminalLine>
+  <TerminalLine type="output" tone="error">error: example error tone</TerminalLine>
+</Terminal>
+
+<Terminal title="agore-skill inspect (noWrap panel)">
+  <TerminalLine type="output" noWrap>╭──────────────────────────────────╮</TerminalLine>
+  <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill    │</TerminalLine>
+  <TerminalLine type="output" noWrap>╰──────────────────────────────────╯</TerminalLine>
+</Terminal>
+
+<TypeTable
+  type={{
+    title: {
+      type: 'string',
+      description: 'Window title, shown next to the traffic lights.',
+    },
+    tone: {
+      type: 'TerminalLineTone',
+      description: 'Sets the base tone for every child line.',
+    },
+    'TerminalLine.type': {
+      type: "'command' | 'output'",
+      description: '`command` renders the copyable `$` line; `output` is a result line (default).',
+    },
+    'TerminalLine.tone': {
+      type: "'default' | 'success' | 'warning' | 'error' | 'muted'",
+      description: 'Color of an output line.',
+    },
+    'TerminalLine.noWrap': {
+      type: 'boolean',
+      description: 'Disable wrapping — the line keeps its alignment and the box scrolls.',
+    },
+    'TerminalLine.prompt': {
+      type: 'string',
+      description: 'Override the prompt glyph; pass "" to hide it.',
+    },
+  }}
+/>
+
+Source: `docs/components/terminal.tsx`.
+
+## CommandTabs
+
+Tabbed alternative commands — e.g. `go install` vs building from source,
+`gh` vs `GITHUB_TOKEN` — built on Fumadocs Tabs. Labels come from `items`;
+each `Tab` (index-matched) holds one variant, usually a `Terminal`.
+
+<CommandTabs items={['go install', 'Build from source']}>
+  <Tab>
+    <Terminal>
+      <TerminalLine type="command">go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest</TerminalLine>
+    </Terminal>
+  </Tab>
+  <Tab>
+    <Terminal>
+      <TerminalLine type="command">git clone https://github.com/agore-dev/agore-skill.git</TerminalLine>
+      <TerminalLine type="command">cd agore-skill</TerminalLine>
+      <TerminalLine type="command">go build -o bin/agore-skill ./cmd/agore-skill</TerminalLine>
+    </Terminal>
+  </Tab>
+</CommandTabs>
+
+<TypeTable
+  type={{
+    items: {
+      type: 'string[]',
+      description: 'Tab labels, in the same order as the `Tab` children.',
+    },
+    label: {
+      type: 'string',
+      description: 'Optional text shown before the tab list.',
+    },
+    children: {
+      type: '<Tab>…</Tab>',
+      description: 'One `Tab` per item; index-matched to `items`.',
+    },
+  }}
+/>
+
+Source: `docs/components/command-tabs.tsx`.
+
+## Mermaid
+
+Renders a Mermaid diagram from a `chart` string. The component is
+client-only (no SSR crash), theme-aware (colors are read from the site's
+CSS variables on every theme switch), renders with strict security, and
+falls back to a warning plus the source text when the chart does not
+compile. Give complex flows a diagram where they explain — not as
+decoration — and keep labels readable in both locales.
+
+<Mermaid
+  ariaLabel="Example: a minimal release pipeline"
+  chart={`
+flowchart LR
+    TAG["git tag skill/v1.0.0"] --> GATE{"lint gate"}
+    GATE -- clean --> BUNDLE["bundle dist/"]
+    BUNDLE --> PUB{"publishers"}
+    PUB -- bundle --> ART["artifacts"]
+    PUB -- github --> GH["GitHub release"]
+`}
+/>
+
+<TypeTable
+  type={{
+    chart: {
+      type: 'string',
+      description: 'The Mermaid diagram source, passed as a template literal: chart={`flowchart TD …`}.',
+    },
+    ariaLabel: {
+      type: 'string',
+      description: 'Accessible description of the diagram for screen readers.',
+    },
+  }}
+/>
+
+Guidelines: keep labels free of `<`, `${` and backticks; avoid `\n` inside
+node labels; prefer `flowchart` over the legacy `graph` keyword. If a
+diagram fails to render, the page still builds — the error box names the
+syntax problem.
+
+Source: `docs/components/mermaid.tsx`.
+
+## VhsDemo
+
+Embeds a terminal recording rendered by VHS from `docs/vhs/*.tape` into
+`docs/public/demos/`. Give it the demo `name` (the tape's file stem) plus the
+`caption`/`alt` any figure needs. `format="gif"` (default) renders a
+lazy-loaded looping image — the default for docs pages; `format="mp4"`
+renders a muted, autoplaying, looping video with the GIF as its poster —
+used on the landing page, where bandwidth matters most. Both outputs are
+produced by the same tape, so the two formats never drift apart. Demos stay
+rare by design: embed one where a recording explains more than a `Terminal`
+transcript does (the tutorial, the release how-to, the CLI reference, the
+landing page).
+
+<VhsDemo
+  name="inspect"
+  caption="The real inspect panel, colors included."
+  alt="Terminal recording of agore-skill inspect showing the L1/L2/L3 budget panel with progress bars and the progressive-disclosure tree."
+/>
+
+<TypeTable
+  type={{
+    name: {
+      type: 'string',
+      description: 'Demo name = tape file stem in docs/vhs/. Loads /demos/<name>.gif and /demos/<name>.mp4.',
+    },
+    alt: {
+      type: 'string',
+      description: 'Accessible description of the recording for screen readers. Required.',
+    },
+    caption: {
+      type: 'ReactNode',
+      description: 'Optional figure caption under the recording.',
+    },
+    format: {
+      type: "'gif' | 'mp4'",
+      description: 'gif (default) renders a lazy-loaded looping image; mp4 renders a muted autoplay video with the GIF as poster.',
+    },
+  }}
+/>
+
+Guidelines: every demo must be renderable from `docs/vhs/*.tape` (see
+[How to record VHS demos](../how-to-guides/record-vhs-demos.mdx)); keep
+`alt` specific about what happens in the recording; keep the total number of
+demos per page at one or two so page weight stays sane.
+
+Source: `docs/components/vhs-demo.tsx`.
+
+## Fumadocs built-ins
+
+<Callout type="info">
+Prefer the built-ins over inventing duplicates: `Callout` (types `info`,
+`warn`, `error`, `success`), `Card`/`Cards`, `Steps`/`Step` and
+`Tabs`/`Tab` are already in the component map.
+</Callout>
+
+<Steps>
+  <Step>
+    `Steps` render a numbered procedure — use them when order is the point.
+  </Step>
+  <Step>
+    Everything else that is plain prose or a plain code fence stays plain
+    Markdown; the custom components exist for structures that Markdown
+    cannot express.
+  </Step>
+</Steps>
+
+## Related
+
+- How the component map is wired: [Docs stack](./docs-stack.mdx)
+- Add a page: [How to extend the docs](../how-to-guides/extend-the-docs.mdx)

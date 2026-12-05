@@ -1,0 +1,57 @@
+---
+title: 架构与包布局
+description: 代码库如何组织、边界在哪里，以及为什么它是确定性和离线优先的。
+---
+
+## 二进制文件与入口
+
+`cmd/agore-skill/main.go` 是唯一的入口。它的 `run` 函数把一个 `App`（进程依赖：写入器、TTY 状态、环境变量查询、git 辅助函数、提示钩子）接入 cobra 命令树，并交给 `charmbracelet/fang` 执行和样式化。任何返回的错误都变成退出码 `1`；否则为 `0`。
+
+## 包地图
+
+<FileTree title="agore-skill">
+  <FileTree.Folder name="cmd/agore-skill" note="入口：在命令树上执行 fang.Execute">
+    <FileTree.File name="main.go" />
+  </FileTree.Folder>
+  <FileTree.Folder name="internal">
+    <FileTree.Folder name="cli" note="六个 cobra 命令 + App 依赖面">
+      <FileTree.File name="root.go" />
+    </FileTree.Folder>
+    <FileTree.Folder name="config" note="agore.yaml 模型、默认值、加载器与校验" />
+    <FileTree.Folder name="workspace" note="Skill 发现与基于 git-diff 的变更过滤" />
+    <FileTree.Folder name="skill" note="SKILL.md 解析器 + 内嵌的脚手架模板" />
+    <FileTree.Folder name="inspect" note="Token 估算与 L1/L2/L3 分析" />
+    <FileTree.Folder name="lint" note="十条确定性规则与 Diagnostic 类型" />
+    <FileTree.Folder name="release" note="Tag 解析、归档、changelog、GitHub 发布器" />
+    <FileTree.Folder name="ui" note="lipgloss 主题与终端渲染器" />
+  </FileTree.Folder>
+</FileTree>
+
+分层是单向的：`cli` 依赖其余所有包；领域包（`config`、`workspace`、`skill`、`inspect`、`lint`、`release`）从不导入 `cli`。`ui` 是一个被 `cli` 使用的叶子包。
+
+## 依赖注入核心
+
+CLI 执行的每一个有副作用的操作——读取 git 状态、在 `PATH` 上查找二进制、在 TTY 中提示、执行 GitHub 发布——都是 `cli.App` 结构体上的一个字段。`NewApp()` 连接真实环境；测试则用替身构造一个 `App`。这就是 CLI 逻辑无需接触终端或网络即可测试的原因，也是六个命令没有任何隐藏全局状态的原因。
+
+## 模板是内嵌的，不是抓取的
+
+三个脚手架（`minimal`、`progressive`、`scripted`）位于 `internal/skill/templates/`，通过 `go:embed` 编译进二进制，并经由 Go 的 `text/template` 渲染，其中一个小巧的 `yaml` 辅助函数会把值安全地加引号写入 frontmatter。生成的 Skill 在每台机器上都完全一致；`create` 既不需要网络，也不需要模板仓库。
+
+## 确定性、离线优先
+
+让输出可复现的设计选择：
+
+- **Token 估算器是纯算术** —— ASCII 每字符 ¼ Token，非 ASCII 字符 1.5 Token——因此 inspect 和 lint 永远不依赖模型或词典。
+- **发现结果确定性排序**：根 Skill 在前，然后按相对路径的字母顺序排列；glob 展开顺序会被归一化。
+- **归档固定时间戳**（1980-01-01 UTC）并保留文件模式，因此对相同内容重新归档会得到相同的字节和校验和。
+- 除真实发布中的 GitHub 发布器外，**没有任何运行时网络调用**。其余一切——解析、分析、lint、归档——都能在封闭环境中工作。
+
+## 测试姿态
+
+每个包都配有表驱动测试；lint 包额外断言所有三个内嵌模板都能通过 lint（0 错误、0 警告），这是教程所依赖的不变量。release 包则直接测试 Tag 解析、排除匹配和归档内容。
+
+## 相关内容
+
+- 每个命令做什么：[CLI 概览](../reference/cli.mdx)
+- 分析模型：[渐进式披露 L1/L2/L3](./progressive-disclosure.mdx)
+- 贡献者视角对同一设计的深入解读：[确定性的离线优先设计](../../contributor/explanation/deterministic-offline-design.mdx)

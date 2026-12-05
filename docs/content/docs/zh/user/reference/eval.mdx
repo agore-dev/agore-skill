@@ -1,0 +1,46 @@
+---
+title: eval
+description: agore-skill eval 参考 —— 透传契约与缺少二进制时的行为。
+---
+
+## 用法
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill eval [args...]</TerminalLine>
+</Terminal>
+
+接受任意参数。旗标解析被禁用：`eval` 之后的每个参数都原样透传。
+
+## 旗标
+
+无。`eval` 本身没有任何旗标；`--config` 和 `--verbose` 在此处**不会**被识别 —— 开头的 `--verbose` 会作为普通参数转发给 `agore-eval`。
+
+## 行为
+
+`eval` 在 `PATH` 上查找 `agore-eval`：
+
+- **找到** —— 执行 `agore-eval <args...>`，stdin、stdout 和 stderr 继承自当前进程。若子进程失败，退出路径为 `agore-eval failed: <err>`。
+- **未找到** —— 打印下方提示并以退出码 `0` 结束。
+
+## 缺少二进制时的消息
+
+精确文本：
+
+<Terminal title="agore-skill eval" tone="muted">
+  <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
+</Terminal>
+
+该消息仅作提示：缺少引擎不算失败，无条件运行 `eval` 的自动化流程仍会持续成功。
+
+## 说明
+
+- 评估引擎是**单独分发**的。此 CLI 只负责挂载它，自身不包含任何评估逻辑。
+- 由于参数原样转发，你所用 shell 的引号规则与直接调用 `agore-eval` 时相同。
+
+## 示例
+
+```bash
+agore-skill eval                                    # status check / hint
+agore-skill eval run --skill demo-skill             # forwarded verbatim
+agore-skill eval -- --json some-arg                 # even "--json" is forwarded
+```

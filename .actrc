@@ -1,0 +1,13 @@
+# Local `act` defaults for this repository.
+#
+# The runner image is built from .github/act/Dockerfile by
+# scripts/act-image.sh. It is local-only, so never try to pull it from a
+# registry. The native architecture is used (arm64 on Apple Silicon) because
+# the image only contains portable tools; this avoids slow amd64 emulation.
+-P ubuntu-latest=agore-skill/act-runner:local
+
+# The image is built locally on demand.
+--pull=false
+
+# Remove containers and volumes even when a job fails.
+--rm

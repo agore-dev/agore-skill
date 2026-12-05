@@ -1,0 +1,41 @@
+---
+title: 如何委托评估
+description: 使用 eval 透传机制，并理解评估引擎缺失时会发生什么。
+---
+
+你想评估一个 Skill 的行为——并且需要确切知道 `agore-skill eval` 做什么、不做什么。
+
+## 透传机制
+
+`eval` 刻意保持精简。它会在你的 `PATH` 上寻找名为 `agore-eval` 的二进制文件，一旦找到，就把整个调用连同全部参数和流原封不动地交给它：
+
+```bash
+agore-skill eval run --skill demo-skill --dataset evals/basic.yaml
+```
+
+这里 `run --skill demo-skill --dataset evals/basic.yaml`——`eval` 之后的全部内容——被原样传给 `agore-eval` 作为它的参数。子进程继承 stdin、stdout 和 stderr，因此交互式评估可以工作，而且你看到的引擎输出没有任何修改。
+
+关于这个契约的两个事实：
+
+- `eval` 本身**禁用了参数解析**。参数永远不会被 `agore-skill` 解释，因此引擎自己的参数（包括 `--json` 这类选项）会原封不动地传到它那里。
+- 如果 `agore-eval` 本身以非零码退出，`agore-skill eval` 会失败并报 `agore-eval failed: ...`，把该失败返回给 shell。
+
+## 引擎未安装时
+
+`agore-eval` 是一个独立的分发产物。没有它时，`eval` 打印一行并返回退出码 `0`：
+
+<Terminal title="agore-skill eval" tone="muted">
+  <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
+</Terminal>
+
+注意退出码：**零**。引擎缺失被作为提示信息报告，而不是失败——因此始终运行 `eval` 的脚本不会在从未配置评估的环境中出问题。如果你希望 CI 在确实预期要评估时*失败*，请自行显式检查引擎是否存在，例如使用 `command -v agore-eval`。
+
+## 安装引擎
+
+评估引擎与本 CLI 分开发布。请保持两个版本解耦：升级 `agore-skill` 不会改变评估行为，反之亦然。
+
+## 相关内容
+
+- 命令契约的完整说明：[eval 参考](../reference/eval.mdx)
+- 为什么评估是独立的二进制：
+  [架构与包布局](../explanation/architecture.mdx)

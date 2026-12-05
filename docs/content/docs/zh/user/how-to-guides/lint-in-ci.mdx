@@ -1,0 +1,100 @@
+---
+title: 如何在 CI 中强制执行 lint
+description: 将 agore-skill lint 设为 CI 门禁，包括严格模式、忽略列表、退出码，以及每类失败的修复方法。
+---
+
+你希望任何一个 Skill 违反规则时都阻塞每个拉取请求，并且能够修复 lint 报告出的具体诊断。
+
+## CI 命令
+
+作为流水线步骤，一条命令就够了：
+
+```bash
+agore-skill lint --strict --changed
+```
+
+- `--changed` 只 lint 本分支改动的 Skill（`git diff --name-only <base>...HEAD`），避免从未被触碰的旧 Skill 导致 PR 失败。
+- `--strict` 对警告与错误一样判为失败。
+
+## 退出码
+
+| 退出码 | 含义                                                                 |
+| --------- | ------------------------------------------------------------------------ |
+| `0`       | 无错误，且——在 `--strict` 下——也无警告。                  |
+| `1`       | 至少一个 `Error`，或在 `--strict` 下至少一个 `Warning`。        |
+
+两个值得明确的细节：
+
+- `strict` 也可以在 `agore.yaml` 中永久设置（`skill.lint.strict: true`）；无论配置如何，`--strict` 参数都会强制开启。
+- 未发现任何 Skill 的仓库会返回退出码 `0` 并打印
+  `No skills found.`——空仓库不会让 CI 失败。
+
+确切的失败文本是 `Lint found blocking diagnostics.`
+
+## 机器可读输出
+
+对需要标注 diff 的工具，使用扁平 JSON 形式：
+
+```bash
+agore-skill lint --json
+```
+
+```json
+[
+  {
+    "rule_id": "CTX-002",
+    "severity": "Error",
+    "skill": "demo-skill",
+    "file": "references/missing.md",
+    "message": "referenced file \"references/missing.md\" does not exist in skill directory"
+  }
+]
+```
+
+注意其结构：`--json` 输出的是**扁平的 Diagnostic 对象数组**，而不是按 Skill 分组的结构。无问题时输出为 `[]`。
+
+## 忽略不想要的规则
+
+在 `agore.yaml` 中设置忽略列表：
+
+```yaml
+skill:
+  lint:
+    ignore:
+      - TRIG-001
+      - CTX-003
+```
+
+被忽略的规则 ID 会被完全跳过，对所有 Skill 生效。请谨慎使用：忽略 `CTX-002` 会掩盖失效引用，这在 CI 中几乎从来不是你想要的。
+
+## 逐条修复常见失败
+
+根据表格或 JSON 中的规则 ID 定位问题，然后应用对应的修复方法。
+
+**SPEC-001 —— frontmatter 缺失或损坏。** `SKILL.md` 必须以 `---` 开头、包含一个 YAML 块、并以 `---` 结束。补齐分隔符或修正 YAML 语法。
+
+**SPEC-002 —— 名称问题。** frontmatter 中的 `name` 必须是 kebab-case、不超过 64 个字符，并且与 Skill 目录的基础名称完全一致。重命名目录或字段，使两者都为 `demo-skill`。
+
+**SPEC-003 —— 描述问题。** `description` 必须非空且不超过 1024 个字符；`compatibility` 不超过 500。精简或补写描述。
+
+**LAYOUT-001 —— 嵌套过深。** Skill 目录必须是仓库根目录（`.`）或恰好是 `something/skill-name`——即 skills.sh 发现机制所能理解的深度。把 Skill 上移到根目录或移到 `skills/` 之下。
+
+**TRIG-001 —— 触发条件描述薄弱（警告）。** 描述不足 40 个字符，或缺少触发相关的措辞。改写为以 "Use when …" 开头并描述实际的触发条件即可修复。
+
+**CTX-001 —— 超出预算（警告）。** 越过了 `skill.lint.budgets` 规定的 L1/L2 Token 或行数预算。缩短描述、精简正文，或把细节移入 `references/` 文件。提高预算是合理的最后手段——预算是项目策略，不是硬性上限。
+
+**CTX-002 —— 失效引用（错误）。** `SKILL.md` 链接的文件不存在。修正路径、创建该文件，或移除链接。这一条是错误，因此总会导致构建失败。
+
+**CTX-003 —— 渐进式披露孤儿文件（警告）。** `references/` 或 `scripts/` 下的某个文件从未在 `SKILL.md` 中被引用。要么链接它（`[references/guide.md](references/guide.md)`），要么删除它。
+
+**SEC-001 —— 密钥或本地路径（错误）。** 内容命中了硬编码凭据模式（`sk-…`、`ghp_…`、`AKIA…`）或类似 `/Users/you/...` 的本地绝对路径。移除密钥，改为从环境变量加载，并使用相对仓库的路径。
+
+**SEC-002 —— 脚本卫生（警告）。** `scripts/` 下的文件缺少可执行权限或 shebang 行。运行 `chmod +x scripts/run.sh`，并以 `#!/usr/bin/env sh`（或等价物）作为文件开头。
+
+## 相关内容
+
+- 包含严重级别和触发逻辑的完整规则表：
+  [lint 规则参考](../reference/lint-rules.mdx)
+- 完整的参数表与行为：[lint 参考](../reference/lint.mdx)
+- 在你的工作站上用 act 运行包含 lint 在内的完整本地 CI 门禁：
+  [用 act 在本地运行 CI](../../contributor/how-to-guides/run-ci-locally-with-act.mdx)

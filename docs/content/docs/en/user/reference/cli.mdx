@@ -1,0 +1,78 @@
+---
+title: CLI overview
+description: The command surface of agore-skill — commands, global flags, and exit codes.
+---
+
+`agore-skill` is a single binary with exactly six top-level commands. There
+are no hidden commands, no mode fields, and no sub-subcommands.
+
+## Commands
+
+| Command                       | Short description                                          |
+| ----------------------------- | ---------------------------------------------------------- |
+| `agore-skill init`            | Create an `agore.yaml` for this repository                  |
+| `agore-skill create [name]`   | Scaffold a new Agent Skill                                  |
+| `agore-skill inspect [target...]` | Show the context footprint of one or more skills        |
+| `agore-skill lint [target...]`| Run deterministic static checks on one or more skills       |
+| `agore-skill eval [args...]`  | Run the separately distributed `agore-eval` engine           |
+| `agore-skill release`         | Lint, bundle and publish one skill release                  |
+
+One command per reference page: [init](./init.mdx),
+[create](./create.mdx), [inspect](./inspect.mdx),
+[lint](./lint.mdx), [eval](./eval.mdx),
+[release](./release.mdx).
+
+<VhsDemo
+  name="help"
+  caption="The full command surface, as agore-skill --help prints it."
+  alt="Terminal recording of agore-skill --help followed by agore-skill create --help: the help screen lists the six commands (create, eval, help, init, inspect, lint, release) with their one-line descriptions and the global flags --config, --help and --verbose, then the create subcommand's own usage block and flags."
+/>
+
+## Global flags
+
+Available on every command:
+
+| Flag        | Default     | Effect                                                    |
+| ----------- | ----------- | --------------------------------------------------------- |
+| `--config`  | `agore.yaml`| Path to the configuration file. Relative paths resolve against the working directory. |
+| `--verbose` | off         | Enable verbose diagnostics on stderr (e.g. `wrote config <path>`). |
+| `-h --help` |             | Show help for the command.                                |
+| `-v --version` |          | Print the build version and exit. Local source builds report `dev`; release binaries report the tag without its leading `v`. |
+
+The banner text when running `agore-skill` with no arguments:
+
+<Terminal title="agore-skill">
+  <TerminalLine type="output" tone="muted">agore-skill initializes, scaffolds, inspects, lints, evaluates and releases</TerminalLine>
+  <TerminalLine type="output" tone="muted">Agent Skills. Versioning is driven by independent git tags; SKILL.md is</TerminalLine>
+  <TerminalLine type="output" tone="muted">never modified.</TerminalLine>
+</Terminal>
+
+<Mermaid
+  ariaLabel="The skill lifecycle through the six commands"
+  chart={`
+flowchart LR
+    I["init: writes agore.yaml"] --> C["create: scaffold a skill"]
+    C --> INS["inspect: context footprint"]
+    C --> L["lint: ten deterministic rules"]
+    L --> E["eval: passthrough to agore-eval"]
+    INS --> REL["release: tag + lint gate + bundle + publish"]
+    L --> REL
+`}
+/>
+
+## Exit codes
+
+| Exit code | When                                                                     |
+| --------- | ------------------------------------------------------------------------ |
+| `0`       | Success — including `eval` without an installed engine, and `lint` with warnings when not strict. |
+| `1`       | Any command failure: invalid arguments, missing files, blocked git state, or lint diagnostics that block (any `Error`, or any `Warning` under strict). |
+
+Lint blocking is expressed by the error `Lint found blocking diagnostics.`;
+all other failures print an `ERROR` banner with the reason.
+
+## Environment
+
+The CLI reads no configuration from environment variables except through the
+GitHub publisher, which checks `GITHUB_TOKEN` when the `gh` CLI is absent.
+All git interactions (tags, diffs, remotes, working-tree state) go through
+the `git` binary found on `PATH`.

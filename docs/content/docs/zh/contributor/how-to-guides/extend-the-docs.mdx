@@ -1,0 +1,88 @@
+---
+title: 如何扩展文档
+description: 添加页面、接入侧边栏，并保持站点的信息架构与 i18n 约定完好。
+---
+
+你想添加或修改一个文档页面。站点是位于 `docs/` 下的 Fumadocs 应用，
+按两类受众（User、Contributor）× 四个 Diátaxis 象限组织，并在 `en` 与
+`zh` 之间镜像。
+
+## 先决定页面的归属
+
+按顺序问两个问题：
+
+1. **受众**——这是关于*在 Skill 上使用 CLI*（User），还是关于*仓库
+   本身*（Contributor）？
+2. **类型**——一篇带引导的课程（教程）、一份针对具体目标的操作手册
+   （操作指南）、一组事实的描述（参考），还是一篇探讨"为什么"的文章
+   （说明）？
+
+绝不在一个页面里混用类型；要拆开。背后的理由见
+[关于文档的信息架构](../explanation/docs-information-architecture.mdx)。
+
+## 创建页面
+
+添加 `docs/content/docs/en/<section>/<quadrant>/<slug>.mdx`：
+
+```mdx
+---
+title: The page title
+description: One sentence the sidebar and search will show.
+---
+
+## ...
+```
+
+- 教程：给出步骤和预期输出，不堆砌理论。
+- 操作指南：标题用 "How to do X" 的形式，只有步骤，事实部分链接出去。
+- 参考：只放事实，并与实现核对。
+- 说明：不放命令行；只有这里才允许讨论权衡。
+
+## 接入侧边栏
+
+把 slug 加入所在象限 `meta.json` 的 `pages` 数组。使用分隔符
+（`---Label---`）做分组，并让落地页保持概览的角色。例如：
+
+```json
+{
+  "title": "How-to Guides",
+  "icon": "ListChecks",
+  "pages": ["index", "---Code---", "add-a-lint-rule", "..."]
+}
+```
+
+作为 Diátaxis 象限或分区根目录的文件夹保留其现有的 `meta.json`；不要
+把一个象限提升为根目录。
+
+## 链接，而非复制
+
+使用相对文件链接（`.mdx` 路径）——它们会自动解析到读者当前的语言环境：
+
+```mdx
+See [the CLI overview](../../user/reference/cli.mdx).
+```
+
+绝对 URL（`/en/docs/...`）只用于必须停留在同一语言环境的链接。
+
+## 在 zh 中镜像该页面
+
+把文件复制到 `docs/content/docs/zh/` 的相同路径。英文文本是可接受的
+占位状态；之后再翻译。参见
+[如何翻译文档](./translate-the-docs.mdx)。`en/` 与 `zh/` 之间的结构
+对等是构建质量不变量——相同的路径、相同的 `meta.json` 结构。
+
+## 验证
+
+```bash
+pnpm --dir docs types:check
+pnpm --dir docs build
+pnpm --dir docs start   # spot-check the page and its links
+```
+
+构建会因页面树引用损坏而失败；内容内部的失效链接需要手动检查
+（或者后续阶段会添加 `docs:vhs` 式的检查）。
+
+## 相关内容
+
+- `docs/lib` 中每个文件的作用：[文档栈参考](../reference/docs-stack.mdx)
+- 为何有 `en`/`zh` 镜像：[i18n 布局参考](../reference/i18n-layout.mdx)

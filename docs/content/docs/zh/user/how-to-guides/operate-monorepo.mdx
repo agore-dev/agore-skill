@@ -1,0 +1,119 @@
+---
+title: 如何运营 monorepo
+description: 在一个仓库中管理多个 Skill——paths 配置、根 Skill，以及只针对变更的工作流。
+---
+
+你运营着一个包含多个 Agent Skill 的仓库，希望发现、定点检查和只针对变更的检查行为可预期。
+
+## 发现机制如何工作
+
+在没有任何配置的情况下，`agore-skill` 扫描两个位置：
+
+```yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+```
+
+一个目录成为 Skill 的条件是它**直接包含一个 `SKILL.md` 文件**。因此默认布局会识别出：
+
+<FileTree title="repo">
+  <FileTree.File name="SKILL.md" note="根目录本身就是一个 Skill（RelPath '.'）" />
+  <FileTree.Folder name="skills">
+    <FileTree.Folder name="alpha" note="skills/alpha">
+      <FileTree.File name="SKILL.md" />
+    </FileTree.Folder>
+    <FileTree.Folder name="beta" note="skills/beta">
+      <FileTree.File name="SKILL.md" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+</FileTree>
+
+两个需要牢记的推论：
+
+- 模式按目录匹配，且只有直接子级的 `SKILL.md` 才算数。`skills/alpha/docs/notes.md` 不会产生一个 Skill；位于更下一层的 `SKILL.md`（`team/skills/alpha/SKILL.md`）在默认路径下也不会被发现。
+- 未匹配到的 glob 模式不是错误——空的 `skills/` 目录完全没问题。
+
+当根目录本身是一个 Skill 时，它总是排在最前，位于 `skills/*` 各项之前。
+
+<Mermaid
+  ariaLabel="Skill 发现与只针对变更的过滤"
+  chart={`
+flowchart TD
+    subgraph paths["skill.paths — 没有 mode 字段"]
+        P1["pattern: ."]
+        P2["pattern: skills/*"]
+    end
+    P1 --> R{"仓库根目录是否直接有 SKILL.md？"}
+    P2 --> M["将 glob 展开为目录"]
+    M --> D{"目录中是否直接有 SKILL.md？"}
+    R -- yes --> S1["根 Skill，RelPath = . — 排在最前"]
+    D -- yes --> S2["Skill，例如 skills/alpha"]
+    S1 --> SET["按确定性顺序发现的 Skill"]
+    S2 --> SET
+    SET --> CMD["inspect / lint"]
+    CMD -->|--changed| GIT["git diff --name-only base...HEAD"]
+    GIT --> KEEP["保留包含变更文件的 Skill；根 Skill 在任何变更下都会保留"]
+`}
+/>
+
+## 把发现机制指向自定义布局
+
+在 `agore.yaml` 中添加或修改模式。模式是相对仓库根的 glob：
+
+```yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+    - "team/*/SKILL.md/.."
+```
+
+实践中保持简单：如果你的 Skill 放在 `agents/` 之下，优先使用 `agents/*` 这类 glob 来镜像布局。
+
+## 精确指定目标
+
+所有接受目标的命令（`inspect`、`lint`）都支持显式目标：
+
+```bash
+agore-skill inspect alpha            # by name
+agore-skill inspect skills/alpha     # by path
+agore-skill inspect skills/alpha/SKILL.md  # by SKILL.md path
+agore-skill inspect alpha beta       # several at once
+```
+
+名称或路径分两轮解析：先对照已发现的 Skill（按名称或相对路径），然后——作为回退——对照文件系统，此时任何包含 `SKILL.md` 的目录都会被接受，即使它在 `skill.paths` 之外。只有两轮都失败时才会得到严格错误：
+
+<Terminal title="agore-skill inspect nope" tone="error">
+  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md).</TerminalLine>
+</Terminal>
+
+## 只针对变更的工作流
+
+在多 Skill 仓库中，`--changed` 是 PR 检查的主力：
+
+```bash
+agore-skill lint --strict --changed
+agore-skill inspect --changed
+```
+
+变更集由 `git diff --name-only <workspace.base>...HEAD` 计算得出——注意三点号形式，即你分支引入的变更，而不是与一个可能已过时的基准之间的全部差异。只要有任一变更文件落在某个 Skill 的目录之下，该 Skill 就会被保留；当根目录本身是一个 Skill 时，任何变更都会使它保留。`workspace.base` 默认为 `main`——如果你的主干不同，请设置它。在没有提交或没有基准分支的仓库上，命令会失败并报类似
+`cannot compute changed skills from main...HEAD: ...` 的消息。
+
+## 需要记住的布局规则
+
+`LAYOUT-001` 强制执行 skills.sh 能发现的布局：Skill 目录可以是仓库根（`.`），或者恰好位于某个父目录的下一层（`<anything>/<skill-name>`）。更深的嵌套——`team/skills/alpha/`——会导致 lint 失败：
+
+<Terminal title="agore-skill lint" tone="error">
+  <TerminalLine type="output" tone="error">skill directory "team/skills/alpha" is nested too deeply for skills.sh</TerminalLine>
+  <TerminalLine type="output" tone="error">discovery (use root or skills/&#60;name&#62;)</TerminalLine>
+</Terminal>
+
+遵守两层约定，`agore-skill` 和消费工具看到的就会是同一批 Skill。
+
+## 相关内容
+
+- 发现机制的细节与零配置默认值：
+  [零配置单仓库与 monorepo 的发现机制](../explanation/zero-config-discovery.mdx)
+- `paths` 字段的完整说明：[agore.yaml 参考](../reference/config.mdx)
