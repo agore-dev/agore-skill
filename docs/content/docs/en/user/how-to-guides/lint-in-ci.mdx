@@ -14,10 +14,19 @@ One command is enough as a pipeline step:
 agore-skill lint --strict --changed
 ```
 
-- `--changed` lints only skills touched by the branch
-  (`git diff --name-only <base>...HEAD`), which keeps old skills from failing
-  a PR that never touched them.
+- `--changed` lints only skills touched by the branch. It merges
+  `git diff --name-only <base>...HEAD` with `git status --porcelain`, so
+  staged, unstaged and untracked working-tree files count too (renames at
+  their destination) — uncommitted local edits are caught immediately. This
+  keeps old skills from failing a PR that never touched them.
 - `--strict` fails on warnings as well as errors.
+
+If you ran `agore-skill init`, you already have this gate as
+`.github/workflows/agore-skill.yml`: its `verify` job runs `inspect --changed`,
+`lint --changed --strict` and `eval` on pull requests and pushes to `main`,
+and its `release` job publishes on `v*` tag pushes. The full file and the
+`--no-ci`/`--force` options around it are in the
+[init reference](../reference/init.mdx).
 
 ## Exit codes
 

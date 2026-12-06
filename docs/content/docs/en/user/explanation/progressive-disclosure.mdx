@@ -61,14 +61,29 @@ accounting.
 
 ## Orphans and dead references
 
-The same analysis that computes L3 also validates it:
+The same analysis that computes L3 also validates it, starting from the
+paths `SKILL.md` mentions — markdown links plus explicit
+`references/`, `scripts/`, `assets/` path mentions. An optional `./`
+prefix is accepted (`./references/guide.md`) and trailing sentence
+punctuation is ignored, so `Read references/guide.md.` still extracts the
+path.
 
-- A **dead reference** (`broken_refs`) is a path the body links to that does
-  not exist — an error (`CTX-002`), because the agent would hit a wall.
+- A **dead reference** (`broken_refs`) is a *reachable* path that does not
+  exist — an error (`CTX-002`), because the agent would hit a wall.
 - An **orphan** (`orphan_files`) is a file under `references/` or
-  `scripts/` that no part of `SKILL.md` points to — a warning (`CTX-003`),
-  because content that can never be progressively disclosed is content that
+  `scripts/` that is *not reachable* — a warning (`CTX-003`), because
+  content that can never be progressively disclosed is content that
   ships without a reader.
+
+Reachability is transitive. `SKILL.md`'s mentions seed a breadth-first
+walk through `references/` Markdown files: a second hop
+(`SKILL.md → references/a.md → references/b.md`) is not an orphan, and a
+missing second hop *is* reported as a dead reference. Links inside a
+reference file resolve against that file's own directory (and are dropped
+when they would leave the skill directory); a cycle among references is
+harmless. Hidden files and directories, the root `dist/` directory, files
+matched by `.gitignore` rules or `skill.exclude` are exempt from both
+checks.
 
 ## Related
 

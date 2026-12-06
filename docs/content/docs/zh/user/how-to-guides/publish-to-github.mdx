@@ -71,6 +71,19 @@ owner/repo slug 按以下顺序推导：
 
 `https://github.com/owner/repo`、`git@github.com:owner/repo` 和 `ssh://git@github.com/owner/repo` 形式的 GitHub 远程都会被转换为 `owner/repo`。非 GitHub 的仓库 URL 会原样传递——如果你的远程指向别处，请显式设置 `project.repository`。
 
+## 从 CI 发布
+
+`agore-skill init` 会生成 `.github/workflows/agore-skill.yml`，其 `release` 任务在每次 `v*` Tag 推送时运行的正是这套流程：
+
+```yaml
+- name: Release skill
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
+```
+
+在这种 CI 环境中你也可以省略 `--tag`：当 `GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 已设置时，`release` 会从环境变量中读取 Tag。
+
 ## 先做一次演练
 
 在任何真实发布之前，先用快照演练——它走的是同一套 lint 门禁、排除、归档和校验和代码路径，但不触碰 GitHub：

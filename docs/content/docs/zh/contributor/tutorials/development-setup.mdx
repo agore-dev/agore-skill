@@ -52,8 +52,9 @@ mise run build
 ./bin/agore-skill --help
 ```
 
-你应该会看到六个命令（`create`、`eval`、`init`、`inspect`、
-`lint`、`release`）。`mise run build` 使用 `-trimpath` 编译到 `bin/`
+你应该会看到六个项目命令（`create`、`eval`、`init`、`inspect`、
+`lint`、`release`），以及 fang 附带的 `completion` 与 `help` 辅助命令。
+`mise run build` 使用 `-trimpath` 编译到 `bin/`
 目录，该目录已被 gitignore。
 
 ## 运行测试
@@ -72,7 +73,7 @@ mise run cover
 
 `cover` 会运行 `scripts/coverage.sh`：以原子方式生成覆盖率 profile 并执行
 测试，然后进行门禁检查，当总语句覆盖率低于 **90.0%** 时判定失败（可通过
-`COVERAGE_MIN` 覆盖）。当前测试套件覆盖率为 **93.0%**。
+`COVERAGE_MIN` 覆盖）。门槛本身才是契约；脚本会打印当前的总数。
 
 ## 运行 linter 与安全扫描
 

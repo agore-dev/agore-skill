@@ -49,12 +49,25 @@ indirection to drift.
 
 ## What this costs
 
-The strictness has a price: `release` requires an *exact* tag on `HEAD`
-(`git describe --tags --exact-match HEAD`) and a clean working tree. You
-cannot release "roughly at" a tag or with uncommitted changes lying around.
-That friction is intentional — it is the mechanism that keeps the tag
+The strictness has a price: `release` requires a release tag *on `HEAD`*
+and a clean working tree. There is no "newest tag anywhere" fallback — the
+tag naming the release must point at the commit being released. The
+lookup reads that tag robustly (`--tag` wins, then a CI tag push's
+`GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, then release tags found with
+`git tag --points-at HEAD`, and finally
+`git describe --tags --exact-match HEAD` for the detailed error), but
+every path still requires the tag to sit on `HEAD`. You cannot release
+"roughly at" a tag or with uncommitted changes lying around. That
+friction is intentional — it is the mechanism that keeps the tag
 meaningful. The `--snapshot` mode exists as the pressure valve for local
 verification without tagging.
+
+The cost is softened on the *reading* side: `inspect` reports where each
+skill stands between tags. The panel header carries a badge — muted
+`[unreleased]` with no tag, success `[v1.2.0]` when the tag is current,
+warning `[v1.2.0 · +2 unreleased]` when commits have landed since — and
+the JSON output adds `latest_version` and `unreleased_commits`. A skill
+between tags is no longer invisible.
 
 ## Related
 

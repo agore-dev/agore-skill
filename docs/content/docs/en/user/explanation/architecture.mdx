@@ -22,8 +22,9 @@ exit code `1`; otherwise `0`.
       <FileTree.File name="root.go" />
     </FileTree.Folder>
     <FileTree.Folder name="config" note="agore.yaml model, defaults, loader, validation" />
-    <FileTree.Folder name="workspace" note="skill discovery and git-diff change filtering" />
+    <FileTree.Folder name="workspace" note="skill discovery and git change filtering" />
     <FileTree.Folder name="skill" note="SKILL.md parser + embedded scaffold templates" />
+    <FileTree.Folder name="filefilter" note="the shared file funnel: hidden paths, dist/, .gitignore, skill.exclude" />
     <FileTree.Folder name="inspect" note="token estimation and the L1/L2/L3 analysis" />
     <FileTree.Folder name="lint" note="ten deterministic rules and the Diagnostic type" />
     <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub publisher" />
@@ -32,8 +33,10 @@ exit code `1`; otherwise `0`.
 </FileTree>
 
 The layering is one-directional: `cli` depends on all the others; the
-domain packages (`config`, `workspace`, `skill`, `inspect`, `lint`,
-`release`) never import `cli`. `ui` is a leaf used by `cli`.
+domain packages (`config`, `workspace`, `skill`, `filefilter`, `inspect`,
+`lint`, `release`) never import `cli`. `ui` is a leaf used by `cli`;
+`filefilter` is a leaf shared by `inspect` and `release`, so what inspect
+counts is what release publishes.
 
 ## The dependency-injection core
 

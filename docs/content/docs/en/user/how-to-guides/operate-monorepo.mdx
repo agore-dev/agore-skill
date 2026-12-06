@@ -60,7 +60,7 @@ flowchart TD
     S1 --> SET["discovered skills in deterministic order"]
     S2 --> SET
     SET --> CMD["inspect / lint"]
-    CMD -->|--changed| GIT["git diff --name-only base...HEAD"]
+    CMD -->|--changed| GIT["git diff --name-only base...HEAD<br/>+ git status --porcelain (working tree)"]
     GIT --> KEEP["keep skills containing a changed file; the root skill survives any change"]
 `}
 />
@@ -111,13 +111,15 @@ agore-skill lint --strict --changed
 agore-skill inspect --changed
 ```
 
-The changed set is computed from `git diff --name-only <workspace.base>...HEAD`
-— note the triple-dot form, i.e. changes introduced by your branch, not
-everything differing from a possibly-stale base. A skill is kept when any
-changed file falls under its directory; when the root itself is a skill, any
-change keeps it. `workspace.base` defaults to `main` — set it if your trunk
-differs. On a repository without commits or without the base branch, the
-command fails with a message like
+The changed set is the merge of `git diff --name-only <workspace.base>...HEAD`
+and `git status --porcelain` — staged, unstaged and untracked working-tree
+files are included (renames at their destination), so uncommitted local edits
+are picked up immediately. Note the triple-dot form, i.e. changes introduced
+by your branch, not everything differing from a possibly-stale base. A skill
+is kept when any changed file falls under its directory; when the root itself
+is a skill, any change keeps it. `workspace.base` defaults to `main` — set it
+if your trunk differs. On a repository without commits or without the base
+branch, the command fails with a message like
 `cannot compute changed skills from main...HEAD: ...`.
 
 ## The layout rule to remember

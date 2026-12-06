@@ -25,8 +25,11 @@ git push origin <skill>/vX.Y.Z
 agore-skill release
 ```
 
-Requirements in tag mode: exact tag on `HEAD`, clean working tree,
-`agore.yaml` present, zero `Error` lint diagnostics on the skill.
+Requirements in tag mode: a release tag on `HEAD` (resolved from `--tag`,
+a CI tag push's `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, or release tags
+found with `git tag --points-at HEAD`; there is still no newest-tag-anywhere
+fallback), clean working tree, `agore.yaml` present, zero `Error` lint
+diagnostics on the skill.
 
 ## Release kind 2 — the CLI binary release (GoReleaser)
 

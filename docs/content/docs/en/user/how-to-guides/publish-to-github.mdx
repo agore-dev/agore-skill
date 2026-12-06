@@ -82,6 +82,21 @@ and `ssh://git@github.com/owner/repo` forms are all converted to `owner/repo`.
 A non-GitHub repository URL is passed through as-is — set
 `project.repository` explicitly if your remote points elsewhere.
 
+## Releases from CI
+
+`agore-skill init` generates `.github/workflows/agore-skill.yml`, whose
+`release` job runs exactly this flow on every `v*` tag push:
+
+```yaml
+- name: Release skill
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
+```
+
+In that CI context you can also omit `--tag`: when `GITHUB_REF_TYPE=tag` and
+`GITHUB_REF_NAME` are set, `release` reads the tag from the environment.
+
 ## Do a dry run first
 
 Before any real publish, rehearse with a snapshot — it exercises the same

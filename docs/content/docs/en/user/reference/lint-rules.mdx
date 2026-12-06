@@ -13,10 +13,18 @@ style (as the implementation formats them).
 ### SPEC-001 — valid frontmatter (Error)
 
 **Triggers when** `SKILL.md` is missing, does not start with `---\n`, has no
-closing `---` line, or its YAML frontmatter fails to parse.
+closing `---` line, its YAML frontmatter fails to parse, **or** the
+frontmatter contains unknown top-level fields — anything outside the allowed
+set `name`, `description`, `license`, `compatibility`, `allowed-tools`,
+`metadata`. The typical typo is `allowed_tools` (underscore); the real key
+is `allowed-tools`. Field names are reported sorted and comma-joined:
 
 ```
 SKILL.md must start with a valid YAML frontmatter block delimited by ---
+```
+
+```
+unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)
 ```
 
 ### SPEC-002 — name validity (Error)
@@ -72,11 +80,17 @@ context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
 
 ### CTX-002 — dead reference (Error)
 
-**Triggers per broken reference**: a relative path referenced from the body
-of `SKILL.md` that does not exist in the skill directory. References come
-from Markdown links and from explicit `references/`, `scripts/` and
-`assets/` path mentions; URLs, anchors and paths escaping the skill
-directory are excluded.
+**Triggers per broken reference**: a relative path reachable from `SKILL.md`
+that does not exist in the skill directory. References come from Markdown
+links and from explicit `references/`, `scripts/` and `assets/` path
+mentions; URLs, anchors and paths escaping the skill directory are excluded.
+Extraction tolerates an optional `./` prefix (`./references/guide.md`) and
+strips trailing sentence punctuation, so `Read references/guide.md.` and
+``Run `./scripts/run.sh`.`` extract correctly. Reachability is transitive:
+starting from the references `SKILL.md` mentions, the search follows
+references through `references/*.md` files breadth first (cycle-safe),
+resolving relative links inside the skill — so a missing multi-hop target
+(`SKILL.md` → `references/a.md` → `references/b.md`) is also broken.
 
 ```
 referenced file "%s" does not exist in skill directory
@@ -86,7 +100,9 @@ referenced file "%s" does not exist in skill directory
 
 **Triggers per orphan**: a file under `references/` or `scripts/` (only
 those two categories — files under `assets/` are exempt) that is never
-referenced in `SKILL.md`.
+reachable from `SKILL.md`, directly or transitively through the
+`references/*.md` graph. A file mentioned by a reached reference file is not
+an orphan.
 
 ```
 file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
@@ -99,7 +115,9 @@ text file, for the regex
 `(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)`.
 That is: OpenAI-style `sk-` keys, GitHub personal access tokens, AWS access
 key IDs, and absolute paths under `/Users/` or `/home/` or Windows user
-profiles. Duplicate matches within one file report once.
+profiles. Binary files — a NUL byte within the first 512 bytes — are
+skipped, as are files removed by the inspect/release file funnel. Duplicate
+matches within one file report once.
 
 ```
 potential hardcoded secret or local absolute path detected in %s: %s
@@ -118,15 +136,15 @@ script "%s" should have executable permissions (+x) and a #! shebang line
 
 | Rule ID    | Severity | Trigger (condensed)                                    |
 | ---------- | -------- | ------------------------------------------------------- |
-| `SPEC-001` | Error    | Missing/invalid frontmatter                             |
+| `SPEC-001` | Error    | Missing/invalid frontmatter, or unknown top-level frontmatter fields |
 | `SPEC-002` | Error    | Bad or mismatched `name`                                |
 | `SPEC-003` | Error    | Empty/oversized description or compatibility            |
 | `LAYOUT-001`| Error   | Depth beyond root or one parent level                   |
 | `TRIG-001` | Warning  | Short description without trigger wording               |
 | `CTX-001`  | Warning  | L1/L2 token or line budget exceeded                     |
-| `CTX-002`  | Error    | Referenced file missing                                 |
-| `CTX-003`  | Warning  | Unreferenced file in `references/` or `scripts/`        |
-| `SEC-001`  | Error    | Credential or local absolute path pattern               |
+| `CTX-002`  | Error    | Referenced file missing, directly or via the `references/*.md` graph |
+| `CTX-003`  | Warning  | Unreachable file in `references/` or `scripts/`         |
+| `SEC-001`  | Error    | Credential or local absolute path pattern (text files only) |
 | `SEC-002`  | Warning  | Script without `+x` or shebang                          |
 
 Fix instructions per rule live in

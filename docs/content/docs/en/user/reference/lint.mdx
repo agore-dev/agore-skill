@@ -13,7 +13,7 @@ description: Reference for agore-skill lint — flags, strictness, exit codes, a
 
 | Flag       | Default      | Description                                          |
 | ---------- | ------------ | ---------------------------------------------------- |
-| `--changed`| off          | Only lint skills changed against `workspace.base`    |
+| `--changed`| off          | Only lint skills changed since `workspace.base`, including uncommitted working-tree changes |
 | `--strict` | off          | Treat warnings as failures                           |
 | `--json`   | off          | Print diagnostics as JSON                            |
 | `--config` | `agore.yaml` | Global flag: path to the config file                 |
@@ -43,6 +43,14 @@ default budgets) apply.
 Empty sets: no discovered skills prints `No skills found.` (or `[]` with
 `--json`) and exits `0`; `--changed` with nothing changed prints
 `No changed skills.` and exits `0`.
+
+**File set.** The files a skill exposes for scanning come from the same
+funnel `inspect` and `release` use: dotfiles and dot-directories, the
+workspace-root `dist/` directory, `agore.yaml` at the skill root,
+`.gitignore` rules and the `skill.exclude` globs. Funnel-skipped files are
+not scanned — `SEC-001` never sees them, and binary files (a NUL byte within
+the first 512 bytes) are skipped by `SEC-001` too. Rule-level detail is in
+[Lint rules reference](./lint-rules.mdx).
 
 ## Rendering
 

@@ -29,7 +29,9 @@ flowchart LR
 
 ## 这一严格性的代价
 
-严格是有代价的：`release` 要求 `HEAD` 上存在一个*完全匹配*的 Tag（`git describe --tags --exact-match HEAD`）以及干净的工作树。你无法“大致在”某个 Tag 处发布，也无法带着未提交的更改发布。这种摩擦是有意为之——正是它让 Tag 保持有意义。`--snapshot` 模式就是为此设置的泄压阀，用于不打 Tag 的本地验证。
+严格是有代价的：`release` 要求发布 Tag *位于 `HEAD` 上*，且工作树干净。不存在"取任何地方最新 Tag"的兜底——命名发布的那个 Tag 必须指向被发布的提交。读取这个 Tag 的方式变得更稳健了（`--tag` 优先；其次是 CI tag push 的 `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`；然后用 `git tag --points-at HEAD` 查找指向 `HEAD` 的发布 Tag；最后才用 `git describe --tags --exact-match HEAD` 拿到详细报错），但每一条路径仍然要求 Tag 就在 `HEAD` 上。你无法"大致在"某个 Tag 处发布，也无法带着未提交的更改发布。这种摩擦是有意为之——正是它让 Tag 保持有意义。`--snapshot` 模式就是为此设置的泄压阀，用于不打 Tag 的本地验证。
+
+代价在*读取*一侧被缓解了：`inspect` 会报告每个 Skill 与 Tag 之间的相对位置。面板标题栏带有一个徽章——没有 Tag 时是灰色的 `[unreleased]`；Tag 恰好是最新的提交时是成功色的 `[v1.2.0]`；Tag 之后又有提交落地时是警告色的 `[v1.2.0 · +2 unreleased]`。JSON 输出也会新增 `latest_version` 与 `unreleased_commits`。处于两次 Tag 之间的 Skill 不再是不可见的。
 
 ## 相关内容
 

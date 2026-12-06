@@ -53,7 +53,7 @@ flowchart TD
     S1 --> SET["按确定性顺序发现的 Skill"]
     S2 --> SET
     SET --> CMD["inspect / lint"]
-    CMD -->|--changed| GIT["git diff --name-only base...HEAD"]
+    CMD -->|--changed| GIT["git diff --name-only base...HEAD<br/>+ git status --porcelain（工作区）"]
     GIT --> KEEP["保留包含变更文件的 Skill；根 Skill 在任何变更下都会保留"]
 `}
 />
@@ -98,7 +98,7 @@ agore-skill lint --strict --changed
 agore-skill inspect --changed
 ```
 
-变更集由 `git diff --name-only <workspace.base>...HEAD` 计算得出——注意三点号形式，即你分支引入的变更，而不是与一个可能已过时的基准之间的全部差异。只要有任一变更文件落在某个 Skill 的目录之下，该 Skill 就会被保留；当根目录本身是一个 Skill 时，任何变更都会使它保留。`workspace.base` 默认为 `main`——如果你的主干不同，请设置它。在没有提交或没有基准分支的仓库上，命令会失败并报类似
+变更集是 `git diff --name-only <workspace.base>...HEAD` 与 `git status --porcelain` 的合并 —— 已暂存、未暂存和未跟踪的工作区文件都会计入（重命名取目标路径），因此未提交的本地修改会被立即捕获。注意三点号形式，即你分支引入的变更，而不是与一个可能已过时的基准之间的全部差异。只要有任一变更文件落在某个 Skill 的目录之下，该 Skill 就会被保留；当根目录本身是一个 Skill 时，任何变更都会使它保留。`workspace.base` 默认为 `main`——如果你的主干不同，请设置它。在没有提交或没有基准分支的仓库上，命令会失败并报类似
 `cannot compute changed skills from main...HEAD: ...` 的消息。
 
 ## 需要记住的布局规则

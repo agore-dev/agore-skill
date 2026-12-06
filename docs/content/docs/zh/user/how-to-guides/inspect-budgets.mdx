@@ -17,7 +17,7 @@ agore-skill inspect
 
 <Terminal title="agore-skill inspect">
   <TerminalLine type="output" noWrap>╭─────────────────────────────────────────────╮</TerminalLine>
-  <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill               │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill  [unreleased] │</TerminalLine>
   <TerminalLine type="output" noWrap>│ L1 Metadata: 21 / 120 tokens                │</TerminalLine>
   <TerminalLine type="output" noWrap>│   ████░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
   <TerminalLine type="output" noWrap>│ L2 Body: 128 / 2500 tokens (20 / 300 lines) │</TerminalLine>
@@ -38,8 +38,10 @@ agore-skill inspect
   与 `description_max_tokens`（默认 120）比较，并带有进度条。
 - **L2 Body** —— `SKILL.md` Markdown 正文的 Token 数和行数，对照
   `body_max_tokens`（2500）和 `body_max_lines`（300）。
-- **L3 Progressive Disclosure** —— 所有关联文本文件的 Token 总数，以树形展示，按 `references/`、`scripts/` 和 `assets/` 分组。
-- 叶子节点标记：每个文件显示 `(N tokens)`，`SKILL.md` 从未引用的文件标记 `[ORPHAN]`，被引用但不存在的文件标记 `[MISSING]`，具有可执行权限的文件标记 `[exec]`。
+- **L3 Progressive Disclosure** —— 所有关联文本文件的 Token 总数，以树形展示，按 `references/`、`scripts/` 和 `assets/` 分组。二进制文件单独处理：前 512 字节中含 NUL 字节的文件渲染为 `logo.png (15 B, binary)`，不计入 L3 Token 总数，并且会被密钥扫描规则跳过。
+- 叶子节点标记：文本文件显示 `(N tokens)`，无法从 `SKILL.md` 到达的文件（直接或通过其他被引用的 `references/*.md` 文件传递到达）标记 `[ORPHAN]`，被引用但不存在的文件标记 `[MISSING]`，具有可执行权限的文件标记 `[exec]`。
+
+标题栏带有一个从 git 读取的版本徽章：Skill 尚无 Tag 时是灰色的 `[unreleased]`；最新 `<skill>/v*` Tag 之后没有未发布提交时是成功色的 `[v1.2.0]`；该 Tag 之后仍有提交时则是警告色的 `[v1.2.0 · +N unreleased]`。
 
 预算数字来自 `agore.yaml` 中的 `skill.lint.budgets`；没有配置文件时，应用上述内置默认值。
 
@@ -113,7 +115,7 @@ agore-skill inspect --json
 ]
 ```
 
-各字段含义记录在 [JSON schemas](../reference/json-schemas.mdx) 中。自动化中需要留意两个列表：`broken_refs`（失效链接）和 `orphan_files`（`references/` 或 `scripts/` 下 `SKILL.md` 从未提及的文件）。
+各字段含义记录在 [JSON schemas](../reference/json-schemas.mdx) 中。自动化中需要留意两个列表：`broken_refs`（失效链接）和 `orphan_files`（`references/` 或 `scripts/` 下 `SKILL.md` 从未提及的文件，无论直接还是通过其他 `references/*.md` 文件传递提及）。在有 Tag 的 git 仓库中，每份报告还会带有 `latest_version`（例如 `v1.2.0`）和 `unreleased_commits`；没有 Tag 时这两个字段会被省略。
 
 ## 仅检查变更的 Skill
 
@@ -123,7 +125,7 @@ agore-skill inspect --json
 agore-skill inspect --changed
 ```
 
-它会运行 `git diff --name-only <base>...HEAD`，保留包含至少一个变更文件的 Skill。当没有任何变更时：
+它合并两个来源 —— `git diff --name-only <base>...HEAD` 和 `git status --porcelain` —— 并保留包含至少一个变更文件的 Skill。porcelain 部分把未提交的工作也纳入进来：已暂存、未暂存和未跟踪的文件都会计入（重命名取目标路径），因此本地的 `SKILL.md` 修改在提交之前就会被捕获。当没有任何变更时：
 
 <Terminal title="agore-skill inspect --changed">
   <TerminalLine type="output" tone="muted">No changed skills.</TerminalLine>

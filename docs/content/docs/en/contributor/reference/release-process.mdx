@@ -20,7 +20,11 @@ the namespaces stay independent by construction.
 
 For each skill, `agore-skill release`:
 
-1. resolves the tag (`--tag` or an exact tag on `HEAD`),
+1. resolves the tag (`--tag`, then `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`
+   from a CI tag push, then release tags pointing at `HEAD` via
+   `git tag --points-at HEAD`, and finally
+   `git describe --tags --exact-match HEAD` as the detailed-error
+   fallback),
 2. runs the lint gate (any `Error` aborts),
 3. builds the four artifacts into `dist/`: `<skill>_<version>.zip`,
    `<skill>_<version>.tar.gz`, `<skill>_<version>_checksums.txt` (SHA-256)
@@ -42,7 +46,10 @@ On a `v*` tag push, `release.yml` runs GoReleaser 2.20.3 with
 
 - `before` hook: `go mod verify`
 - **builds**: `cmd/agore-skill` with `CGO_ENABLED=0`, `-trimpath`,
-  `-s -w`, for darwin/linux/windows × amd64/arm64 (12 binaries)
+  `-s -w -X main.version={{.Version}}` (the ldflags injection makes
+  `agore-skill --version` report the tagged version, stripped of the
+  leading `v`; local builds report `dev`), for
+  darwin/linux/windows × amd64/arm64 (12 binaries)
 - **archives**: tar.gz named
   `agore-skill_<version>_<os>_<arch>`; zip overrides for windows
 - **checksum**: `checksums.txt`, SHA-256

@@ -36,6 +36,11 @@ skill:
     - "."
     - "skills/*"
 
+  exclude:
+    - "evals/**"
+    - "tests/**"
+    - "**/*_test.*"
+
   lint:
     strict: false
     ignore: []
@@ -45,10 +50,6 @@ skill:
       body_max_lines: 300
 
   release:
-    exclude:
-      - "evals/**"
-      - "tests/**"
-      - "**/*_test.*"
     publishers:
       - type: bundle
       - type: github
@@ -76,13 +77,14 @@ skill:
 
 | Field  | Type   | Default  | Meaning                                                    |
 | ------ | ------ | -------- | ---------------------------------------------------------- |
-| `base` | string | `"main"` | Base branch for `--changed` diffs (`git diff <base>...HEAD`). |
+| `base` | string | `"main"` | Base branch for `--changed` diffs (`git diff <base>...HEAD`). Uncommitted working-tree changes (staged, unstaged, untracked) are always included on top of the commit diff. |
 
 ### skill
 
 | Field      | Type     | Default                | Meaning                                 |
 | ---------- | -------- | ---------------------- | ---------------------------------------- |
 | `paths`    | []string | `[".", "skills/*"]`    | Glob patterns (relative to the repo root) for discovering directories that directly contain `SKILL.md`. Also decides where `create` scaffolds: a `skills/*` pattern routes new skills to `skills/<name>`. |
+| `exclude`  | []string | `["evals/**", "tests/**", "**/*_test.*"]` | Globs matched against skill-relative paths. Excluded files are skipped by `inspect`, `lint` and `release` alike — see the [file funnel](./release-format.mdx#exclude-globs). |
 | `lint`     | object   | see below              | Lint behavior.                           |
 | `release`  | object   | see below              | Release behavior.                        |
 
@@ -109,8 +111,13 @@ its default.
 
 | Field        | Type     | Default                                        | Meaning                                        |
 | ------------ | -------- | ----------------------------------------------- | ---------------------------------------------- |
-| `exclude`    | []string | `["evals/**", "tests/**", "**/*_test.*"]`       | Globs matched against skill-relative paths to skip files when bundling. |
+| `exclude`    | []string | nil (legacy alias of `skill.exclude`)           | **Legacy.** Globs matched against skill-relative paths to skip files when bundling. When `skill.exclude` is absent, this list is promoted to `skill.exclude` at load time; when both are set, both lists apply (merged, deduped). New configurations should use `skill.exclude`. |
 | `publishers` | []object | `[{type: bundle}, {type: github}]`              | Ordered publisher list. Only `bundle` and `github` are valid; anything else fails config loading with `unsupported publisher type "<t>" (allowed: bundle, github)`. |
+
+**Migration note.** Move your exclusion list from `skill.release.exclude` to
+`skill.exclude`. Leaving it in the old place still works — the value is
+promoted to `skill.exclude` when the new key is absent — but configs that
+have both lists get both applied, which is rarely what you want.
 
 ## Validation errors
 

@@ -19,7 +19,9 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
 
 对每个 Skill，`agore-skill release` 会：
 
-1. 解析 Tag（`--tag` 或 `HEAD` 上的确切 tag），
+1. 解析 Tag（`--tag`，然后是 CI tag push 的 `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`，
+   再然后是用 `git tag --points-at HEAD` 找到的指向 `HEAD` 的发布 Tag，
+   最后以 `git describe --tags --exact-match HEAD` 作为详细报错的兜底），
 2. 运行 lint 门槛（出现任何 `Error` 即中止），
 3. 将四个 artifact 构建到 `dist/`：`<skill>_<version>.zip`、
    `<skill>_<version>.tar.gz`、`<skill>_<version>_checksums.txt`（SHA-256）
@@ -40,7 +42,9 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
 
 - `before` 钩子：`go mod verify`
 - **builds**：`cmd/agore-skill`，使用 `CGO_ENABLED=0`、`-trimpath`、
-  `-s -w`，覆盖 darwin/linux/windows × amd64/arm64（12 个二进制）
+  `-s -w -X main.version={{.Version}}`（ldflags 注入使
+  `agore-skill --version` 报告带 Tag 的版本，去掉前导 `v`；本地构建报告
+  `dev`），覆盖 darwin/linux/windows × amd64/arm64（12 个二进制）
 - **archives**：tar.gz 命名为
   `agore-skill_<version>_<os>_<arch>`；windows 用 zip 覆盖
 - **checksum**：`checksums.txt`，SHA-256

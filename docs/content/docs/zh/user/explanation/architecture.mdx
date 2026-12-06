@@ -18,16 +18,17 @@ description: 代码库如何组织、边界在哪里，以及为什么它是确�
       <FileTree.File name="root.go" />
     </FileTree.Folder>
     <FileTree.Folder name="config" note="agore.yaml 模型、默认值、加载器与校验" />
-    <FileTree.Folder name="workspace" note="Skill 发现与基于 git-diff 的变更过滤" />
+    <FileTree.Folder name="workspace" note="Skill 发现与 git 变更过滤" />
     <FileTree.Folder name="skill" note="SKILL.md 解析器 + 内嵌的脚手架模板" />
+    <FileTree.Folder name="filefilter" note="共享的文件漏斗：点开头路径、dist/、.gitignore、skill.exclude" />
     <FileTree.Folder name="inspect" note="Token 估算与 L1/L2/L3 分析" />
     <FileTree.Folder name="lint" note="十条确定性规则与 Diagnostic 类型" />
-    <FileTree.Folder name="release" note="Tag 解析、归档、changelog、GitHub 发布器" />
+    <FileTree.Folder name="release" note="Tag 解析、打包、changelog、GitHub 发布器" />
     <FileTree.Folder name="ui" note="lipgloss 主题与终端渲染器" />
   </FileTree.Folder>
 </FileTree>
 
-分层是单向的：`cli` 依赖其余所有包；领域包（`config`、`workspace`、`skill`、`inspect`、`lint`、`release`）从不导入 `cli`。`ui` 是一个被 `cli` 使用的叶子包。
+分层是单向的：`cli` 依赖其余所有包；领域包（`config`、`workspace`、`skill`、`filefilter`、`inspect`、`lint`、`release`）从不导入 `cli`。`ui` 是一个被 `cli` 使用的叶子包；`filefilter` 是被 `inspect` 和 `release` 共享的叶子包——inspect 统计什么，release 就发布什么。
 
 ## 依赖注入核心
 

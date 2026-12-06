@@ -31,9 +31,17 @@ SemVer is enforced strictly: `vMAJOR.MINOR.PATCH` with optional prerelease
 tags must be kebab-case. When the tag names a skill, that skill must be one
 of the discovered skills.
 
-Tag resolution precedence: the `--tag` flag wins; otherwise
-`git describe --tags --exact-match HEAD` must return an exact tag. There is
-no fallback to "the newest tag anywhere".
+Tag resolution precedence, when `--tag` is not given:
+
+1. a CI tag push: `GITHUB_REF_TYPE=tag` with a non-empty `GITHUB_REF_NAME`;
+2. with `--skill <name>`: a `<skill>/v*` SemVer tag pointing at `HEAD`
+   (`git tag --points-at HEAD`, lexicographically first);
+3. any release tag (`<skill>/v*` or plain `v*` SemVer) pointing at `HEAD`,
+   lexicographically first;
+4. the fallback `git describe --tags --exact-match HEAD`.
+
+There is no fallback to "the newest tag anywhere": only tags on `HEAD`
+count.
 
 ## The single-skill rule
 
@@ -49,8 +57,8 @@ in the message. `Warning`s are non-blocking.
 
 ## Archive layout
 
-Bundling walks the skill directory (skipping `.git`, the `dist/` directory
-itself, and files matching the exclude globs) and writes:
+Bundling walks the skill directory through the same layered funnel
+`inspect` uses — "what you inspect is what you publish" — and writes:
 
 - `dist/<skill>_<version>.zip` — deflate-compressed zip
 - `dist/<skill>_<version>.tar.gz` — gzipped tar
@@ -71,11 +79,35 @@ Determinism: timestamps of every archived entry are pinned to
 1980-01-01 00:00:00 UTC, and file permissions are preserved (scripts stay
 executable). Re-bundling identical content produces identical archives.
 
+## The file funnel
+
+Before any pattern matching, some paths are always skipped, at any depth:
+
+| Always skipped                       | Examples                                |
+| ------------------------------------ | --------------------------------------- |
+| Dotfiles and dot-directories         | `.git`, `.github`, `.DS_Store`, `.env`, `.gitignore` |
+| The workspace-root `dist/` directory | `dist/`                                 |
+| `agore.yaml` at the skill root       | `agore.yaml`                            |
+
+Next, `.gitignore` rules apply, read from the workspace root and, when it
+differs, from the skill directory. Blank lines, `#` comments and `!`
+negation lines are ignored (negation is **not** supported: `!keep.log`
+neither excludes nor un-excludes). A rule ending in `/` (`dist/`,
+`node_modules/`) matches that directory and everything under it, at any
+depth; a rule without `/` (`*.log`) matches by base name at any depth; a
+rule containing `/` (`build/out.txt`, optionally with a leading `/`) is
+anchored to the `.gitignore`'s location.
+
+Finally, the exclude globs below apply. See also
+[inspect](./inspect.mdx#behavior) — lint scans the same file set.
+
 ## Exclude globs
 
-Patterns come from `skill.release.exclude` (defaults `evals/**`,
-`tests/**`, `**/*_test.*`), matched against skill-relative slash paths. The
-glob dialect:
+Patterns come from `skill.exclude` (defaults `evals/**`, `tests/**`,
+`**/*_test.*`), matched against skill-relative slash paths. The legacy
+`skill.release.exclude` key is still honored — when `skill.exclude` is
+absent its value is promoted to `skill.exclude`, and when both are set both
+lists apply merged. The glob dialect:
 
 | Pattern | Matches                                                        |
 | ------- | -------------------------------------------------------------- |

@@ -52,8 +52,9 @@ mise run build
 ./bin/agore-skill --help
 ```
 
-You should see the six commands (`create`, `eval`, `init`, `inspect`,
-`lint`, `release`). `mise run build` compiles with `-trimpath` into `bin/`,
+You should see the six project commands (`create`, `eval`, `init`,
+`inspect`, `lint`, `release`) plus the `completion` and `help` helpers
+that fang adds. `mise run build` compiles with `-trimpath` into `bin/`,
 which is gitignored.
 
 ## Run the tests
@@ -72,7 +73,8 @@ mise run cover
 
 `cover` runs `scripts/coverage.sh`: tests with an atomic coverage profile,
 then a gate that fails when total statement coverage drops below **90.0%**
-(override with `COVERAGE_MIN`). The current suite sits at **93.0%**.
+(override with `COVERAGE_MIN`). The gate is the contract; the script
+prints the current total.
 
 ## Run the linters and the security scan
 

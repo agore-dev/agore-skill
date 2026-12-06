@@ -66,10 +66,14 @@ is enabled — creates the GitHub release and uploads the artifacts.
 
 Useful variants:
 
-- `--tag diataxis/v1.2.0` — pick the tag explicitly instead of reading it
-  from `HEAD`.
+- `--tag diataxis/v1.2.0` — pick the tag explicitly instead of resolving it.
 - Plain `v1.2.0` (no skill prefix) is accepted only when the workspace
   contains exactly one skill.
+- Without `--tag`, the tag is resolved in this order: `GITHUB_REF_TYPE=tag`
+  plus a non-empty `GITHUB_REF_NAME` (a CI tag push); then tags pointing at
+  `HEAD` (`git tag --points-at HEAD`), preferring a `<skill>/v*` tag when
+  `--skill` is given; then the `git describe --tags --exact-match HEAD`
+  fallback.
 - Without any tag and without `--snapshot`, the command fails:
   `No exact tag on HEAD (use --tag or --snapshot): ...`
 
@@ -83,11 +87,15 @@ Useful variants:
 | `<skill>_<version>_CHANGELOG.md`         | Install command plus the path-scoped commit list.             |
 
 Inside the archives every path is prefixed with the skill name, so a consumer
-unpacks it to a ready `demo-skill/` folder. Files matching the
-`skill.release.exclude` globs (defaults: `evals/**`, `tests/**`,
-`**/*_test.*`) and anything inside `dist/` are skipped. Archive timestamps are
-pinned to a fixed date, which makes re-bundles of identical content
-byte-identical.
+unpacks it to a ready `demo-skill/` folder. The bundle walks the same file
+funnel as `inspect` and `lint`: dotfiles and dot-directories (`.git`,
+`.github`, `.DS_Store`, …), the workspace-root `dist/`, and `agore.yaml` are
+always skipped; `.gitignore` rules are honored next (read from the workspace
+root and from the skill directory); only then do the exclude globs apply.
+Those globs live in `skill.exclude` (defaults: `evals/**`, `tests/**`,
+`**/*_test.*`) — the legacy `skill.release.exclude` key still parses and is
+merged with it. Archive timestamps are pinned to a fixed date, which makes
+re-bundles of identical content byte-identical.
 
 ## The changelog
 

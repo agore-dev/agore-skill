@@ -26,7 +26,9 @@ from. The script exits `0` on success and prints one `e2e:` line per stage.
 1. **Build** — compiles `./cmd/agore-skill` with `-trimpath` into the temp
    directory.
 2. **Help** — `agore-skill --help` runs.
-3. **init** — `init --yes` creates `agore.yaml`.
+3. **init** — `init --yes` creates `agore.yaml` (and, per the init
+   lifecycle: ensures a `dist/` line in `.gitignore` and generates the
+   `Skill Lifecycle` GitHub Actions workflow unless `--no-ci`).
 4. **create** — scaffolds `skills/demo-skill` from the `progressive`
    template with a "Use when…" description.
 5. **inspect** — the report renders without crashing.

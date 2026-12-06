@@ -14,6 +14,7 @@ Every package carries tests next to the code:
 | `internal/config` | `config_test.go`                                                                   |
 | `internal/workspace` | `discover_test.go`                                                              |
 | `internal/skill` | `parser_test.go`, `templates_test.go`                                               |
+| `internal/filefilter` | `filefilter_test.go`                                                           |
 | `internal/inspect` | `analyzer_test.go`                                                                 |
 | `internal/lint` | `rules_test.go`                                                                      |
 | `internal/release` | `release_test.go`, `bundle_more_test.go`, `github_test.go`, `github_more_test.go` |
@@ -57,7 +58,8 @@ mise run cover
 total. It **fails below 90.0%** (`COVERAGE_MIN` env var to change), and the
 profile path is `COVERAGE_PROFILE` (default `coverage.out`, gitignored).
 
-Current total statement coverage: **93.0%**.
+Current total statement coverage: run the script — it prints the total
+and enforces the gate, which is the contract that matters.
 
 In CI, the `quality` job runs the same gate and uploads `coverage.out` as
 an artifact (14 days retention); the upload step is skipped in local act

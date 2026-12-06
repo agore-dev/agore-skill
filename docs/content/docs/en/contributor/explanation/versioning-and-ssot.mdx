@@ -11,8 +11,11 @@ bump commit — and why are there two namespaces instead of one?
 Every versioned artifact here has exactly one place its version is written:
 the git tag that names the release.
 
-- The **CLI binary** is versioned by `vX.Y.Z` tags; GoReleaser stamps the
-  version into the binaries and archives it builds.
+- The **CLI binary** is versioned by `vX.Y.Z` tags; GoReleaser injects the
+  version into the binaries it builds via ldflags
+  (`-s -w -X main.version={{.Version}}` in `.goreleaser.yaml`), so
+  `agore-skill --version` reports the tagged version (local builds report
+  `dev`), and names the archives after it.
 - A **skill** is versioned by `<skill>/vX.Y.Z` tags; the CLI embeds the
   version only in artifact *file names* and the changelog, never inside
   the skill.
@@ -44,7 +47,10 @@ never pays the friction.
 - Never add a version field to a skill's frontmatter or bump it; versions
   are not content.
 - When a change lands, no version action is needed until something is
-  released.
+  released — and `inspect` now makes the in-between state visible: the
+  newest `<skill>/v*` tag and the number of commits since it show up as
+  the `[unreleased]` / `[v1.2.0]` / `[v1.2.0 · +N unreleased]` badge and
+  as `latest_version` / `unreleased_commits` in the JSON report.
 - The docs package (`docs/package.json`) is the one tracked version that
   is not a release artifact — it identifies the docs build, not the CLI.
 

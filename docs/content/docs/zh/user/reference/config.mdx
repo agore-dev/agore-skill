@@ -29,6 +29,11 @@ skill:
     - "."
     - "skills/*"
 
+  exclude:
+    - "evals/**"
+    - "tests/**"
+    - "**/*_test.*"
+
   lint:
     strict: false
     ignore: []
@@ -38,10 +43,6 @@ skill:
       body_max_lines: 300
 
   release:
-    exclude:
-      - "evals/**"
-      - "tests/**"
-      - "**/*_test.*"
     publishers:
       - type: bundle
       - type: github
@@ -69,13 +70,14 @@ skill:
 
 | 字段   | 类型   | 默认值   | 含义                                                        |
 | ------ | ------ | -------- | ------------------------------------------------------------ |
-| `base` | string | `"main"` | `--changed` diff 的基础分支（`git diff <base>...HEAD`）。     |
+| `base` | string | `"main"` | `--changed` diff 的基础分支（`git diff <base>...HEAD`）。未提交的工作树变更（暂存、未暂存、未跟踪）始终在提交 diff 之上额外计入。 |
 
 ### skill
 
 | 字段       | 类型     | 默认值                 | 含义                                      |
 | ---------- | -------- | ---------------------- | ------------------------------------------ |
 | `paths`    | []string | `[".", "skills/*"]`    | 用于发现直接包含 `SKILL.md` 的目录的 glob 模式（相对于仓库根目录）。同时决定 `create` 的脚手架位置：`skills/*` 模式会把新 Skill 路由到 `skills/<name>`。 |
+| `exclude`  | []string | `["evals/**", "tests/**", "**/*_test.*"]` | 与 Skill 相对路径匹配的 glob 模式。被排除的文件在 `inspect`、`lint` 和 `release` 中一致跳过 —— 见[文件漏斗](./release-format.mdx)。 |
 | `lint`     | object   | 见下文                 | Lint 行为。                                 |
 | `release`  | object   | 见下文                 | 发布行为。                                  |
 
@@ -101,8 +103,10 @@ skill:
 
 | 字段         | 类型     | 默认值                                          | 含义                                            |
 | ------------ | -------- | -------------------------------------------------- | ------------------------------------------------- |
-| `exclude`    | []string | `["evals/**", "tests/**", "**/*_test.*"]`          | 匹配 Skill 相对路径的 glob，打包时跳过命中的文件。 |
+| `exclude`    | []string | nil（`skill.exclude` 的旧版别名）                  | **旧版。** 匹配 Skill 相对路径的 glob，打包时跳过命中的文件。当 `skill.exclude` 不存在时，该列表在加载时被提升为 `skill.exclude`；两者同时设置时同时生效（合并去重）。新配置应使用 `skill.exclude`。 |
 | `publishers` | []object | `[{type: bundle}, {type: github}]`                 | 有序的发布器列表。仅 `bundle` 和 `github` 有效；其他任何值都会导致配置加载失败：`unsupported publisher type "<t>" (allowed: bundle, github)`。 |
+
+**迁移说明。** 把排除列表从 `skill.release.exclude` 移到 `skill.exclude`。留在原处依然可用 —— 当新键不存在时其值会被提升为 `skill.exclude` —— 但两个列表同时存在的配置会两者都生效，这通常不是你想要的。
 
 ## 校验错误
 

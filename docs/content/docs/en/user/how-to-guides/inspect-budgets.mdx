@@ -19,7 +19,7 @@ Each skill is rendered as one panel:
 
 <Terminal title="agore-skill inspect">
   <TerminalLine type="output" noWrap>╭─────────────────────────────────────────────╮</TerminalLine>
-  <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill               │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill  [unreleased] │</TerminalLine>
   <TerminalLine type="output" noWrap>│ L1 Metadata: 21 / 120 tokens                │</TerminalLine>
   <TerminalLine type="output" noWrap>│   ████░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
   <TerminalLine type="output" noWrap>│ L2 Body: 128 / 2500 tokens (20 / 300 lines) │</TerminalLine>
@@ -42,9 +42,18 @@ How to read it:
   `SKILL.md`, against `body_max_tokens` (2500) and `body_max_lines` (300).
 - **L3 Progressive Disclosure** — the total tokens of every attached text
   file, shown as a tree grouped by `references/`, `scripts/` and `assets/`.
-- Leaf markers: `(N tokens)` per file, `[ORPHAN]` on files never referenced
-  from `SKILL.md`, `[MISSING]` on referenced files that do not exist, and
-  `[exec]` on files with executable permission.
+  Binary files are set apart: a file whose first 512 bytes contain a NUL byte
+  renders as `logo.png (15 B, binary)`, contributes no tokens to the L3
+  total, and is skipped by the secret-scan rule.
+- Leaf markers: `(N tokens)` per text file, `[ORPHAN]` on files unreachable
+  from `SKILL.md` (directly or transitively through other referenced
+  `references/*.md` files), `[MISSING]` on referenced files that do not
+  exist, and `[exec]` on files with executable permission.
+
+The title line carries a version badge read from git: muted `[unreleased]`
+while the skill has no tag, success-colored `[v1.2.0]` on the newest
+`<skill>/v*` tag with nothing unreleased, and warning-colored
+`[v1.2.0 · +N unreleased]` when commits exist since that tag.
 
 Budget numbers come from `skill.lint.budgets` in `agore.yaml`; with no config
 file, the built-in defaults above apply.
@@ -124,7 +133,10 @@ It prints a JSON **array** of one report per skill:
 Field meanings are documented in
 [JSON schemas](../reference/json-schemas.mdx). Two lists to watch in
 automation: `broken_refs` (dead links) and `orphan_files` (files under
-`references/` or `scripts/` that `SKILL.md` never mentions).
+`references/` or `scripts/` that `SKILL.md` never mentions, directly or
+through other `references/*.md` files). In a git repository with tags, each
+report also carries `latest_version` (e.g. `v1.2.0`) and `unreleased_commits`;
+both fields are omitted when there is no tag.
 
 ## Only changed skills
 
@@ -135,8 +147,11 @@ against `workspace.base`:
 agore-skill inspect --changed
 ```
 
-It runs `git diff --name-only <base>...HEAD` and keeps the skills containing
-at least one changed file. When nothing changed:
+It combines two sources — `git diff --name-only <base>...HEAD` and
+`git status --porcelain` — and keeps the skills containing at least one
+changed file. The porcelain part brings in uncommitted work: staged, unstaged
+and untracked files all count (renames at their destination), so a local
+`SKILL.md` edit is picked up before you commit it. When nothing changed:
 
 <Terminal title="agore-skill inspect --changed">
   <TerminalLine type="output" tone="muted">No changed skills.</TerminalLine>

@@ -14,13 +14,29 @@ From the repository root:
 agore-skill init --yes
 ```
 
-`init` writes `agore.yaml` next to your existing files and touches nothing
-else. It detects:
+`init` writes `agore.yaml` next to your existing files. It detects:
 
 - **project name** — the current directory's base name
 - **repository URL** — the output of `git remote get-url origin`, if an
   `origin` remote exists (left empty otherwise)
 - **base branch** — always defaults to `main` unless you say otherwise
+- **skill layout** — a root `SKILL.md` becomes `skill.paths: ["."]`, a
+  `skills/` directory becomes `["skills/*"]`; with neither, the default
+  `[".", "skills/*"]` stays
+
+Besides `agore.yaml`, `init` sets up the rest of the lifecycle:
+
+- **`.gitignore`** — created with `dist/` and `.DS_Store` when missing; an
+  existing file gets a `dist/` line appended when it does not already have one.
+- **`.github/workflows/agore-skill.yml`** — a GitHub Actions workflow: the
+  `verify` job runs `inspect --changed`, `lint --changed --strict` and `eval`
+  on pull requests and pushes to `main`; the `release` job runs
+  `agore-skill release --clean --tag "${GITHUB_REF_NAME}"` on `v*` tag pushes.
+  An existing workflow file is preserved unless you pass `--force`; pass
+  `--no-ci` to skip the workflow entirely.
+
+The full generated file is documented in the
+[init reference](../reference/init.mdx).
 
 Without `--yes`, and when stdin is a terminal, `init` shows an interactive
 form with the detected values pre-filled, so you can adjust the project name,
@@ -47,7 +63,8 @@ agore-skill init --yes --force
 ```
 
 `--force` overwrites the file with fresh defaults plus the newly detected
-project name, repository and base branch. Every customization you made by
+project name, repository and base branch, and also regenerates the GitHub
+Actions workflow if one exists. Every customization you made by
 hand (budgets, exclude globs, publisher list) is lost, so copy anything you
 care about out of the old file first.
 

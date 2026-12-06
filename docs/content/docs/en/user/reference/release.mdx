@@ -50,12 +50,23 @@ It then resolves the target skill and version:
   selected; without it, a single-skill workspace auto-selects its only skill
   and a multi-skill workspace fails with
   `Release --snapshot requires --skill in a workspace with N skills.`
-- **Tag mode**: the tag comes from `--tag` or, failing that, from
-  `git describe --tags --exact-match HEAD`. The tag is parsed per the
-  [release format rules](./release-format.mdx): `<skill>/vX.Y.Z`
-  always, or plain `vX.Y.Z` only with exactly one skill. The working tree
-  must be clean: `Working tree is not clean; commit or stash changes before
-  releasing <tag>.`
+- **Tag mode**: the tag is resolved in this order:
+  1. the `--tag` flag, when given;
+  2. a CI tag push: `GITHUB_REF_TYPE=tag` with a non-empty
+     `GITHUB_REF_NAME`;
+  3. with `--skill <name>`: a `<skill>/v*` SemVer tag pointing at `HEAD`
+     (`git tag --points-at HEAD`, lexicographically first) — this resolves
+     even when the tree is dirty;
+  4. any release tag (`<skill>/v*` or plain `v*` SemVer) pointing at `HEAD`,
+     lexicographically first;
+  5. the fallback `git describe --tags --exact-match HEAD`, which fails with
+     `No exact tag on HEAD (use --tag or --snapshot): ...` when `HEAD` has no
+     exact tag.
+
+  The tag is parsed per the [release format rules](./release-format.mdx):
+  `<skill>/vX.Y.Z` always, or plain `vX.Y.Z` only with exactly one skill.
+  The working tree must be clean: `Working tree is not clean; commit or
+  stash changes before releasing <tag>.`
 
 The repository slug resolves from `project.repository`, then the `origin`
 remote, then `project.name`.
@@ -73,9 +84,10 @@ first with `--clean`):
 - `<skill>_<version>_checksums.txt` (SHA-256 of the two archives)
 - `<skill>_<version>_CHANGELOG.md`
 
-Archive layout, exclusion globs, and changelog contents are specified in
-[Release format](./release-format.mdx). Bundling never writes
-inside the skill directory.
+Archive layout, exclusions, and changelog contents are specified in
+[Release format](./release-format.mdx); the excluded file set comes from the
+same funnel `inspect` uses. Bundling never writes inside the skill
+directory.
 
 **Publishing.** In non-snapshot mode with the `github` publisher enabled,
 the release is created via the `gh` CLI when present, otherwise via the

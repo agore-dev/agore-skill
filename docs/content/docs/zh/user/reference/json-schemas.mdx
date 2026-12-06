@@ -16,10 +16,12 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 | `l1_tokens`       | int      | `name + " " + description`（去除首尾空白）的估算 Token 数。                   |
 | `l2_tokens`       | int      | `SKILL.md` 正文（frontmatter 之后的所有内容）的估算 Token 数。                |
 | `l2_lines`        | int      | 正文的行数；末尾换行不计入。                                                 |
-| `l3_total_tokens` | int      | **所有**被扫描文件的 Token 估算总和（不仅限被引用的文件）。                   |
+| `l3_total_tokens` | int      | **所有**被扫描文件的 Token 估算总和（不仅限被引用的文件）。二进制文件不计入。 |
+| `latest_version`  | string   | 该 Skill 最新的 `<skill>/v*` SemVer Tag（如 `v1.2.0`），去掉 Skill 前缀。无此 Tag 时省略；根目录 Skill 也会回退到纯 `v*` Tag。 |
+| `unreleased_commits` | int   | 自 `latest_version` 以来涉及该 Skill 目录的提交数（`git log <tag>..HEAD -- <skill rel path>`）。为零或无最新版本时省略。 |
 | `files`           | []FileStat | 每个被扫描的文件，外加每个失效引用一条合成条目。                            |
 | `broken_refs`     | []string | 被引用但不存在的相对路径（已排序）。                                         |
-| `orphan_files`    | []string | `references/` 或 `scripts/` 下从未在 `SKILL.md` 中被引用的文件（已排序）。    |
+| `orphan_files`    | []string | `references/` 或 `scripts/` 下从未从 `SKILL.md` 可达的文件（已排序）。        |
 
 ## FileStat
 
@@ -29,15 +31,17 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 | ------------ | ------ | ---------------------------------------------------------------------------- |
 | `rel_path`   | string | 相对于 Skill 目录、以斜杠分隔的路径。                                         |
 | `category`   | string | 在该顶层目录下时为 `"references"`、`"scripts"`、`"assets"`，否则为 `"other"`。失效引用使用由其路径派生的分类。 |
-| `tokens`     | int    | 文件内容的 Token 估算（失效引用为 0）。                                       |
-| `lines`      | int    | 行数（失效引用为 0）。                                                        |
+| `tokens`     | int    | 文件内容的 Token 估算（失效引用与二进制文件为 0）。                           |
+| `lines`      | int    | 行数（失效引用与二进制文件为 0）。                                            |
 | `bytes`      | int64  | 文件大小（失效引用为 0）。                                                    |
-| `referenced` | bool   | 该路径是否出现在 `SKILL.md` 正文中。                                          |
+| `referenced` | bool   | 该路径是否从 `SKILL.md` 可达 —— 直接可达，或经 `references/*.md` 引用图可达。   |
 | `exists`     | bool   | `false` 表示失效引用（被引用但不存在）。                                      |
 | `executable` | bool   | 任一执行位（mode & 0111）被置位时为 true。                                    |
 | `has_shebang`| bool   | 内容以 `#!` 开头时为 true。                                                   |
+| `binary`     | bool   | 前 512 字节内出现 NUL 字节（`0x00`）时为 true。为 false 时省略。此时 Token 数与行数为 `0`，且不计入 `l3_total_tokens`。 |
 
-关于扫描的说明：`.git` 目录被跳过，只列出常规文件，且 `SKILL.md` 本身**不**包含在 `files` 中。
+关于扫描的说明：与 `inspect` 相同的文件漏斗 —— 任意深度的点文件与点目录、工作区根目录的 `dist/` 目录、Skill 根目录的 `agore.yaml` 始终被跳过；随后应用 `.gitignore` 规则（分别读取工作区根目录与 Skill 目录）和 `skill.exclude` glob。细节见[发布格式 —— 排除 glob](./release-format.mdx)。
+只列出常规文件，且 `SKILL.md` 本身**不**包含在 `files` 中。
 
 ## lint Diagnostic
 

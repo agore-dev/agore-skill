@@ -69,11 +69,35 @@ agore-skill --help
 agore-skill --version
 ```
 
-你应该会看到六个命令 —— `create`、`eval`、`init`、`inspect`、`lint`、`release` —— 以及全局 flag `--config`、`--verbose` 和 `--version`。本地源码构建的 `agore-skill --version` 输出 `agore-skill version dev`；由 GoReleaser 从 `v*` Tag 构建的发布二进制文件会报告该 Tag（去掉开头的 `v`），例如 `agore-skill version 0.1.0`。如果你的 shell 找不到该二进制文件，请检查它所在的目录是否在 `PATH` 中：`go install` 之后是 `$GOPATH/bin`，源码构建之后是仓库的 `bin/`。
+你应该会看到六个项目命令 —— `create`、`eval`、`init`、`inspect`、`lint`、`release` —— 外加 `completion`（生成 shell 补全脚本）和 `help`。全局 flag 是 `--config`、`--verbose` 和 `--version`。本地源码构建的 `agore-skill --version` 输出 `agore-skill version dev`；由 GoReleaser 从 `v*` Tag 构建的发布二进制文件会报告该 Tag（去掉开头的 `v`），例如 `agore-skill version 0.2.0`。如果你的 shell 找不到该二进制文件，请检查它所在的目录是否在 `PATH` 中：`go install` 之后是 `$GOPATH/bin`，源码构建之后是仓库的 `bin/`。
 
 注意版本行：`go.mod` 声明了 `go 1.25.0`，因此 1.25.0 及之后的任何 Go 工具链都可以使用。
+
+## 可选：启用 shell 补全
+
+`completion` 命令会把某个 shell 的补全脚本打印到 stdout。安装一次，之后新开的 shell 就能用 Tab 补全命令和 flag：
+
+<CommandTabs items={['bash', 'zsh', 'fish']}>
+  <Tab>
+    <Terminal title="bash">
+      <TerminalLine type="command">{"echo 'source <(agore-skill completion bash)' >> ~/.bashrc"}</TerminalLine>
+    </Terminal>
+  </Tab>
+  <Tab>
+    <Terminal title="zsh">
+      <TerminalLine type="command">{'agore-skill completion zsh > "${fpath[1]}/_agore-skill"'}</TerminalLine>
+    </Terminal>
+  </Tab>
+  <Tab>
+    <Terminal title="fish">
+      <TerminalLine type="command">agore-skill completion fish > ~/.config/fish/completions/agore-skill.fish</TerminalLine>
+    </Terminal>
+  </Tab>
+</CommandTabs>
+
+以上是约定俗成的安装位置 —— `agore-skill completion <shell> --help` 会解释每种 shell 如何加载该脚本，如果你的环境不同，可以据此调整目标路径。
 
 ## 下一步
 
 - 继续[你的第一个 Skill 全流程](./first-skill.mdx)。
-- 想在动手之前先了解这六个命令各自的用途？阅读 [CLI 概览](../reference/cli.mdx)。
+- 想在动手之前先了解每条命令的用途？阅读 [CLI 概览](../reference/cli.mdx)。

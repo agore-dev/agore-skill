@@ -4,9 +4,11 @@ description: Wire a new cobra command into the App-injected command tree without
 ---
 
 You want to extend the command surface. Careful: the CLI is specified to
-have **exactly six top-level commands** (`init`, `create`, `inspect`,
+have **exactly six project commands** (`init`, `create`, `inspect`,
 `lint`, `eval`, `release`), and that surface is documented as part of the
-product contract. A new command is a product decision first — this page is
+product contract (`--help` additionally lists the fang-provided
+`completion` and `help` helpers, which are not part of it). A new command
+is a product decision first — this page is
 the mechanical path once it is agreed.
 
 ## Understand the structure

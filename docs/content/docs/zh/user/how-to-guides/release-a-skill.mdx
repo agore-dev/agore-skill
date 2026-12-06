@@ -57,8 +57,9 @@ agore-skill release
 
 几个有用的变体：
 
-- `--tag diataxis/v1.2.0` —— 显式指定 Tag，而不是从 `HEAD` 读取。
+- `--tag diataxis/v1.2.0` —— 显式指定 Tag，而不是解析它。
 - 纯 `v1.2.0`（不带 Skill 前缀）仅当工作区恰好只有一个 Skill 时才被接受。
+- 不传 `--tag` 时，Tag 按以下顺序解析：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空（CI 的 Tag 推送）；然后是指向 `HEAD` 的 Tag（`git tag --points-at HEAD`），传了 `--skill` 时优先取 `<skill>/v*` 形式的 Tag；最后回退到 `git describe --tags --exact-match HEAD`。
 - 既没有 Tag 也没有 `--snapshot` 时，命令失败：
   `No exact tag on HEAD (use --tag or --snapshot): ...`
 
@@ -71,7 +72,7 @@ agore-skill release
 | `<skill>_<version>_checksums.txt`        | 两个归档的 SHA-256，每行一个十六进制摘要。          |
 | `<skill>_<version>_CHANGELOG.md`         | 安装命令加上限定路径范围的提交列表。             |
 
-归档内部每条路径都以 Skill 名称作为前缀，因此使用者解压后直接得到一个就绪的 `demo-skill/` 文件夹。匹配 `skill.release.exclude` glob（默认：`evals/**`、`tests/**`、`**/*_test.*`）的文件以及 `dist/` 内的任何内容都会被跳过。归档时间戳固定为某个日期，这使得相同内容的重复打包逐字节一致。
+归档内部每条路径都以 Skill 名称作为前缀，因此使用者解压后直接得到一个就绪的 `demo-skill/` 文件夹。打包走的是与 `inspect` 和 `lint` 相同的文件过滤漏斗：点文件和点目录（`.git`、`.github`、`.DS_Store` 等）、工作区根目录的 `dist/` 以及 `agore.yaml` 始终被跳过；接着遵循 `.gitignore` 规则（同时读取工作区根目录和 Skill 目录下的文件）；只有在这之后，排除通配符才会生效。这些通配符位于 `skill.exclude`（默认：`evals/**`、`tests/**`、`**/*_test.*`）—— 旧键 `skill.release.exclude` 仍然可解析，并与它合并。归档时间戳固定为某个日期，这使得相同内容的重复打包逐字节一致。
 
 ## 变更日志
 
