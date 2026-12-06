@@ -59,7 +59,7 @@ task is safe before this directory is populated.
 
 ## Size budget
 
-Each GIF stays under ~300 KB today (budget: 6 MB). Growth levers, in order:
+Each GIF stays under ~200 KB today (budget: 6 MB). Growth levers, in order:
 shorter `Sleep`s, fewer keystrokes, `Framerate` 20. GIF frames only store
 pixels that changed, so quiet stretches are cheap but not free. MP4 twins are
 rendered next to every GIF (`Output` may be repeated in vhs 0.12) and are

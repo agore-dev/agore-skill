@@ -48,7 +48,7 @@ Show
 
 Type "agore-skill --help"
 Enter
-Sleep 2.5s
+Sleep 1.8s
 
 Type "clear"
 Enter
@@ -56,4 +56,4 @@ Sleep 300ms
 
 Type "agore-skill create --help"
 Enter
-Sleep 2.5s
+Sleep 2.2s
