@@ -54,8 +54,9 @@ func runInspect(cmd *cobra.Command, app *App, opts *inspectOptions, explicit []s
 	}
 
 	reports := make([]inspect.Report, 0, len(targets))
+	exclude := cfg.Skill.EffectiveExclude()
 	for _, target := range targets {
-		s, report, err := analyzeTarget(root, target)
+		s, report, err := analyzeTargetFiltered(root, target, exclude)
 		if err != nil {
 			return err
 		}
@@ -84,13 +85,17 @@ func runInspect(cmd *cobra.Command, app *App, opts *inspectOptions, explicit []s
 }
 
 func analyzeTarget(root string, target workspace.Target) (*skill.Skill, *inspect.Report, error) {
+	return analyzeTargetFiltered(root, target, config.Default().Skill.Exclude)
+}
+
+func analyzeTargetFiltered(root string, target workspace.Target, exclude []string) (*skill.Skill, *inspect.Report, error) {
 	s, err := skill.Load(target.Dir)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load skill %s: %w", target.Name, err)
 	}
 	s.Root = root
 	s.RelPath = target.RelPath
-	report, err := inspect.Analyze(s)
+	report, err := inspect.AnalyzeWithOptions(s, inspect.Options{Root: root, Exclude: exclude})
 	if err != nil {
 		return nil, nil, fmt.Errorf("analyze skill %s: %w", target.Name, err)
 	}

@@ -92,6 +92,15 @@ func runRelease(ctx context.Context, cmd *cobra.Command, app *App, opts *release
 		}
 	} else {
 		tag = strings.TrimSpace(opts.Tag)
+		if tag == "" && app.getenv("GITHUB_REF_TYPE") == "tag" {
+			tag = strings.TrimSpace(app.getenv("GITHUB_REF_NAME"))
+		}
+		if tag == "" && opts.Skill != "" && app.usesDefaultDescribeTag() {
+			candidate, tagErr := gitSkillTagPointsAt(root, opts.Skill)
+			if tagErr == nil {
+				tag = candidate
+			}
+		}
 		if tag == "" {
 			tag, err = app.describeTag(root)
 			if err != nil {
@@ -148,7 +157,7 @@ func runRelease(ctx context.Context, cmd *cobra.Command, app *App, opts *release
 		Tag:        tag,
 		Snapshot:   opts.Snapshot,
 		DistDir:    distDir,
-		Exclude:    cfg.Skill.Release.Exclude,
+		Exclude:    cfg.Skill.EffectiveExclude(),
 		LintConfig: cfg.Skill.Lint,
 		Repository: repository,
 		Project:    project,

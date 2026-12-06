@@ -33,7 +33,7 @@ func TestRunVersionDefault(t *testing.T) {
 
 func TestRunVersionInjected(t *testing.T) {
 	original := version
-	version = "0.1.0"
+	version = "0.2.0"
 	t.Cleanup(func() { version = original })
 
 	var stdout, stderr bytes.Buffer
@@ -41,8 +41,8 @@ func TestRunVersionInjected(t *testing.T) {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
 	output := stdout.String() + stderr.String()
-	if !strings.Contains(output, "0.1.0") {
-		t.Errorf("version output = %q, want it to contain %q", output, "0.1.0")
+	if !strings.Contains(output, "0.2.0") {
+		t.Errorf("version output = %q, want it to contain %q", output, "0.2.0")
 	}
 }
 

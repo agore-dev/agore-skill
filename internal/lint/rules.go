@@ -36,11 +36,15 @@ func ruleSpec001(c *ruleContext) []Diagnostic {
 			Message:  "SKILL.md must start with a valid YAML frontmatter block delimited by ---",
 		}}
 	}
-	if c.skill.HasFrontmatter {
-		return nil
+	if !c.skill.HasFrontmatter {
+		return []Diagnostic{c.diag("SPEC-001", SeverityError, skill.FileName,
+			"SKILL.md must start with a valid YAML frontmatter block delimited by ---")}
 	}
-	return []Diagnostic{c.diag("SPEC-001", SeverityError, skill.FileName,
-		"SKILL.md must start with a valid YAML frontmatter block delimited by ---")}
+	if len(c.skill.UnknownFields) > 0 {
+		return []Diagnostic{c.diag("SPEC-001", SeverityError, skill.FileName,
+			fmt.Sprintf("unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)", strings.Join(c.skill.UnknownFields, ", ")))}
+	}
+	return nil
 }
 
 func ruleSpec002(c *ruleContext) []Diagnostic {
@@ -162,7 +166,7 @@ func ruleSec001(c *ruleContext) []Diagnostic {
 	}
 	if c.report != nil {
 		for _, file := range c.report.Files {
-			if !file.Exists || file.RelPath == skill.FileName {
+			if !file.Exists || file.Binary || file.RelPath == skill.FileName {
 				continue
 			}
 			path := filepath.Join(c.skill.Dir, filepath.FromSlash(file.RelPath))

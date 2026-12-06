@@ -141,6 +141,34 @@ func TestExtractReferencesAbsolutePaths(t *testing.T) {
 	}
 }
 
+func TestExtractReferencesDotPrefixAndPunctuation(t *testing.T) {
+	body := strings.Join([]string{
+		"See references/guide.md.",
+		"Run `./scripts/run.sh`.",
+		"Open [asset](./assets/logo.png), then read scripts/tool.sh;",
+	}, "\n")
+	refs := ExtractReferences(body)
+	want := []string{"assets/logo.png", "references/guide.md", "scripts/run.sh", "scripts/tool.sh"}
+	if !reflect.DeepEqual(refs, want) {
+		t.Fatalf("refs = %#v, want %#v", refs, want)
+	}
+}
+
+func TestUnknownFrontmatterFields(t *testing.T) {
+	content := "---\nname: demo-skill\ndescription: Use when testing unknown fields.\nlicense: MIT\ncompatibility: claude\nallowed-tools: Read\nmetadata:\n  owner: agore\n---\nbody\n"
+	s := ParseContent([]byte(content))
+	if len(s.UnknownFields) != 0 {
+		t.Fatalf("known fields flagged: %#v", s.UnknownFields)
+	}
+
+	content = "---\nname: demo-skill\ndescription: Use when testing unknown fields.\nallowed_tools: bash\nzeta: 1\n---\nbody\n"
+	s = ParseContent([]byte(content))
+	want := []string{"allowed_tools", "zeta"}
+	if !reflect.DeepEqual(s.UnknownFields, want) {
+		t.Fatalf("UnknownFields = %#v, want %#v", s.UnknownFields, want)
+	}
+}
+
 func TestExtractReferencesDeduplicates(t *testing.T) {
 	refs := ExtractReferences("[a](references/guide.md) [b](references/guide.md) references/guide.md")
 	if !reflect.DeepEqual(refs, []string{"references/guide.md"}) {

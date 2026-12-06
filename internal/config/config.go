@@ -42,8 +42,27 @@ type WorkspaceConfig struct {
 // SkillConfig controls discovery, linting and release behavior for skills.
 type SkillConfig struct {
 	Paths   []string      `yaml:"paths"`
+	Exclude []string      `yaml:"exclude"`
 	Lint    LintConfig    `yaml:"lint"`
 	Release ReleaseConfig `yaml:"release"`
+}
+
+// EffectiveExclude merges the promoted skill.exclude list with the legacy
+// skill.release.exclude list and removes duplicates. Order is preserved so the
+// first occurrence of a pattern wins.
+func (s SkillConfig) EffectiveExclude() []string {
+	seen := make(map[string]struct{}, len(s.Exclude)+len(s.Release.Exclude))
+	merged := make([]string, 0, len(s.Exclude)+len(s.Release.Exclude))
+	for _, patterns := range [][]string{s.Exclude, s.Release.Exclude} {
+		for _, pattern := range patterns {
+			if _, ok := seen[pattern]; ok {
+				continue
+			}
+			seen[pattern] = struct{}{}
+			merged = append(merged, pattern)
+		}
+	}
+	return merged
 }
 
 // LintConfig selects strictness, ignored rule IDs and context budgets.
@@ -60,9 +79,13 @@ type BudgetConfig struct {
 	BodyMaxLines         int `yaml:"body_max_lines"`
 }
 
-// ReleaseConfig lists bundle exclusions and enabled publishers.
+// ReleaseConfig lists legacy bundle exclusions and enabled publishers.
+//
+// Exclude is retained for backwards compatibility with agore.yaml files that
+// predate the promoted skill.exclude key. New configurations should use
+// skill.exclude; EffectiveExclude merges both lists.
 type ReleaseConfig struct {
-	Exclude    []string          `yaml:"exclude"`
+	Exclude    []string          `yaml:"exclude,omitempty"`
 	Publishers []PublisherConfig `yaml:"publishers"`
 }
 
@@ -86,7 +109,8 @@ func Default() Config {
 			Base: "main",
 		},
 		Skill: SkillConfig{
-			Paths: []string{".", "skills/*"},
+			Paths:   []string{".", "skills/*"},
+			Exclude: []string{"evals/**", "tests/**", "**/*_test.*"},
 			Lint: LintConfig{
 				Strict: false,
 				Ignore: []string{},
@@ -97,7 +121,6 @@ func Default() Config {
 				},
 			},
 			Release: ReleaseConfig{
-				Exclude: []string{"evals/**", "tests/**", "**/*_test.*"},
 				Publishers: []PublisherConfig{
 					{Type: PublisherBundle},
 					{Type: PublisherGitHub},
@@ -117,7 +140,7 @@ func Exists(path string) bool {
 // the built-in defaults so that inspect and lint work without configuration.
 // Defaults are also applied to fields missing from an existing file.
 func Load(path string) (Config, error) {
-	cfg := Default()
+	var cfg Config
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -193,8 +216,11 @@ func applyDefaults(cfg *Config) {
 	if cfg.Skill.Lint.Budgets.BodyMaxLines == 0 {
 		cfg.Skill.Lint.Budgets.BodyMaxLines = 300
 	}
-	if len(cfg.Skill.Release.Exclude) == 0 {
-		cfg.Skill.Release.Exclude = []string{"evals/**", "tests/**", "**/*_test.*"}
+	if len(cfg.Skill.Exclude) == 0 && len(cfg.Skill.Release.Exclude) > 0 {
+		cfg.Skill.Exclude = append([]string(nil), cfg.Skill.Release.Exclude...)
+	}
+	if len(cfg.Skill.Exclude) == 0 {
+		cfg.Skill.Exclude = []string{"evals/**", "tests/**", "**/*_test.*"}
 	}
 	if len(cfg.Skill.Release.Publishers) == 0 {
 		cfg.Skill.Release.Publishers = []PublisherConfig{

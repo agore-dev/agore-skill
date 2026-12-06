@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+Phase 2 closes the MVP loop: the CLI now reports its release version and shell completions, every command shares one file-filtering funnel, progressive disclosure is followed transitively, and version state is visible in `inspect`.
+
+### Added
+
+- **Version and completions (M1)**: `fang` now enables `--version` and shell completion generation, and GoReleaser injects `main.version` through `-s -w -X main.version={{.Version}}`. Local builds continue to report `dev`.
+- **Transitive references (M4)**: `inspect` walks the `references/*.md` graph breadth first, resolves relative links against the referencing file, protects against cycles and reports broken reachable references. References with a `./` prefix or trailing sentence punctuation (`references/guide.md.`, ``./scripts/run.sh``) are extracted correctly.
+- **Binary asset handling (M4)**: files containing a NUL byte in the first 512 bytes are marked `binary`, report zero tokens and lines, and are skipped by `SEC-001`; the L3 tree renders them as `(N B, binary)`.
+- **Frontmatter strictness (M5)**: unknown top-level frontmatter keys such as `allowed_tools` are collected deterministically and fail `SPEC-001` with the agentskills.io allow-list in the message.
+- **Version SSOT in reports (M6)**: `inspect` adds `latest_version` and `unreleased_commits` from git tags and `git log <tag>..HEAD`, and the report title shows `[unreleased]`, `[vX.Y.Z]` or `[vX.Y.Z · +N unreleased]`.
+- **Full lifecycle `init` (M7)**: `init` detects root-only and `skills/*` layouts, ensures `.gitignore` contains `dist/`, and generates `.github/workflows/agore-skill.yml` for verify and tag-driven release jobs. `--no-ci` skips the workflow; an existing workflow is preserved unless `--force` is passed.
+- **Working-tree awareness (M8)**: `--changed` merges `git diff <base>...HEAD` with uncommitted, staged, unstaged, untracked and renamed paths from `git status --porcelain`.
+- **CI and multi-tag release detection (M8)**: `release` recognizes `GITHUB_REF_TYPE=tag` / `GITHUB_REF_NAME`, prefers a `<skill>/v*` tag pointing at `HEAD`, and falls back to the first SemVer tag from `git tag --points-at HEAD` before `git describe --exact-match`.
+
+### Changed
+
+- **Promoted `skill.exclude` (M2)**: the exclusion list now lives at `skill.exclude` and drives `inspect`, `lint` and `release`. The legacy `skill.release.exclude` key is still read for compatibility; `EffectiveExclude()` merges both lists and removes duplicates.
+- **Unified file funnel (M3)**: `inspect` and `release` skip dotfiles and dot-directories, the workspace-root `dist/`, `agore.yaml`, and paths matched by the workspace-root and skill-directory `.gitignore` files before applying the configured exclude globs.
+- `inspect.Analyze` keeps its zero-argument form for compatibility and delegates to `AnalyzeWithOptions`; the CLI and release bundle pass the resolved workspace root and effective exclusions.
+
+### Fixed
+
+- The default exclusion patterns moved to `Skill.Exclude`, so a legacy configuration with only `skill.release.exclude` keeps working without losing its patterns.
+- `release` resolves multiple tags on the same commit deterministically instead of relying only on `git describe`.
+
 ## [0.1.0] - 2026-12-05
 
 This is the initial implementation baseline. The repository has not been tagged or published yet; this entry records the code and documentation that the first release will ship.

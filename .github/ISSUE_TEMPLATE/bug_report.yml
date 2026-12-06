@@ -16,7 +16,7 @@ body:
     attributes:
       label: agore-skill version
       description: Output of `agore-skill --version`, or the commit SHA if built from source.
-      placeholder: v0.1.0
+      placeholder: v0.2.0
     validations:
       required: true
 

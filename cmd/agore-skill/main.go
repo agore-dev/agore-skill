@@ -27,7 +27,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	command.SetOut(stdout)
 	command.SetErr(stderr)
 	command.SetArgs(args)
-	if err := fang.Execute(context.Background(), command, fang.WithoutCompletions(), fang.WithVersion(version)); err != nil {
+	if err := fang.Execute(context.Background(), command, fang.WithVersion(version)); err != nil {
 		return 1
 	}
 	return 0

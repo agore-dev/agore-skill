@@ -156,6 +156,40 @@ func TestRenderWriteErrors(t *testing.T) {
 	}
 }
 
+func TestRenderVersionBadges(t *testing.T) {
+	cases := []struct {
+		version    string
+		unreleased int
+		want       string
+	}{
+		{"", 0, "[unreleased]"},
+		{"v1.2.0", 0, "[v1.2.0]"},
+		{"v1.2.0", 3, "[v1.2.0 · +3 unreleased]"},
+	}
+	for _, tc := range cases {
+		report := sampleReport()
+		report.LatestVersion = tc.version
+		report.UnreleasedCommits = tc.unreleased
+		var buf bytes.Buffer
+		if err := RenderReports(&buf, []inspect.Report{report}, config.Default().Skill.Lint.Budgets); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(buf.String(), tc.want) {
+			t.Errorf("output missing %q:\n%s", tc.want, buf.String())
+		}
+	}
+}
+
+func TestRenderBinaryLeaf(t *testing.T) {
+	got := renderTreeLeaf(inspect.FileStat{RelPath: "references/blob.bin", Exists: true, Bytes: 2048, Binary: true})
+	if !strings.Contains(got, "blob.bin (2048 B, binary)") {
+		t.Errorf("leaf = %q", got)
+	}
+	if strings.Contains(got, "tokens") {
+		t.Errorf("binary leaf rendered tokens: %q", got)
+	}
+}
+
 func TestCategoryOrderAndLeaf(t *testing.T) {
 	if categoryOrder("references") != 0 || categoryOrder("scripts") != 1 || categoryOrder("assets") != 2 || categoryOrder("other") != 3 {
 		t.Error("category order mismatch")

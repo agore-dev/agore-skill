@@ -189,6 +189,198 @@ func TestInitSaveError(t *testing.T) {
 	}
 }
 
+func TestInitCreatesGitignoreAndWorkflow(t *testing.T) {
+	env := newTestEnv(t)
+	env.mustRun("init", "--yes")
+
+	gitignore, err := os.ReadFile(filepath.Join(env.dir, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gitignore), "dist/") || !strings.Contains(string(gitignore), ".DS_Store") {
+		t.Errorf(".gitignore = %q", gitignore)
+	}
+	workflow, err := os.ReadFile(filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"name: Skill Lifecycle",
+		"agore-skill inspect --changed",
+		`agore-skill release --clean --tag "${GITHUB_REF_NAME}"`,
+	} {
+		if !strings.Contains(string(workflow), want) {
+			t.Errorf("workflow missing %q:\n%s", want, workflow)
+		}
+	}
+}
+
+func TestInitNoCIAndGitignoreAppend(t *testing.T) {
+	env := newTestEnv(t)
+	if err := os.WriteFile(filepath.Join(env.dir, ".gitignore"), []byte("bin/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env.mustRun("init", "--yes", "--no-ci")
+	if _, err := os.Stat(filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml")); !os.IsNotExist(err) {
+		t.Fatalf("workflow should be skipped with --no-ci: %v", err)
+	}
+	gitignore, err := os.ReadFile(filepath.Join(env.dir, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gitignore), "bin/\ndist/\n") {
+		t.Errorf(".gitignore = %q", gitignore)
+	}
+}
+
+func TestInitPreservesWorkflowUnlessForced(t *testing.T) {
+	env := newTestEnv(t)
+	env.mustRun("init", "--yes")
+	workflowPath := filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml")
+	if err := os.WriteFile(workflowPath, []byte("custom workflow\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(env.dir, "agore.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	env.mustRun("init", "--yes")
+	data, err := os.ReadFile(workflowPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "custom workflow\n" {
+		t.Errorf("workflow was overwritten without --force: %q", data)
+	}
+
+	env.mustRun("init", "--yes", "--force")
+	data, err = os.ReadFile(workflowPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "name: Skill Lifecycle") {
+		t.Errorf("workflow was not regenerated with --force: %q", data)
+	}
+}
+
+func TestDetectSkillPaths(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(dir string)
+		want  []string
+	}{
+		{
+			name:  "empty repository keeps defaults",
+			setup: func(string) {},
+			want:  []string{".", "skills/*"},
+		},
+		{
+			name: "root skill uses dot",
+			setup: func(dir string) {
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: []string{"."},
+		},
+		{
+			name: "skills directory uses glob",
+			setup: func(dir string) {
+				if err := os.MkdirAll(filepath.Join(dir, "skills", "demo"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: []string{"skills/*"},
+		},
+		{
+			name: "both layouts keep defaults",
+			setup: func(dir string) {
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Join(dir, "skills"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: []string{".", "skills/*"},
+		},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			tc.setup(dir)
+			got := detectSkillPaths(dir)
+			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("detectSkillPaths = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestInitGitignoreAndWorkflowErrors(t *testing.T) {
+	t.Run("gitignore directory", func(t *testing.T) {
+		env := newTestEnv(t)
+		if err := os.MkdirAll(filepath.Join(env.dir, ".gitignore"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := env.run("init", "--yes"); err == nil {
+			t.Fatal("expected .gitignore read error")
+		}
+	})
+	t.Run("workflow parent is a file", func(t *testing.T) {
+		env := newTestEnv(t)
+		if err := os.WriteFile(filepath.Join(env.dir, ".github"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := env.run("init", "--yes"); err == nil {
+			t.Fatal("expected workflow path error")
+		}
+	})
+}
+
+func TestUsesDefaultDescribeTag(t *testing.T) {
+	if !(&App{}).usesDefaultDescribeTag() {
+		t.Error("nil DescribeTag should count as the default")
+	}
+	if !NewApp().usesDefaultDescribeTag() {
+		t.Error("NewApp DescribeTag should be the default")
+	}
+	app := NewApp()
+	app.DescribeTag = func(string) (string, error) { return "x", nil }
+	if app.usesDefaultDescribeTag() {
+		t.Error("mocked DescribeTag was treated as the default")
+	}
+}
+
+func TestGitSkillTagPointsAt(t *testing.T) {
+	root := t.TempDir()
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	runGit("init", "-b", "main")
+	runGit("commit", "--allow-empty", "-m", "initial")
+	if tag, err := gitSkillTagPointsAt(root, "demo-skill"); err != nil || tag != "" {
+		t.Fatalf("empty = %q, %v", tag, err)
+	}
+	runGit("tag", "other-skill/v1.0.0")
+	runGit("tag", "demo-skill/v1.0.0")
+	runGit("tag", "demo-skill/v2.0.0")
+	if tag, err := gitSkillTagPointsAt(root, "demo-skill"); err != nil || tag != "demo-skill/v1.0.0" {
+		t.Fatalf("tag = %q, %v", tag, err)
+	}
+	if _, err := gitSkillTagPointsAt(t.TempDir(), "demo-skill"); err == nil {
+		t.Fatal("expected error outside a repository")
+	}
+}
+
 func TestCreateTemplates(t *testing.T) {
 	cases := map[string][]string{
 		"minimal":     {"SKILL.md"},
@@ -660,6 +852,96 @@ func TestReleaseTaggedWithFakePublisher(t *testing.T) {
 	}
 	if len(req.Files) != 4 || !strings.HasSuffix(req.Files[0], ".zip") {
 		t.Errorf("files = %#v", req.Files)
+	}
+}
+
+func TestReleaseUsesGitHubRefTag(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.app.Getenv = func(name string) string {
+		switch name {
+		case "GITHUB_REF_TYPE":
+			return "tag"
+		case "GITHUB_REF_NAME":
+			return "demo-skill/v9.9.9"
+		default:
+			return ""
+		}
+	}
+	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
+	var requests []release.GitHubRequest
+	env.app.PublishGitHub = func(_ context.Context, req release.GitHubRequest) error {
+		requests = append(requests, req)
+		return nil
+	}
+	out := env.mustRun("release")
+	if !strings.Contains(out, "v9.9.9") {
+		t.Errorf("output = %q", out)
+	}
+	if len(requests) != 1 || requests[0].Tag != "demo-skill/v9.9.9" {
+		t.Errorf("requests = %#v", requests)
+	}
+}
+
+func TestReleaseFindsSkillTagAtHead(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", env.dir}, args...)...)
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	runGit("init", "-b", "main")
+	runGit("add", ".")
+	runGit("commit", "-m", "initial")
+	runGit("tag", "v1.0.0")
+	runGit("tag", "demo-skill/v2.0.0")
+
+	var requests []release.GitHubRequest
+	env.app.PublishGitHub = func(_ context.Context, req release.GitHubRequest) error {
+		requests = append(requests, req)
+		return nil
+	}
+	out := env.mustRun("release", "--skill", "demo-skill")
+	if !strings.Contains(out, "v2.0.0") {
+		t.Errorf("output = %q", out)
+	}
+	if len(requests) != 1 || requests[0].Tag != "demo-skill/v2.0.0" {
+		t.Errorf("requests = %#v", requests)
+	}
+}
+
+func TestGitDescribeTagPrefersSortedSemver(t *testing.T) {
+	root := t.TempDir()
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	runGit("init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(root, "file.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit("add", ".")
+	runGit("commit", "-m", "initial")
+	runGit("tag", "not-semver")
+	runGit("tag", "v9.0.0")
+	runGit("tag", "demo-skill/v1.0.0")
+	tag, err := gitDescribeTag(root)
+	if err != nil || tag != "demo-skill/v1.0.0" {
+		t.Fatalf("describeTag = %q, %v", tag, err)
 	}
 }
 

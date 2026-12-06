@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -50,12 +51,23 @@ type Skill struct {
 	FrontmatterErr error
 	// References are cleaned, de-duplicated paths relative to Dir.
 	References []string
+	// UnknownFields lists frontmatter top-level keys outside the
+	// agentskills.io schema, sorted for deterministic diagnostics.
+	UnknownFields []string
 }
 
 var (
 	markdownLinkRe = regexp.MustCompile(`\[[^\]]*\]\(([^)#\s]+)`)
-	explicitRefRe  = regexp.MustCompile("(?:^|[\\s`\"'(\\[])((?:references|scripts|assets)/[a-zA-Z0-9._/-]+)")
+	explicitRefRe  = regexp.MustCompile("(?:^|[\\s`\"'(\\[])((?:\\./)?(?:references|scripts|assets)/[a-zA-Z0-9._/-]+)")
 	schemeRe       = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
+	allowedFields  = map[string]struct{}{
+		"name":          {},
+		"description":   {},
+		"license":       {},
+		"compatibility": {},
+		"allowed-tools": {},
+		"metadata":      {},
+	}
 )
 
 // Load reads and parses <dir>/SKILL.md.
@@ -122,9 +134,25 @@ func ParseContent(content []byte) *Skill {
 		s.FrontmatterErr = fmt.Errorf("parse frontmatter: %w", err)
 	} else {
 		s.HasFrontmatter = true
+		s.UnknownFields = unknownFields(header)
 	}
 	s.References = ExtractReferences(s.Body)
 	return s
+}
+
+func unknownFields(header string) []string {
+	var raw map[string]any
+	if err := yaml.Unmarshal([]byte(header), &raw); err != nil {
+		return nil
+	}
+	var unknown []string
+	for key := range raw {
+		if _, ok := allowedFields[key]; !ok {
+			unknown = append(unknown, key)
+		}
+	}
+	sort.Strings(unknown)
+	return unknown
 }
 
 // findClosingDelimiter returns the byte offset of the line break that ends the
@@ -167,6 +195,7 @@ func ExtractReferences(body string) []string {
 	var refs []string
 	add := func(candidate string) {
 		candidate = strings.TrimSpace(candidate)
+		candidate = strings.TrimRight(candidate, ".,;:!?")
 		candidate = strings.Trim(candidate, "<>\"'`")
 		if candidate == "" {
 			return

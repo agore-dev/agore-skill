@@ -288,6 +288,48 @@ func TestRuleDiagnostics(t *testing.T) {
 	})
 }
 
+func TestUnknownFrontmatterFieldIsSpec001(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "demo-skill")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nname: demo-skill\ndescription: " + validDescription + "\nallowed_tools: bash\n---\n\n# Demo\n"
+	s := skill.ParseContent([]byte(content))
+	s.Dir = dir
+	s.RelPath = "skills/demo-skill"
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report := baseReport(t, s)
+	got := findRule(Lint(s, report, defaultLintConfig()), "SPEC-001")
+	if len(got) != 1 || got[0].Severity != SeverityError {
+		t.Fatalf("got = %#v", got)
+	}
+	want := "unknown frontmatter field(s) allowed_tools (allowed: name, description, license, compatibility, allowed-tools, metadata)"
+	if got[0].Message != want {
+		t.Errorf("message = %q, want %q", got[0].Message, want)
+	}
+}
+
+func TestSec001SkipsBinaryFiles(t *testing.T) {
+	s := baseSkill(t)
+	if err := os.MkdirAll(filepath.Join(s.Dir, "references"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(s.Dir, "references", "blob.bin")
+	if err := os.WriteFile(path, []byte("key sk-abcdefghijklmnopqrstuvwx\x00binary"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.References = []string{"references/blob.bin"}
+	report := baseReport(t, s)
+	if len(report.Files) != 1 || !report.Files[0].Binary {
+		t.Fatalf("files = %#v", report.Files)
+	}
+	if got := findRule(Lint(s, report, defaultLintConfig()), "SEC-001"); len(got) != 0 {
+		t.Fatalf("SEC-001 ran on a binary file: %#v", got)
+	}
+}
+
 func TestIgnoreRules(t *testing.T) {
 	s := baseSkill(t)
 	s.Frontmatter.Description = "Use when short."

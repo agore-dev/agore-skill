@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -197,7 +198,53 @@ func ChangedFiles(root, base string) ([]string, error) {
 		}
 		return nil, fmt.Errorf("cannot compute changed skills from %s...HEAD: %s", base, detail)
 	}
-	return splitLines(string(out)), nil
+	files := splitLines(string(out))
+	seen := make(map[string]struct{}, len(files))
+	for _, file := range files {
+		seen[file] = struct{}{}
+	}
+
+	statusCmd := exec.Command("git", "-C", root, "status", "--porcelain")
+	statusOut, statusErr := statusCmd.Output()
+	if statusErr != nil {
+		return nil, fmt.Errorf("cannot inspect working tree in %s: %w", root, statusErr)
+	}
+	for _, path := range porcelainChangedPaths(string(statusOut)) {
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		files = append(files, path)
+	}
+	return files, nil
+}
+
+// porcelainChangedPaths extracts working-tree, index and untracked paths from
+// `git status --porcelain` output. Renames use the destination path.
+func porcelainChangedPaths(out string) []string {
+	var paths []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if len(line) < 4 {
+			continue
+		}
+		entry := strings.TrimSpace(line[3:])
+		if entry == "" {
+			continue
+		}
+		if idx := strings.LastIndex(entry, " -> "); idx >= 0 {
+			entry = strings.TrimSpace(entry[idx+4:])
+		}
+		if unquoted, err := strconv.Unquote(entry); err == nil {
+			entry = unquoted
+		}
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		paths = append(paths, filepath.ToSlash(entry))
+	}
+	return paths
 }
 
 // FilterChanged keeps targets that contain at least one changed file.

@@ -57,7 +57,16 @@ func renderReport(report inspect.Report, budgets config.BudgetConfig) string {
 		budgets.BodyMaxLines = defaults.BodyMaxLines
 	}
 
-	title := TitleStyle.Render(report.SkillName) + "  " + MutedStyle.Render(report.SkillDir)
+	badge := ""
+	switch {
+	case report.LatestVersion == "":
+		badge = MutedStyle.Render("  [unreleased]")
+	case report.UnreleasedCommits == 0:
+		badge = SuccessStyle.Render("  [" + report.LatestVersion + "]")
+	default:
+		badge = WarningStyle.Render(fmt.Sprintf("  [%s · +%d unreleased]", report.LatestVersion, report.UnreleasedCommits))
+	}
+	title := TitleStyle.Render(report.SkillName) + "  " + MutedStyle.Render(report.SkillDir) + badge
 	l1 := fmt.Sprintf("L1 Metadata: %s / %d tokens",
 		AccentStyle.Render(fmt.Sprintf("%d", report.L1Tokens)), budgets.DescriptionMaxTokens)
 	l2 := fmt.Sprintf("L2 Body: %s / %d tokens (%d / %d lines)",
@@ -152,7 +161,11 @@ func renderTreeLeaf(file inspect.FileStat) string {
 	if !file.Exists {
 		label = ErrorStyle.Render("[MISSING] ") + label
 	} else {
-		label = fmt.Sprintf("%s (%d tokens)", label, file.Tokens)
+		if file.Binary {
+			label = fmt.Sprintf("%s (%d B, binary)", label, file.Bytes)
+		} else {
+			label = fmt.Sprintf("%s (%d tokens)", label, file.Tokens)
+		}
 		if !file.Referenced {
 			label = WarningStyle.Render("[ORPHAN] ") + label
 		}

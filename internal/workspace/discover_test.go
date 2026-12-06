@@ -212,6 +212,81 @@ func TestChangedFilesAndFilter(t *testing.T) {
 	}
 }
 
+func TestChangedFilesIncludesWorkingTree(t *testing.T) {
+	root := t.TempDir()
+	git(t, root, "init", "-b", "main")
+	writeSkill(t, filepath.Join(root, "skills", "alpha"), "alpha")
+	writeSkill(t, filepath.Join(root, "skills", "beta"), "beta")
+	if err := os.WriteFile(filepath.Join(root, "skills", "beta", "old.md"), []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, root, "add", ".")
+	git(t, root, "commit", "-m", "base")
+
+	// Unstaged edit and untracked file.
+	if err := os.WriteFile(filepath.Join(root, "skills", "alpha", "SKILL.md"), []byte("---\nname: alpha\ndescription: Use when testing working tree changes.\n---\n\nEdited.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "skills", "alpha", "untracked.md"), []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Staged addition and rename.
+	if err := os.WriteFile(filepath.Join(root, "skills", "beta", "staged.md"), []byte("staged\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, root, "add", "skills/beta/staged.md")
+	git(t, root, "mv", "skills/beta/old.md", "skills/beta/new.md")
+
+	files, err := ChangedFiles(root, "main")
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+	want := []string{
+		"skills/alpha/SKILL.md",
+		"skills/alpha/untracked.md",
+		"skills/beta/staged.md",
+		"skills/beta/new.md",
+	}
+	for _, path := range want {
+		found := false
+		for _, file := range files {
+			if file == path {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("files = %#v, missing %q", files, path)
+		}
+	}
+	if len(files) != len(want) {
+		t.Errorf("files = %#v, want %d entries", files, len(want))
+	}
+}
+
+func TestPorcelainChangedPaths(t *testing.T) {
+	out := strings.Join([]string{
+		" M skills/a/SKILL.md",
+		"?? skills/a/new.md",
+		"A  skills/a/staged.md",
+		"R  skills/a/old.md -> skills/a/renamed.md",
+		`?? "skills/a/quoted name.md"`,
+		"M",
+		"",
+	}, "\n")
+	got := porcelainChangedPaths(out)
+	want := []string{
+		"skills/a/SKILL.md",
+		"skills/a/new.md",
+		"skills/a/staged.md",
+		"skills/a/renamed.md",
+		"skills/a/quoted name.md",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("paths = %#v, want %#v", got, want)
+	}
+}
+
 func TestChangedFilesErrorsGracefully(t *testing.T) {
 	root := t.TempDir()
 	git(t, root, "init", "-b", "main")

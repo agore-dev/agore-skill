@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -28,8 +29,11 @@ func TestDefault(t *testing.T) {
 	if b.DescriptionMaxTokens != 120 || b.BodyMaxTokens != 2500 || b.BodyMaxLines != 300 {
 		t.Errorf("Budgets = %#v", b)
 	}
-	if len(cfg.Skill.Release.Exclude) != 3 {
-		t.Errorf("Exclude = %#v", cfg.Skill.Release.Exclude)
+	if len(cfg.Skill.Exclude) != 3 {
+		t.Errorf("Exclude = %#v", cfg.Skill.Exclude)
+	}
+	if cfg.Skill.Release.Exclude != nil {
+		t.Errorf("legacy release exclude should be empty by default: %#v", cfg.Skill.Release.Exclude)
 	}
 	if len(cfg.Skill.Release.Publishers) != 2 {
 		t.Fatalf("Publishers = %#v", cfg.Skill.Release.Publishers)
@@ -97,8 +101,11 @@ eval:
 	if cfg.Skill.Lint.Budgets.DescriptionMaxTokens != 50 || cfg.Skill.Lint.Budgets.BodyMaxTokens != 100 || cfg.Skill.Lint.Budgets.BodyMaxLines != 20 {
 		t.Errorf("budgets = %#v", cfg.Skill.Lint.Budgets)
 	}
-	if len(cfg.Skill.Release.Exclude) != 1 || cfg.Skill.Release.Exclude[0] != "fixtures/**" {
-		t.Errorf("exclude = %#v", cfg.Skill.Release.Exclude)
+	if len(cfg.Skill.Exclude) != 1 || cfg.Skill.Exclude[0] != "fixtures/**" {
+		t.Errorf("legacy exclude was not promoted: %#v", cfg.Skill.Exclude)
+	}
+	if effective := cfg.Skill.EffectiveExclude(); len(effective) != 1 || effective[0] != "fixtures/**" {
+		t.Errorf("effective exclude = %#v", effective)
 	}
 	if len(cfg.Skill.Release.Publishers) != 1 || cfg.Skill.Release.Publishers[0].Type != PublisherBundle {
 		t.Errorf("publishers = %#v", cfg.Skill.Release.Publishers)
@@ -120,8 +127,8 @@ func TestLoadFillsPartialConfig(t *testing.T) {
 	if cfg.Skill.Lint.Budgets.BodyMaxLines != 300 {
 		t.Errorf("budget default missing: %#v", cfg.Skill.Lint.Budgets)
 	}
-	if len(cfg.Skill.Release.Exclude) != 3 || len(cfg.Skill.Release.Publishers) != 2 {
-		t.Errorf("release defaults missing: %#v", cfg.Skill.Release)
+	if len(cfg.Skill.Exclude) != 3 || len(cfg.Skill.Release.Publishers) != 2 {
+		t.Errorf("skill defaults missing: %#v", cfg.Skill)
 	}
 }
 
@@ -238,7 +245,44 @@ func TestApplyDefaultsFromZero(t *testing.T) {
 	if b.DescriptionMaxTokens != 120 || b.BodyMaxTokens != 2500 || b.BodyMaxLines != 300 {
 		t.Errorf("budgets = %#v", b)
 	}
-	if len(cfg.Skill.Release.Exclude) != 3 || len(cfg.Skill.Release.Publishers) != 2 {
-		t.Errorf("release = %#v", cfg.Skill.Release)
+	if len(cfg.Skill.Exclude) != 3 || len(cfg.Skill.Release.Publishers) != 2 {
+		t.Errorf("skill = %#v", cfg.Skill)
+	}
+}
+
+func TestLoadPromotedExclude(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agore.yaml")
+	content := `skill:
+  exclude:
+    - "fixtures/**"
+    - "assets/**"
+`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(cfg.Skill.Exclude) != 2 || cfg.Skill.Exclude[0] != "fixtures/**" || cfg.Skill.Exclude[1] != "assets/**" {
+		t.Errorf("Exclude = %#v", cfg.Skill.Exclude)
+	}
+	if len(cfg.Skill.Release.Exclude) != 0 {
+		t.Errorf("legacy exclude = %#v", cfg.Skill.Release.Exclude)
+	}
+}
+
+func TestEffectiveExcludeMergesAndDeduplicates(t *testing.T) {
+	cfg := SkillConfig{
+		Exclude: []string{"evals/**", "shared/**"},
+		Release: ReleaseConfig{Exclude: []string{"shared/**", "legacy/**"}},
+	}
+	got := cfg.EffectiveExclude()
+	want := []string{"evals/**", "shared/**", "legacy/**"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("EffectiveExclude = %#v, want %#v", got, want)
+	}
+	if cfg := (SkillConfig{}); len(cfg.EffectiveExclude()) != 0 {
+		t.Errorf("empty EffectiveExclude = %#v", cfg.EffectiveExclude())
 	}
 }

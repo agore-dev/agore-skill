@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/charmbracelet/log"
@@ -173,6 +175,16 @@ func (a *App) describeTag(root string) (string, error) {
 	return gitDescribeTag(root)
 }
 
+// usesDefaultDescribeTag reports whether DescribeTag still points at the real
+// git implementation. Tests replace it with a fake; in that case release must
+// honor the fake instead of probing git directly for --skill.
+func (a *App) usesDefaultDescribeTag() bool {
+	if a.DescribeTag == nil {
+		return true
+	}
+	return reflect.ValueOf(a.DescribeTag).Pointer() == reflect.ValueOf(gitDescribeTag).Pointer()
+}
+
 func (a *App) workingTreeClean(root string) (bool, error) {
 	if a.WorkingTreeClean != nil {
 		return a.WorkingTreeClean(root)
@@ -232,6 +244,19 @@ func filterChangedTargets(app *App, root, base string, targets []workspace.Targe
 }
 
 func gitDescribeTag(root string) (string, error) {
+	if tags, err := gitTagsPointingAt(root); err == nil {
+		var candidates []string
+		for _, tag := range tags {
+			if isReleaseTag(tag) {
+				candidates = append(candidates, tag)
+			}
+		}
+		if len(candidates) > 0 {
+			sort.Strings(candidates)
+			return candidates[0], nil
+		}
+	}
+
 	cmd := exec.Command("git", "-C", root, "describe", "--tags", "--exact-match", "HEAD")
 	out, err := cmd.Output()
 	if err != nil {
@@ -247,6 +272,51 @@ func gitDescribeTag(root string) (string, error) {
 		return "", fmt.Errorf("no exact tag on HEAD (use --tag or --snapshot)")
 	}
 	return tag, nil
+}
+
+func gitTagsPointingAt(root string) ([]string, error) {
+	cmd := exec.Command("git", "-C", root, "tag", "--points-at", "HEAD")
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var tags []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if tag := strings.TrimSpace(line); tag != "" {
+			tags = append(tags, tag)
+		}
+	}
+	return tags, nil
+}
+
+func isReleaseTag(tag string) bool {
+	if idx := strings.LastIndex(tag, "/"); idx >= 0 {
+		name := tag[:idx]
+		_, err := release.ParseReleaseTag(tag, []string{name})
+		return err == nil
+	}
+	return release.IsSemver(tag)
+}
+
+// gitSkillTagPointsAt returns the lexicographically first release tag for one
+// skill that points at HEAD, or an empty string.
+func gitSkillTagPointsAt(root, skill string) (string, error) {
+	tags, err := gitTagsPointingAt(root)
+	if err != nil {
+		return "", err
+	}
+	prefix := skill + "/"
+	var candidates []string
+	for _, tag := range tags {
+		if strings.HasPrefix(tag, prefix) && release.IsSemver(strings.TrimPrefix(tag, prefix)) {
+			candidates = append(candidates, tag)
+		}
+	}
+	if len(candidates) == 0 {
+		return "", nil
+	}
+	sort.Strings(candidates)
+	return candidates[0], nil
 }
 
 func asExitError(err error, target **exec.ExitError) bool {

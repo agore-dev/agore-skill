@@ -79,8 +79,9 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0)
+	exclude := cfg.Skill.EffectiveExclude()
 	for _, target := range targets {
-		diagnostics = append(diagnostics, lintTarget(root, target, cfg.Skill.Lint)...)
+		diagnostics = append(diagnostics, lintTargetWithExclude(root, target, cfg.Skill.Lint, exclude)...)
 	}
 
 	if opts.JSON {
@@ -103,6 +104,10 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 }
 
 func lintTarget(root string, target workspace.Target, lintConfig config.LintConfig) []lint.Diagnostic {
+	return lintTargetWithExclude(root, target, lintConfig, config.Default().Skill.Exclude)
+}
+
+func lintTargetWithExclude(root string, target workspace.Target, lintConfig config.LintConfig, exclude []string) []lint.Diagnostic {
 	s, err := skill.Load(target.Dir)
 	report := &inspect.Report{
 		SkillName:   target.Name,
@@ -117,7 +122,7 @@ func lintTarget(root string, target workspace.Target, lintConfig config.LintConf
 	} else {
 		s.Root = root
 		s.RelPath = target.RelPath
-		if analyzed, analyzeErr := inspect.Analyze(s); analyzeErr == nil {
+		if analyzed, analyzeErr := inspect.AnalyzeWithOptions(s, inspect.Options{Root: root, Exclude: exclude}); analyzeErr == nil {
 			report = analyzed
 		}
 	}

@@ -11,12 +11,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/agore-dev/agore-skill/internal/config"
+	"github.com/agore-dev/agore-skill/internal/filefilter"
 	"github.com/agore-dev/agore-skill/internal/inspect"
 	"github.com/agore-dev/agore-skill/internal/lint"
 	"github.com/agore-dev/agore-skill/internal/skill"
@@ -81,7 +81,7 @@ func BuildBundle(opts BuildOptions) (*Bundle, error) {
 	if opts.RelPath != "" {
 		s.RelPath = opts.RelPath
 	}
-	report, err := inspect.Analyze(s)
+	report, err := inspect.AnalyzeWithOptions(s, inspect.Options{Root: opts.Root, Exclude: opts.Exclude})
 	if err != nil {
 		return nil, fmt.Errorf("lint gate: %w", err)
 	}
@@ -110,7 +110,7 @@ func BuildBundle(opts BuildOptions) (*Bundle, error) {
 	if err := os.MkdirAll(opts.DistDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create dist directory: %w", err)
 	}
-	files, err := collectBundleFiles(opts.SkillDir, opts.DistDir, opts.Exclude)
+	files, err := collectBundleFilesFrom(opts.Root, opts.SkillDir, opts.DistDir, opts.Exclude)
 	if err != nil {
 		return nil, err
 	}
@@ -150,19 +150,30 @@ type bundleEntry struct {
 }
 
 func collectBundleFiles(skillDir, distDir string, exclude []string) ([]bundleEntry, error) {
+	return collectBundleFilesFrom(skillDir, skillDir, distDir, exclude)
+}
+
+func collectBundleFilesFrom(root, skillDir, distDir string, exclude []string) ([]bundleEntry, error) {
 	var files []bundleEntry
 	absDist, _ := filepath.Abs(distDir)
+	filter := filefilter.New(root, skillDir, exclude)
 	err := filepath.WalkDir(skillDir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
 		if entry.IsDir() {
-			if path != skillDir && entry.Name() == ".git" {
-				return filepath.SkipDir
-			}
 			abs, absErr := filepath.Abs(path)
 			if absErr == nil && abs == absDist {
 				return filepath.SkipDir
+			}
+			if path != skillDir {
+				rel, relErr := filepath.Rel(skillDir, path)
+				if relErr != nil {
+					return relErr
+				}
+				if filter.Skip(filepath.ToSlash(rel), true) {
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}
@@ -171,7 +182,7 @@ func collectBundleFiles(skillDir, distDir string, exclude []string) ([]bundleEnt
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if MatchExclude(rel, exclude) {
+		if filter.Skip(rel, false) {
 			return nil
 		}
 		info, err := entry.Info()
@@ -194,65 +205,7 @@ func collectBundleFiles(skillDir, distDir string, exclude []string) ([]bundleEnt
 // MatchExclude reports whether rel matches any exclude pattern. Patterns follow
 // the common glob dialect: * stays within a path segment, ** crosses segments.
 func MatchExclude(rel string, patterns []string) bool {
-	rel = filepath.ToSlash(filepath.Clean(rel))
-	for _, pattern := range patterns {
-		re, err := globToRegexp(pattern)
-		if err != nil {
-			continue
-		}
-		if re.MatchString(rel) {
-			return true
-		}
-	}
-	return false
-}
-
-func globToRegexp(pattern string) (*regexp.Regexp, error) {
-	// Patterns use slash separators on every platform. Do not pass them through
-	// filepath.ToSlash: on Windows that would also rewrite the backslash escape
-	// before a glob metacharacter (for example `file\*.md`).
-	pattern = strings.TrimPrefix(pattern, "./")
-	var b strings.Builder
-	b.WriteString("^")
-	for i := 0; i < len(pattern); i++ {
-		switch pattern[i] {
-		case '*':
-			if i+1 < len(pattern) && pattern[i+1] == '*' {
-				i++
-				if i+1 < len(pattern) && pattern[i+1] == '/' {
-					i++
-					b.WriteString("(?:.*/)?")
-				} else {
-					b.WriteString(".*")
-				}
-			} else {
-				b.WriteString("[^/]*")
-			}
-		case '?':
-			b.WriteString("[^/]")
-		case '[':
-			end := strings.IndexByte(pattern[i+1:], ']')
-			if end < 0 {
-				b.WriteString(`\[`)
-				continue
-			}
-			class := pattern[i+1 : i+1+end]
-			if strings.HasPrefix(class, "!") {
-				class = "^" + class[1:]
-			}
-			b.WriteString("[" + class + "]")
-			i += end + 1
-		case '\\':
-			if i+1 < len(pattern) {
-				i++
-				b.WriteString(regexp.QuoteMeta(string(pattern[i])))
-			}
-		default:
-			b.WriteString(regexp.QuoteMeta(string(pattern[i])))
-		}
-	}
-	b.WriteString("$")
-	return regexp.Compile(b.String())
+	return filefilter.MatchAny(rel, patterns)
 }
 
 func writeZip(target, top string, files []bundleEntry) (err error) {
