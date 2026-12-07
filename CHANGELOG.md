@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Docs homepage hero adopts the ecosystem live-terminal theme: a giant wordmark anchored left and a looping CSS terminal panel that replays `agore-skill lint --strict` with real rule IDs, replacing the static first screen.
+- Docs homepage hero goes full-bleed, the navbar unifies to 用户文档 / 贡献者文档 / 生态 with a rich ecosystem dropdown (per-project accents), the brand lockup renders as inline SVG + text instead of images, and the footer converges to a single simple row.
+- Docs landing page locks to the brand-night theme end to end: sections below the hero render on the same dark palette regardless of the site theme, with hairline section dividers, accent eyebrow labels, serif display numerals and dark quickstart and command-overview cards.
+
 ## [0.2.0] - 2026-12-06
 
 Phase 2 closes the MVP loop: the CLI now reports its release version and shell completions, every command shares one file-filtering funnel, progressive disclosure is followed transitively, and version state is visible in `inspect`.

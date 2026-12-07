@@ -7,11 +7,10 @@ export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 
 /**
- * The assumed deployment origin for the docs site. Overridable through
- * `NEXT_PUBLIC_SITE_URL` (canonical and hreflang URLs resolve against it);
- * the GitHub Pages URL stays the fallback until a real domain exists.
+ * The deployment origin of the docs site. Overridable through
+ * `NEXT_PUBLIC_SITE_URL` (canonical and hreflang URLs resolve against it).
  */
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://agore-dev.github.io/agore-skill';
+export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://skill.agore.dev';
 
 export const gitConfig = {
   user: 'agore-dev',

@@ -1,14 +1,13 @@
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import { i18nProvider } from 'fumadocs-ui/i18n';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource/noto-serif/700.css';
+import '@fontsource/noto-serif-sc/700.css';
 import '../global.css';
-import { Inter } from 'next/font/google';
 import type { Metadata } from 'next';
 import { appName, siteUrl } from '@/lib/shared';
 import { translations } from '@/lib/layout.shared';
-
-const inter = Inter({
-  subsets: ['latin'],
-});
 
 export const metadata: Metadata = {
   // The assumed deployment origin for the docs site; overridable through
@@ -28,7 +27,7 @@ export default async function Layout({ params, children }: LayoutProps<'/[lang]'
   const { lang } = await params;
 
   return (
-    <html lang={lang} className={inter.className} suppressHydrationWarning>
+    <html lang={lang} suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
         <RootProvider
           i18n={i18nProvider(translations, lang)}
