@@ -1,0 +1,102 @@
+---
+title: 录制 VHS 演示
+description: 用固定的 VHS 工具链重新渲染嵌入文档的终端录制：磁带、临时工作区、主题与尺寸预算。
+---
+
+文档中嵌入的短终端录制（"演示"）由
+[VHS](https://github.com/charmbracelet/vhs) 从 `.tape` 文件渲染而成。
+本指南涵盖 CLI 变更后重新渲染它们所需的一切，以及新增演示时要遵守的
+约定。
+
+<Callout>
+演示必须展示真实的 CLI，绝不能用模拟界面。它们从当前二进制重新渲染，
+因此任何会改变帮助文本或输出的命令面变更，最后都必须以一次重新渲染和
+逐帧检查收尾。
+</Callout>
+
+## 前置条件
+
+进入仓库即通过 `mise` 激活一切：
+
+- VHS 0.12.1 及其两个依赖 `ttyd` 和 `ffmpeg`，都在 `PATH` 上。
+- CLI 二进制：`mise run build` 产出 `bin/agore-skill`。
+
+## 磁带
+
+所有磁带位于 `docs/vhs/`，渲染到 `docs/public/demos/`：
+
+| 磁带                | 录制内容                                                          |
+| ------------------- | ------------------------------------------------------------------------ |
+| `help.tape`         | `agore-skill --help`，然后 `agore-skill create --help`                    |
+| `create.tape`       | 交互式 `agore-skill create`（huh 表单）及生成的目录树        |
+| `inspect.tape`      | `agore-skill inspect`，带进度条的 L1/L2/L3 预算面板          |
+| `lint-release.tape` | `lint --strict`、一次仅快照的发布、`dist/` 列表与校验和    |
+
+## 如何渲染
+
+在**仓库根目录**下（不要在 `docs/` 里）：
+
+```bash
+mise run build
+mise run docs:vhs
+```
+
+该任务按 glob 顺序遍历 `docs/vhs/*.tape` 并对每个磁带运行 `vhs`。每个
+磁带向 `docs/public/demos/` 写入一对 GIF **和** MP4，文档嵌入 GIF，
+落地页使用 MP4。当目录中没有磁带时，该任务打印一条提示并以 0 退出，
+因此在检出的早期阶段它也保持安全。
+
+## 每条磁带都遵守的约定
+
+在编写新磁带之前，先阅读 `docs/vhs/README.md` 和任意磁带开头的注释；
+要点如下：
+
+- **隐藏的准备，可见的演示。** 在 `Hide` 与 `Show` 之间，磁带会清空并
+  重建一个确定性的 `/tmp/agore-vhs-<name>` 工作区，运行
+  `git init -q -b main` 和 `agore-skill init --yes`，然后才开始录制。
+  隐藏命令打印的任何内容（包括绝对 `/Users/...` 路径）都不得出现在
+  帧中。
+- **PATH 模式。** `export PATH="$PWD/bin:$PATH"`，`$PWD` 是 `vhs` 被
+  调用时所在的目录，这正是渲染必须在仓库根目录进行的原因。相对的
+  `Output` 路径也相对它解析。
+- **中性提示符。** `export PS1='$ '` 让帧里不出现机器名和路径。
+- **颜色设置。** `Env COLORTERM "truecolor"` 和
+  `Env TERM "xterm-256color"`，没有它们，huh 和 lipgloss 会渲染成
+  单色，演示就失去了意义。
+- **主题与尺寸。** `Set Theme "Catppuccin Mocha"`，1280×640 px，
+  `FontSize 18`，`Framerate 24`，`TypingSpeed 50ms`，`CursorBlink false`。
+  FontSize 18 是刻意的：22 会折行约 108 列的帮助与校验和输出。
+- **嵌入。** 使用全局 `<VhsDemo>` 组件（见
+  [文档组件](../reference/docs-components.mdx)）；不要写裸的
+  `<img>`/`<video>` 标签，也不要从 Markdown 链接 GIF。
+
+## 尺寸预算与复查渲染
+
+让每个 GIF 保持在 6 MB 以下；目前的录制在约 50 KB 到约 200 KB 之间。
+如果重新渲染后变大了，先缩短 `Sleep` 或按键序列，再考虑动 `Framerate`
+或尺寸。
+
+渲染之后，逐帧抽查而不是相信退出码：
+
+```bash
+ffmpeg -ss 5 -i docs/public/demos/create.gif -vframes 1 /tmp/frame.png
+```
+
+检查：文本可读、颜色存在、没有密钥或主目录路径可见，且发布演示只显示
+`v0.0.0-snapshot`。
+
+## 局限
+
+- VHS 0.12 没有 `$ command` 速记；每个按键都是 `Type "…"` + `Enter`，
+  字符串内的引号需要用反引号字面量（词法分析器无法转义 `"`）。
+- `Wait+Line` 检查的是光标所在行，命令之后就是 shell 提示符，所以
+  等待命令输出要用 `Wait+Screen`。
+- huh 表单对时序敏感；保留 `Enter` 之后宽裕的 sleep。
+- JetBrains Mono 是 VHS 内置的默认字体族，因此磁带不设置
+  `FontFamily`；渲染在内容上跨机器可复现，只有文件 mtime 不同。
+
+## 相关内容
+
+- 任务的接线：[Mise 任务](../reference/mise-tasks.mdx)（`docs:vhs`）。
+- 嵌入组件 API：[文档组件](../reference/docs-components.mdx)。
+- 输出落在哪里、如何被服务：[文档栈](../reference/docs-stack.mdx)。

@@ -1,0 +1,13 @@
+{
+  "ref": "refs/heads/main",
+  "repository": {
+    "full_name": "agore-dev/agore-skill",
+    "name": "agore-skill",
+    "owner": {
+      "login": "agore-dev"
+    }
+  },
+  "inputs": {
+    "dry_run": true
+  }
+}

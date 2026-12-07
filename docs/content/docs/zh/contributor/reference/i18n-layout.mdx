@@ -1,0 +1,92 @@
+---
+title: i18n 布局
+description: 文档站点中的语言区域、内容镜像、UI 字符串与 hreflang。
+---
+
+## 配置
+
+<Mermaid
+  ariaLabel="两种语言区域如何汇入一个文档站点"
+  chart={`
+flowchart LR
+    EN["content/docs/en/**"] --> LOAD["loader with i18n config: parser dir, hideLocale never"]
+    ZH["content/docs/zh/** — 翻译完成前为英文占位"] --> LOAD
+    LOAD --> TREE["每种语言一棵页面树"]
+    TREE --> TABS["根目录 user + contributor 变成分区标签页"]
+    TREE --> SWITCH["语言切换器替换当前路径的 /en 或 /zh 前缀"]
+    LOAD --> META["canonical + hreflang alternates: /en 与 /zh 一一对应"]
+    LOAD --> SEARCH["搜索索引两种语言区域，按当前语言区域过滤"]
+`}
+/>
+
+`docs/lib/i18n.ts`：
+
+```ts
+export const i18n = defineI18n({
+  defaultLanguage: 'en',
+  languages: ['en', 'zh'],
+  hideLocale: 'never',
+  parser: 'dir',
+});
+```
+
+- **`hideLocale: 'never'`**：两种语言区域始终显式存在：`/en/…`、
+  `/zh/…`。没有隐藏的默认语言区域，也没有重定向；根 `/`
+  是一个样式化的语言选择页（`docs/app/(entry)/page.tsx`），以
+  `hreflang` 元数据链接到 `/en` 和 `/zh`。由于没有不带前缀的
+  请求被重写，因此不需要 i18n 中间件。
+- **`parser: 'dir'`**：内容按语言文件夹分组
+  （`content/docs/en/…`、`content/docs/zh/…`），而不是按文件名后缀。
+
+## 加载器与路由
+
+`docs/lib/source.ts` 中的 `loader({ i18n })` 为每种语言构建一棵页面
+树。`source.getPage(slugs, lang)`、
+`source.getPageTree(lang)` 与 `source.generateParams()` 都是
+语言区域感知的。页面 URL 为 `/<locale>/docs/<slugs>`。
+
+## 内容镜像
+
+`content/docs/zh/` 必须在结构上与 `content/docs/en/` 完全一致：
+相同的文件路径、相同的 `meta.json` 结构、相同的 frontmatter 键。页面
+翻译完成之前，保留英文文本作为占位，构建保持绿色，结构保持稳定；翻译
+是一次增量推进（参见[如何翻译文档](../how-to-guides/translate-the-docs.mdx)）。
+页面间的链接是相对 `.mdx` 路径，
+`createRelativeLink` 会在阅读者当前的语言区域内解析它们。
+
+## UI 字符串
+
+全局 UI 字符串只翻译一次，位置在 `docs/lib/layout.shared.tsx`：
+`i18n.translations().extend(uiTranslations()).add({ zh: { … } })` 覆盖
+搜索对话框、目录、分页、页面操作、主题与
+语言切换器，以及 404 页面。`RootProvider` 在 `app/[lang]/layout.tsx` 中接收
+`i18nProvider(translations, lang)`，它还设置了语言切换器显示的
+`displayName`。
+
+## 语言切换器
+
+一旦向 provider 注册了多个语言区域，切换器就会自动出现在文档
+和落地页头部。它的默认行为是替换当前路径名的语言区域前缀，
+`/en/docs/user/lint` → `/zh/docs/user/lint`，因此切换会保留页面。
+
+## 元数据与 hreflang
+
+- 落地页（`app/[lang]/(home)/page.tsx`）：canonical 为 `/{lang}`，
+  `alternates.languages` 指向 `/en` 和 `/zh`，`x-default` → en。
+- 文档页面（`generateMetadata`）：canonical 是页面自身的 URL；
+  languages 映射在同一路径上替换语言区域前缀。
+- `/` 处的选择页带有自己的 `alternates`（canonical `/`、
+  languages `/en` 和 `/zh`、`x-default` → `/`）。
+- `<html lang>` 跟随 `[lang]` 段。
+
+## 搜索与 Agent
+
+内置搜索无需额外配置即可索引每种语言；搜索对话框过滤到
+当前语言区域。`/llms.txt`、
+`/llms-full.txt` 与 `/<lang>/docs/<path>.md` 端点覆盖两种
+语言区域。
+
+## 相关页面
+
+- 为什么用显式前缀：[i18n 策略](../explanation/i18n-strategy.mdx)
+- 技术栈概览：[文档技术栈](./docs-stack.mdx)

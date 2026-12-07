@@ -1,0 +1,119 @@
+---
+title: How to publish to GitHub
+description: Configure the GitHub publisher and understand gh CLI vs GITHUB_TOKEN fallback.
+---
+
+You have a bundle ready and want the release to appear on GitHub. This page
+covers the configuration and the two publishing paths — it never runs a
+publish for you.
+
+## Enable the publisher
+
+The publisher list lives in `agore.yaml`. The default is both publishers:
+
+```yaml
+skill:
+  release:
+    publishers:
+      - type: bundle
+      - type: github
+```
+
+With only `bundle`, `release` builds artifacts and stops — no upload, which is
+exactly what `--snapshot` does anyway. The only valid types are `bundle` and
+`github`; anything else is rejected when the config loads:
+
+<Terminal title="agore-skill release" tone="error">
+  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github)</TerminalLine>
+</Terminal>
+
+## The two publishing paths
+
+`release` (without `--snapshot`) tries the paths in this order:
+
+**1. The `gh` CLI, when it is installed and authenticated.** The command run
+is equivalent to:
+
+```bash
+gh release create diataxis/v1.2.0 \
+  dist/diataxis_v1.2.0.zip \
+  dist/diataxis_v1.2.0.tar.gz \
+  dist/diataxis_v1.2.0_checksums.txt \
+  dist/diataxis_v1.2.0_CHANGELOG.md \
+  --title "diataxis v1.2.0" \
+  --notes-file dist/diataxis_v1.2.0_CHANGELOG.md
+```
+
+**2. The GitHub REST API with a token.** If `gh` is not found, the publisher
+uses the `GITHUB_TOKEN` environment variable to create the release at
+`POST /repos/<owner>/<repo>/releases` and then uploads each of the four files
+as release assets. If neither `gh` nor `GITHUB_TOKEN` exists, the run fails:
+
+<Terminal title="agore-skill release" tone="error">
+  <TerminalLine type="output" tone="error">github publisher: gh CLI not found and GITHUB_TOKEN is not set</TerminalLine>
+</Terminal>
+
+<Mermaid
+  ariaLabel="How the GitHub publisher picks a path"
+  chart={`
+flowchart TD
+    R["release without --snapshot; lint gate + bundling done"] --> Q1{"gh CLI installed and authenticated?"}
+    Q1 -- yes --> GH["gh release create tag with the 4 dist/ files"]
+    Q1 -- no --> Q2{"GITHUB_TOKEN set?"}
+    Q2 -- yes --> REST["POST /repos/owner/repo/releases, then upload the 4 files as assets"]
+    Q2 -- no --> FAIL["fail: gh CLI not found and GITHUB_TOKEN is not set"]
+    GH --> DONE["release visible on GitHub"]
+    REST --> DONE
+`}
+/>
+
+Both paths upload the same four files from `dist/`.
+
+## Which repository receives the release
+
+The owner/repo slug is derived in this order:
+
+1. `project.repository` in `agore.yaml`
+2. the `origin` remote of the git repository
+3. the `project.name` as a last-resort fallback
+
+GitHub remotes in `https://github.com/owner/repo`, `git@github.com:owner/repo`
+and `ssh://git@github.com/owner/repo` forms are all converted to `owner/repo`.
+A non-GitHub repository URL is passed through as-is — set
+`project.repository` explicitly if your remote points elsewhere.
+
+## Releases from CI
+
+`agore-skill init` generates `.github/workflows/agore-skill.yml`, whose
+`release` job runs exactly this flow on every `v*` tag push:
+
+```yaml
+- name: Release skill
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
+```
+
+In that CI context you can also omit `--tag`: when `GITHUB_REF_TYPE=tag` and
+`GITHUB_REF_NAME` are set, `release` reads the tag from the environment.
+
+## Do a dry run first
+
+Before any real publish, rehearse with a snapshot — it exercises the same
+lint gate, exclusion, archive and checksum code paths without touching
+GitHub:
+
+```bash
+agore-skill release --skill demo-skill --snapshot --clean
+```
+
+Then verify the artifacts in `dist/` (unzip the archive, check the checksum
+file) before tagging.
+
+## Related
+
+- Tag and artifact grammar: [Release format reference](../reference/release-format.mdx)
+- The whole release flow step by step:
+  [How to release a skill](./release-a-skill.mdx)
+- Why production and consumption tools are separate systems:
+  [Production-side vs consumption-side](../explanation/production-consumption-boundary.mdx)

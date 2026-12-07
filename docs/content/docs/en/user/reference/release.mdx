@@ -1,0 +1,129 @@
+---
+title: release
+description: Reference for agore-skill release — flags, tag resolution, gating, bundling, and publishing.
+---
+
+## Usage
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill release [--flags]</TerminalLine>
+</Terminal>
+
+## Flags
+
+| Flag        | Default | Description                                                        |
+| ----------- | ------- | ------------------------------------------------------------------ |
+| `--tag`     |         | Explicit release tag, for example `diataxis/v1.2.0`                 |
+| `--skill`   |         | Skill to bundle with `--snapshot`                                    |
+| `--snapshot`| off     | Local-only snapshot bundle (`v0.0.0-snapshot`, no git tag or GitHub release) |
+| `--clean`   | off     | Remove `dist/` before bundling                                      |
+| `--config`  | `agore.yaml` | Global flag: path to the config file                            |
+| `--verbose` | off     | Global flag: verbose diagnostics                                     |
+
+## Behavior
+
+<Mermaid
+  ariaLabel="The release pipeline"
+  chart={`
+flowchart TD
+    T["git tag skill/vX.Y.Z on HEAD, or --tag, or --snapshot"] --> GATE{"lint gate"}
+    GATE -- "any Error" --> ABORT["abort with rule IDs"]
+    GATE -- clean --> BUNDLE["bundle dist/"]
+    BUNDLE --> ZIP["zip + tar.gz with pinned timestamps"]
+    BUNDLE --> SUM["checksums.txt (SHA-256)"]
+    BUNDLE --> LOG["CHANGELOG.md: install header + path-scoped commits"]
+    ZIP --> PUB{"publishers"}
+    SUM --> PUB
+    LOG --> PUB
+    PUB -- bundle --> ART["artifacts are the deliverable"]
+    PUB -- github --> GH["GitHub release + 4 assets: gh CLI or GITHUB_TOKEN"]
+`}
+/>
+
+`release` is the only command that requires `agore.yaml`; without it:
+`Agore.yaml not found; run agore-skill init before releasing.`
+
+It then resolves the target skill and version:
+
+- **Snapshot mode** (`--snapshot`): version is fixed to `v0.0.0-snapshot` and
+  the tag is the same string. With `--skill`, exactly one matching skill is
+  selected; without it, a single-skill workspace auto-selects its only skill
+  and a multi-skill workspace fails with
+  `Release --snapshot requires --skill in a workspace with N skills.`
+- **Tag mode**: the tag is resolved in this order:
+  1. the `--tag` flag, when given;
+  2. a CI tag push: `GITHUB_REF_TYPE=tag` with a non-empty
+     `GITHUB_REF_NAME`;
+  3. with `--skill <name>`: a `<skill>/v*` SemVer tag pointing at `HEAD`
+     (`git tag --points-at HEAD`, lexicographically first) — this resolves
+     even when the tree is dirty;
+  4. any release tag (`<skill>/v*` or plain `v*` SemVer) pointing at `HEAD`,
+     lexicographically first;
+  5. the fallback `git describe --tags --exact-match HEAD`, which fails with
+     `No exact tag on HEAD (use --tag or --snapshot): ...` when `HEAD` has no
+     exact tag.
+
+  The tag is parsed per the [release format rules](./release-format.mdx):
+  `<skill>/vX.Y.Z` always, or plain `vX.Y.Z` only with exactly one skill.
+  The working tree must be clean: `Working tree is not clean; commit or
+  stash changes before releasing <tag>.`
+
+The repository slug resolves from `project.repository`, then the `origin`
+remote, then `project.name`.
+
+**Lint gate.** Before bundling, the full lint rule set runs against the
+target skill with the configured lint config. Any `Error` diagnostic aborts
+the release with a message naming the rule IDs and messages:
+`Lint gate failed for <skill> (N error(s)): ...`. Warnings do not block.
+
+**Bundling.** Artifacts are written to `dist/` (created as needed, emptied
+first with `--clean`):
+
+- `<skill>_<version>.zip`
+- `<skill>_<version>.tar.gz`
+- `<skill>_<version>_checksums.txt` (SHA-256 of the two archives)
+- `<skill>_<version>_CHANGELOG.md`
+
+Archive layout, exclusions, and changelog contents are specified in
+[Release format](./release-format.mdx); the excluded file set comes from the
+same funnel `inspect` uses. Bundling never writes inside the skill
+directory.
+
+**Publishing.** In non-snapshot mode with the `github` publisher enabled,
+the release is created via the `gh` CLI when present, otherwise via the
+GitHub REST API with `GITHUB_TOKEN`. Snapshot mode never publishes. See
+[How to publish to GitHub](../how-to-guides/publish-to-github.mdx).
+
+## Output
+
+Success prints the bundle line and the four artifact paths:
+
+<Terminal title="agore-skill release --skill demo-skill --snapshot --clean">
+  <TerminalLine type="output" tone="success">✓ Bundled demo-skill v0.0.0-snapshot</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
+</Terminal>
+
+## Error cases
+
+| Condition                          | Message                                                          | Exit |
+| ---------------------------------- | ---------------------------------------------------------------- | ---- |
+| No `agore.yaml`                    | `Agore.yaml not found; run agore-skill init before releasing.`   | 1    |
+| No skills discovered               | `no skills found under <root>`                                    | 1    |
+| No tag on HEAD (tag mode)          | `No exact tag on HEAD (use --tag or --snapshot): ...`             | 1    |
+| Malformed tag                      | `Tag "<t>" is not <skill>/vX.Y.Z or vX.Y.Z.`                      | 1    |
+| Unknown skill in tag               | `Tag "<t>" references unknown skill "<s>".`                       | 1    |
+| Plain tag with multiple skills     | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | 1 |
+| Dirty working tree (tag mode)      | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
+| Lint gate failure                  | `Lint gate failed for <skill> (N error(s)): ...`                   | 1    |
+| No `gh` and no `GITHUB_TOKEN`      | `github publisher: gh CLI not found and GITHUB_TOKEN is not set`  | 1    |
+
+## Examples
+
+```bash
+agore-skill release --skill demo-skill --snapshot --clean
+agore-skill release --tag diataxis/v1.2.0
+git tag diataxis/v1.2.0 && agore-skill release
+```

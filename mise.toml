@@ -1,0 +1,108 @@
+[tools]
+# The module's language floor is Go 1.25 (required by the security-patched
+# golang.org/x/text release). The toolchain is pinned to the newest patched
+# 1.26 release so govulncheck has no reachable standard-library findings.
+go = "1.26.11"
+node = "24.14.0"
+pnpm = "10.32.1"
+golangci-lint = "2.15.0"
+actionlint = "1.7.12"
+shellcheck = "0.12.0"
+goreleaser = "2.20.3"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
+
+# Local CI/CD dry-run tooling. The github backend resolves the published
+# release assets and works on both Apple Silicon and Linux CI hosts. (ubi is
+# deprecated and has been removed from newer mise releases used by
+# jdx/mise-action, so do not use it here.)
+"github:nektos/act" = "0.2.87"
+"github:charmbracelet/vhs" = "0.12.1"
+
+# Put the pinned tool binaries ahead of system installs (for example a Homebrew
+# Go) so every task uses exactly the versions above.
+[settings]
+activate_aggressive = true
+
+[env]
+NEXT_TELEMETRY_DISABLED = "1"
+
+[tasks.setup]
+description = "Install every pinned tool and both dependency graphs"
+run = [
+  "go mod download",
+  "pnpm --dir docs install --frozen-lockfile",
+]
+
+[tasks.build]
+description = "Build the CLI into bin/ (local builds report the dev version)"
+run = 'go build -trimpath -ldflags "-X main.version=dev" -o bin/agore-skill ./cmd/agore-skill'
+
+[tasks.vet]
+description = "Run go vet"
+run = "go vet ./..."
+
+[tasks.test]
+description = "Run the unit tests"
+run = "go test ./..."
+
+[tasks."test:race"]
+description = "Run the unit tests with the race detector"
+run = "go test -race ./..."
+
+[tasks.cover]
+description = "Run tests with coverage and fail below 90.0%"
+run = "sh scripts/coverage.sh"
+
+[tasks.lint]
+description = "Run golangci-lint, actionlint, shellcheck and goreleaser check"
+run = [
+  "golangci-lint run ./...",
+  "actionlint",
+  "shellcheck scripts/*.sh",
+  "goreleaser check",
+]
+
+[tasks.security]
+description = "Scan the module for known vulnerabilities"
+run = "govulncheck ./..."
+
+[tasks."docs:install"]
+description = "Install the docs app dependencies from the lockfile"
+run = "pnpm --dir docs install --frozen-lockfile"
+
+[tasks."docs:build"]
+description = "Production build of the Fumadocs site"
+run = "pnpm --dir docs build"
+
+[tasks.e2e]
+description = "Run the CLI lifecycle against built archives in a temp dir"
+run = "sh scripts/e2e.sh"
+
+[tasks.ci]
+description = "Build, vet, test (with race) and enforce the coverage gate"
+depends = ["build", "vet", "test", "test:race", "cover"]
+
+[tasks.check]
+description = "Full local gate: ci, lint, security, docs build and e2e"
+depends = ["ci", "lint", "security", "docs:build", "e2e"]
+
+[tasks."ci:act"]
+description = "Run CI locally with act: Go on ubuntu, quality, lint and security"
+run = "sh scripts/act-ci.sh"
+
+[tasks."release:act-dry-run"]
+description = "Run the release workflow locally as a GoReleaser snapshot (no publish/sign)"
+run = "sh scripts/act-release-dry-run.sh"
+
+[tasks."docs:vhs"]
+description = "Render VHS tapes under docs/vhs (no-op until tapes exist)"
+run = """
+for tape in docs/vhs/*.tape; do
+  if [ -e "$tape" ]; then
+    vhs "$tape"
+  else
+    echo "docs:vhs: no tapes found in docs/vhs (nothing to render)"
+    exit 0
+  fi
+done
+"""

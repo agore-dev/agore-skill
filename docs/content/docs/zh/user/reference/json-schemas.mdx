@@ -1,0 +1,62 @@
+---
+title: JSON Schema
+description: 逐字段说明的 inspect 报告与 lint 诊断参考。
+---
+
+两个命令会输出 JSON：`inspect --json`（报告数组）与 `lint --json`（扁平的诊断数组）。下列字段名就是精确的 JSON 键。
+
+## inspect Report
+
+由 `inspect --json` 输出：一个 JSON 数组，每个 Skill 一个对象。
+
+| 字段              | 类型     | 含义                                                                      |
+| ----------------- | -------- | --------------------------------------------------------------------------- |
+| `skill_name`      | string   | frontmatter 的 `name`，为空时取目录基本名称。                                |
+| `skill_dir`       | string   | 相对于工作区根目录的 Skill 目录（根目录 Skill 为 `.`）。                     |
+| `l1_tokens`       | int      | `name + " " + description`（去除首尾空白）的估算 Token 数。                   |
+| `l2_tokens`       | int      | `SKILL.md` 正文（frontmatter 之后的所有内容）的估算 Token 数。                |
+| `l2_lines`        | int      | 正文的行数；末尾换行不计入。                                                 |
+| `l3_total_tokens` | int      | **所有**被扫描文件的 Token 估算总和（不仅限被引用的文件）。二进制文件不计入。 |
+| `latest_version`  | string   | 该 Skill 最新的 `<skill>/v*` SemVer Tag（如 `v1.2.0`），去掉 Skill 前缀。无此 Tag 时省略；根目录 Skill 也会回退到纯 `v*` Tag。 |
+| `unreleased_commits` | int   | 自 `latest_version` 以来涉及该 Skill 目录的提交数（`git log <tag>..HEAD -- <skill rel path>`）。为零或无最新版本时省略。 |
+| `files`           | []FileStat | 每个被扫描的文件，外加每个失效引用一条合成条目。                            |
+| `broken_refs`     | []string | 被引用但不存在的相对路径（已排序）。                                         |
+| `orphan_files`    | []string | `references/` 或 `scripts/` 下从未从 `SKILL.md` 可达的文件（已排序）。        |
+
+## FileStat
+
+`files` 的一个元素。文件按 `rel_path` 排序。
+
+| 字段         | 类型   | 含义                                                                        |
+| ------------ | ------ | ---------------------------------------------------------------------------- |
+| `rel_path`   | string | 相对于 Skill 目录、以斜杠分隔的路径。                                         |
+| `category`   | string | 在该顶层目录下时为 `"references"`、`"scripts"`、`"assets"`，否则为 `"other"`。失效引用使用由其路径派生的分类。 |
+| `tokens`     | int    | 文件内容的 Token 估算（失效引用与二进制文件为 0）。                           |
+| `lines`      | int    | 行数（失效引用与二进制文件为 0）。                                            |
+| `bytes`      | int64  | 文件大小（失效引用为 0）。                                                    |
+| `referenced` | bool   | 该路径是否从 `SKILL.md` 可达，直接可达，或经 `references/*.md` 引用图可达。   |
+| `exists`     | bool   | `false` 表示失效引用（被引用但不存在）。                                      |
+| `executable` | bool   | 任一执行位（mode & 0111）被置位时为 true。                                    |
+| `has_shebang`| bool   | 内容以 `#!` 开头时为 true。                                                   |
+| `binary`     | bool   | 前 512 字节内出现 NUL 字节（`0x00`）时为 true。为 false 时省略。此时 Token 数与行数为 `0`，且不计入 `l3_total_tokens`。 |
+
+关于扫描的说明：与 `inspect` 相同的文件漏斗，任意深度的点文件与点目录、工作区根目录的 `dist/` 目录、Skill 根目录的 `agore.yaml` 始终被跳过；随后应用 `.gitignore` 规则（分别读取工作区根目录与 Skill 目录）和 `skill.exclude` glob。细节见[发布格式，排除 glob](./release-format.mdx)。
+只列出常规文件，且 `SKILL.md` 本身**不**包含在 `files` 中。
+
+## lint Diagnostic
+
+由 `lint --json` 输出：覆盖所有被 lint Skill 的**扁平 JSON 数组**（不按 Skill 分组）。
+
+| 字段       | 类型   | 含义                                                                          |
+| ---------- | ------ | ------------------------------------------------------------------------------ |
+| `rule_id`  | string | 十条规则 ID 之一（`SPEC-001` … `SEC-002`）。                                    |
+| `severity` | string | `"Error"` 或 `"Warning"`。                                                      |
+| `skill`    | string | 违规 Skill 的 frontmatter `name`；无法解析时为空。                              |
+| `file`     | string | 诊断适用的文件，通常是 `SKILL.md`，否则为违规的相对路径。为空时省略。         |
+| `message`  | string | 由规则模板格式化出的人类可读消息。                                              |
+
+示例与完整规则表：[Lint 规则参考](./lint-rules.mdx)。
+
+## Token 估算
+
+两个层级使用同一个确定性的离线估算器（`EstimateTokens`）：每个 ASCII 字节按四分之一个 Token 计，`(asciiBytes + 3) / 4`，而每个非 ASCII rune（CJK 等）计 1.5 个 Token。非空文本的估算值永远不会低于 1。该估算不需要网络、模型或字典，因此相同的内容在任何机器上总是得到相同的数字。

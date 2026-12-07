@@ -1,0 +1,62 @@
+---
+title: create
+description: agore-skill create 参考：模板、旗标、放置规则与校验。
+---
+
+## 用法
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill create [name] [--flags]</TerminalLine>
+</Terminal>
+
+## 旗标
+
+| 旗标           | 简写  | 默认值        | 说明                                                    |
+| -------------- | ----- | ------------- | -------------------------------------------------------- |
+| `--template`   | `-t`  | `progressive` | 脚手架模板：`progressive`、`minimal` 或 `scripted`        |
+| `--description`| `-d`  |               | Skill 描述（非 TTY 环境下必填）                          |
+| `--dir`        |       |               | 覆盖输出的父目录                                          |
+| `--config`     |       | `agore.yaml`  | 全局旗标：配置文件路径                                    |
+| `--verbose`    |       | off           | 全局旗标：详细诊断                                        |
+
+## 行为
+
+`create` 将三个内嵌模板之一渲染到 `<parent>/<skill-name>/`：
+
+| 模板         | 文件                                                          |
+| ------------ | -------------------------------------------------------------- |
+| `minimal`    | `SKILL.md`                                                      |
+| `progressive`| `SKILL.md`、`references/guide.md`                               |
+| `scripted`   | `SKILL.md`、`references/guide.md`、`scripts/run.sh`（mode `0755`，shebang `#!/usr/bin/env sh`） |
+
+所有生成的 Skill 都能通过 `agore-skill lint`，零错误、零警告。progressive 和 scripted 模板内嵌了一个有效的引用链接，使 `CTX-002` 和 `CTX-003` 保持无告警。
+
+**放置。** 传入 `--dir` 时，Skill 生成在该目录之下（允许绝对路径；相对路径基于工作目录解析）。否则：当 `skill.paths` 含有 `skills/*` 模式（默认）时为 `skills/<name>`，否则为 `./<name>`。
+
+**交互性。** 如果名称或描述缺失且 stdin 是 TTY，会弹出交互式表单，收集名称（输入时即按 kebab-case 校验）、“这个 Skill 做什么”的回答、“Agent 何时应触发这个 Skill”的回答，以及模板。两个回答会组合成 `<what>. Use when <when>.`，若触发回答以 “use when ” 开头，组合前会被去掉。无 TTY 时，名称缺失会以 `skill name is required (pass it as an argument or use a TTY)` 失败，描述缺失会以 `--description is required outside a TTY` 失败。
+
+**拒绝覆盖。** 如果目标路径已作为文件或目录存在，则不写入任何内容，命令失败：`Target <path> already exists as a directory; refusing to overwrite.`
+
+**配置。** `create` 读取 `agore.yaml`（或默认值）仅用于决定输出的父目录。创建 Skill 不会更新配置。
+
+## 校验
+
+Skill 名称必须匹配 `^[a-z0-9]+(-[a-z0-9]+)*$`，且不超过 64 个字符。违规时以 `Skill name "<name>" must be kebab-case (1-64 chars, e.g. demo-skill).` 失败。同一字符串也用作目录名，以便 `lint` 的 `SPEC-002`（名称与目录一致）通过。
+
+## 错误场景
+
+| 条件                         | 消息                                                              | 退出码 |
+| ---------------------------- | ------------------------------------------------------------------ | ------ |
+| 未知模板                     | `Unknown template "<t>" (allowed: minimal, progressive, scripted).` | 1      |
+| 名称缺失（非 TTY）           | `skill name is required (pass it as an argument or use a TTY)`      | 1      |
+| 描述缺失（非 TTY）           | `--description is required outside a TTY`                           | 1      |
+| 名称无效                     | `Skill name "..." must be kebab-case (1-64 chars, e.g. demo-skill).`| 1      |
+| 目标已存在                   | `Target <path> already exists as a <file\|directory>; refusing to overwrite.` | 1 |
+
+## 示例
+
+```bash
+agore-skill create demo-skill -t progressive -d "Use when onboarding contributors."
+agore-skill create demo-skill --dir agents
+agore-skill create demo-skill -t scripted -d "Use when running nightly checks."
+```

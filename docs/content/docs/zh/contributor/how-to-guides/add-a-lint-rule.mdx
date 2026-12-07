@@ -1,0 +1,65 @@
+---
+title: 如何添加一条 lint 规则
+description: 为 internal/lint 扩展一条确定性规则及其表驱动测试，并保持文档与模板全绿。
+---
+
+你想在 `agore-skill lint` 中新增一条确定性检查。lint 引擎目前固定为十条
+规则；新增规则是一项审慎的产品决策，本页展示的是决策做出之后的机械化
+路径。
+
+## 先定好规则的形态
+
+每条规则都有一个 ID、一个严重级别、一个触发条件和一条精确的消息模板。
+沿用现有的字母表：前缀按关注点分组（`SPEC-*` 规范、`LAYOUT-*`、`TRIG-*`、
+`CTX-*` 上下文、`SEC-*` 安全），编号在前缀内递增。
+
+## 实现规则
+
+1. 打开 `internal/lint/rules.go`。规则按固定顺序运行，SPEC-001 …
+   SEC-002，当某条规则的 ID 出现在 `skill.lint.ignore` 中时会被跳过。
+2. 把你的检查作为规则表的一部分加入。规则会收到 `*skill.Skill`、
+   `*inspect.Report` 和 `config.LintConfig`（含预算）；只从这些输入推导
+   你需要的东西。
+3. 产生一条 `lint.Diagnostic`，包含规则 ID、严重级别、受影响的文件以及
+   按模板格式化的消息。诊断必须是确定性的：相同输入、相同输出，没有
+   I/O，没有时间，没有随机性。
+
+## 测试规则
+
+`internal/lint/rules_test.go` 是表驱动的。为以下情形添加用例：
+
+- 精确的触发条件（正向），
+- 恰好低于触发的边界（反向），
+- 消息字符串，与模板逐字节比对，
+- 与 `ignore` 的交互（规则被跳过）。
+
+然后运行不变量测试：lint 包断言所有三个内嵌脚手架模板都保持
+**0 错误 0 警告**。如果你的规则会在全新的 `agore-skill create` 输出上
+触发，那么要么更新模板，要么重新考虑这条规则，一条绊倒正常路径的
+规则会破坏教程契约。
+
+```bash
+mise run test
+mise run cover
+```
+
+## 保持文档同步
+
+- [lint 规则参考](../../user/reference/lint-rules.mdx)，把触发逻辑和
+  消息模板加入表格和该规则自己的小节。
+- 如果规则有已知的修复方法，把它加到
+  [如何在 CI 中强制执行 lint](../../user/how-to-guides/lint-in-ci.mdx)。
+- 如果参数面发生了变化（通常不应变化），更新
+  [CLI 的帮助](../../user/reference/lint.mdx)中的事实。
+
+## 通过门禁
+
+```bash
+mise run check
+```
+
+## 相关内容
+
+- 现有规则及其精确模板：[lint 规则参考](../../user/reference/lint-rules.mdx)
+- 规则为何是纯函数且确定性的：
+  [确定性的离线优先设计](../explanation/deterministic-offline-design.mdx)

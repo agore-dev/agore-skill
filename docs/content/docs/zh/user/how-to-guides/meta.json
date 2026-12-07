@@ -1,0 +1,18 @@
+{
+  "title": "操作指南",
+  "icon": "ListChecks",
+  "pages": [
+    "index",
+    "---设置---",
+    "initialize-existing-repository",
+    "scaffold-templates",
+    "---日常操作---",
+    "inspect-budgets",
+    "lint-in-ci",
+    "operate-monorepo",
+    "---发布---",
+    "release-a-skill",
+    "publish-to-github",
+    "delegate-evaluation"
+  ]
+}

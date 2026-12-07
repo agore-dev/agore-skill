@@ -1,0 +1,13 @@
+{
+  "title": "用户文档",
+  "description": "面向在自己的 Skill 上使用 CLI 的人：初始化、脚手架生成、检查、lint、评估和发布。",
+  "icon": "User",
+  "root": true,
+  "pages": [
+    "index",
+    "tutorials",
+    "how-to-guides",
+    "reference",
+    "explanation"
+  ]
+}

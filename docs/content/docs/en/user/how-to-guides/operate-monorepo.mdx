@@ -1,0 +1,144 @@
+---
+title: How to operate a monorepo
+description: Manage many skills in one repository — paths config, root skills, and changed-only workflows.
+---
+
+You run one repository containing several Agent Skills and want discovery,
+targeting and changed-only checks to behave predictably.
+
+## How discovery works
+
+Without any configuration, `agore-skill` scans two locations:
+
+```yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+```
+
+A directory becomes a skill when it **directly contains a `SKILL.md` file**.
+So the default layout recognizes:
+
+<FileTree title="repo">
+  <FileTree.File name="SKILL.md" note="the root itself is a skill (RelPath '.')" />
+  <FileTree.Folder name="skills">
+    <FileTree.Folder name="alpha" note="skills/alpha">
+      <FileTree.File name="SKILL.md" />
+    </FileTree.Folder>
+    <FileTree.Folder name="beta" note="skills/beta">
+      <FileTree.File name="SKILL.md" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+</FileTree>
+
+Two consequences to internalize:
+
+- The patterns are matched as directories, and only a direct `SKILL.md` child
+  counts. `skills/alpha/docs/notes.md` does not create a skill; a
+  `SKILL.md` two levels below (`team/skills/alpha/SKILL.md`) is not found
+  under the default paths.
+- Unmatched glob patterns are not errors — an empty `skills/` directory is
+  fine.
+
+When the root itself is a skill, it always sorts first, before the
+`skills/*` entries.
+
+<Mermaid
+  ariaLabel="Skill discovery and changed-only filtering"
+  chart={`
+flowchart TD
+    subgraph paths["skill.paths — no mode field"]
+        P1["pattern: ."]
+        P2["pattern: skills/*"]
+    end
+    P1 --> R{"repo root has a direct SKILL.md?"}
+    P2 --> M["expand glob to directories"]
+    M --> D{"directory has a direct SKILL.md?"}
+    R -- yes --> S1["root skill, RelPath = . — sorts first"]
+    D -- yes --> S2["skill, e.g. skills/alpha"]
+    S1 --> SET["discovered skills in deterministic order"]
+    S2 --> SET
+    SET --> CMD["inspect / lint"]
+    CMD -->|--changed| GIT["git diff --name-only base...HEAD<br/>+ git status --porcelain (working tree)"]
+    GIT --> KEEP["keep skills containing a changed file; the root skill survives any change"]
+`}
+/>
+
+## Point discovery at a custom layout
+
+Add or change patterns in `agore.yaml`. Patterns are relative globs against
+the repository root:
+
+```yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+    - "team/*/SKILL.md/.."
+```
+
+In practice keep it simple: prefer mirroring the layout with globs like
+`agents/*` if your skills live under `agents/`.
+
+## Target skills precisely
+
+Every accepting command (`inspect`, `lint`) takes explicit targets:
+
+```bash
+agore-skill inspect alpha            # by name
+agore-skill inspect skills/alpha     # by path
+agore-skill inspect skills/alpha/SKILL.md  # by SKILL.md path
+agore-skill inspect alpha beta       # several at once
+```
+
+A name or path is resolved in two passes: first against the discovered skills
+(by name or relative path), then — as a fallback — against the filesystem,
+where any directory containing a `SKILL.md` is accepted even when it is
+outside `skill.paths`. Only when both passes fail do you get the strict
+error:
+
+<Terminal title="agore-skill inspect nope" tone="error">
+  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md).</TerminalLine>
+</Terminal>
+
+## Changed-only workflows
+
+In a multi-skill repo, `--changed` is the workhorse for PR checks:
+
+```bash
+agore-skill lint --strict --changed
+agore-skill inspect --changed
+```
+
+The changed set is the merge of `git diff --name-only <workspace.base>...HEAD`
+and `git status --porcelain` — staged, unstaged and untracked working-tree
+files are included (renames at their destination), so uncommitted local edits
+are picked up immediately. Note the triple-dot form, i.e. changes introduced
+by your branch, not everything differing from a possibly-stale base. A skill
+is kept when any changed file falls under its directory; when the root itself
+is a skill, any change keeps it. `workspace.base` defaults to `main` — set it
+if your trunk differs. On a repository without commits or without the base
+branch, the command fails with a message like
+`cannot compute changed skills from main...HEAD: ...`.
+
+## The layout rule to remember
+
+`LAYOUT-001` enforces what skills.sh can discover: a skill directory may be
+the repo root (`.`) or exactly one level below a parent
+(`<anything>/<skill-name>`). Nesting deeper than that —
+`team/skills/alpha/` — fails lint:
+
+<Terminal title="agore-skill lint" tone="error">
+  <TerminalLine type="output" tone="error">skill directory "team/skills/alpha" is nested too deeply for skills.sh</TerminalLine>
+  <TerminalLine type="output" tone="error">discovery (use root or skills/&#60;name&#62;)</TerminalLine>
+</Terminal>
+
+Keep the two-level convention and both `agore-skill` and consumption tools
+see the same skills.
+
+## Related
+
+- Discovery details and the zero-config defaults:
+  [Zero-config single-repo vs monorepo discovery](../explanation/zero-config-discovery.mdx)
+- The `paths` field in full: [agore.yaml reference](../reference/config.mdx)

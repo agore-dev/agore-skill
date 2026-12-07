@@ -1,0 +1,104 @@
+---
+title: release
+description: agore-skill release 参考：旗标、Tag 解析、关卡、打包与发布。
+---
+
+## 用法
+
+<Terminal title="Usage">
+  <TerminalLine type="output" tone="muted">agore-skill release [--flags]</TerminalLine>
+</Terminal>
+
+## 旗标
+
+| 旗标        | 默认值  | 说明                                                                |
+| ----------- | ------- | -------------------------------------------------------------------- |
+| `--tag`     |         | 显式发布 Tag，例如 `diataxis/v1.2.0`                                  |
+| `--skill`   |         | 与 `--snapshot` 一起打包的 Skill                                      |
+| `--snapshot`| off     | 仅本地快照打包（`v0.0.0-snapshot`，不创建 git Tag 或 GitHub Release）  |
+| `--clean`   | off     | 打包前移除 `dist/`                                                    |
+| `--config`  | `agore.yaml` | 全局旗标：配置文件路径                                           |
+| `--verbose` | off     | 全局旗标：详细诊断                                                    |
+
+## 行为
+
+<Mermaid
+  ariaLabel="发布流水线"
+  chart={`
+flowchart TD
+    T["在 HEAD 上打 git tag skill/vX.Y.Z，或用 --tag，或用 --snapshot"] --> GATE{"lint 关卡"}
+    GATE -- "any Error" --> ABORT["中止并列出规则 ID"]
+    GATE -- clean --> BUNDLE["打包 dist/"]
+    BUNDLE --> ZIP["zip + tar.gz，时间戳固定"]
+    BUNDLE --> SUM["checksums.txt (SHA-256)"]
+    BUNDLE --> LOG["CHANGELOG.md：安装头 + 路径限定提交"]
+    ZIP --> PUB{"发布器"}
+    SUM --> PUB
+    LOG --> PUB
+    PUB -- bundle --> ART["归档产物即交付物"]
+    PUB -- github --> GH["GitHub Release + 4 个资产：gh CLI 或 GITHUB_TOKEN"]
+`}
+/>
+
+`release` 是唯一要求 `agore.yaml` 存在的命令；缺失时：`Agore.yaml not found; run agore-skill init before releasing.`
+
+随后解析目标 Skill 与版本：
+
+- **快照模式**（`--snapshot`）：版本固定为 `v0.0.0-snapshot`，Tag 即该字符串。传入 `--skill` 时，只选中唯一匹配的 Skill；不传时，单 Skill 工作区自动选中其唯一的 Skill，多 Skill 工作区则失败：`Release --snapshot requires --skill in a workspace with N skills.`
+- **Tag 模式**：Tag 按以下顺序解析：
+  1. 显式传入的 `--tag` 旗标；
+  2. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空；
+  3. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个），即使工作树不干净也能解析；
+  4. 指向 `HEAD` 的任意发布 Tag（`<skill>/v*` 或纯 `v*` SemVer），取字典序第一个；
+  5. 兜底的 `git describe --tags --exact-match HEAD`；当 `HEAD` 上没有精确 Tag 时失败：`No exact tag on HEAD (use --tag or --snapshot): ...`
+
+  Tag 按[发布格式规则](./release-format.mdx)解析：始终为 `<skill>/vX.Y.Z`，或仅在恰好一个 Skill 时用纯 `vX.Y.Z`。工作树必须干净：`Working tree is not clean; commit or stash changes before releasing <tag>.`
+
+仓库 slug 依次从 `project.repository`、`origin` 远程、`project.name` 解析。
+
+**Lint 关卡。** 打包前，完整 lint 规则集会以配置的 lint 配置对目标 Skill 运行。任何 `Error` 诊断都会中止发布，并给出指明规则 ID 与消息的错误：`Lint gate failed for <skill> (N error(s)): ...`。警告不阻断。
+
+**打包。** 产物写入 `dist/`（按需创建，传入 `--clean` 时先清空）：
+
+- `<skill>_<version>.zip`
+- `<skill>_<version>.tar.gz`
+- `<skill>_<version>_checksums.txt`（两个归档的 SHA-256）
+- `<skill>_<version>_CHANGELOG.md`
+
+归档布局、排除规则与变更日志内容在[发布格式](./release-format.mdx)中规定；排除的文件集合来自 `inspect` 使用的同一个漏斗。打包永远不会在 Skill 目录内写入。
+
+**发布。** 非快照模式且启用 `github` 发布器时，若存在 `gh` CLI 则通过它创建发布，否则使用 `GITHUB_TOKEN` 走 GitHub REST API。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
+
+## 输出
+
+成功时打印打包行与四个产物路径：
+
+<Terminal title="agore-skill release --skill demo-skill --snapshot --clean">
+  <TerminalLine type="output" tone="success">✓ Bundled demo-skill v0.0.0-snapshot</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
+</Terminal>
+
+## 错误场景
+
+| 条件                               | 消息                                                              | 退出码 |
+| ---------------------------------- | -------------------------------------------------------------------- | ------ |
+| 缺少 `agore.yaml`                  | `Agore.yaml not found; run agore-skill init before releasing.`       | 1      |
+| 未发现任何 Skill                   | `no skills found under <root>`                                       | 1      |
+| HEAD 上无 Tag（Tag 模式）          | `No exact tag on HEAD (use --tag or --snapshot): ...`                | 1      |
+| Tag 格式错误                       | `Tag "<t>" is not <skill>/vX.Y.Z or vX.Y.Z.`                         | 1      |
+| Tag 中的 Skill 未知                | `Tag "<t>" references unknown skill "<s>".`                          | 1      |
+| 多 Skill 工作区使用纯 Tag          | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | 1 |
+| 工作树不干净（Tag 模式）           | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
+| Lint 关卡失败                      | `Lint gate failed for <skill> (N error(s)): ...`                     | 1      |
+| 既无 `gh` 也无 `GITHUB_TOKEN`      | `github publisher: gh CLI not found and GITHUB_TOKEN is not set`     | 1      |
+
+## 示例
+
+```bash
+agore-skill release --skill demo-skill --snapshot --clean
+agore-skill release --tag diataxis/v1.2.0
+git tag diataxis/v1.2.0 && agore-skill release
+```

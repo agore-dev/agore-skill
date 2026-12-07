@@ -1,0 +1,54 @@
+---
+title: 关于文档的信息架构
+description: 为什么是 User 与 Contributor × Diátaxis，而不是顶层四个象限。
+---
+
+为什么本站点采用两个顶层分区，而不是 Diátaxis 的四个象限？因为象限回答的是*需要哪种类型的帮助*，而读者真正关心的第一个问题却是*这是谁的活儿*。
+
+## 二维问题
+
+`agore-skill` 有两个真正不同的受众：
+
+- 在自己编写并发布的 Skill 上**使用** CLI 的人；
+- **开发** CLI 及其 CI、文档站点和发布流程的人。
+
+这两类受众阅读不同的页面，使用不同的词汇，且几乎不需要对方的内容。Diátaxis 对此有明确论述：对于多受众产品，先按用户眼中的产品拆分，再*在每个受众内部*按类型组织。如果强行压平为一个 tutorials/how-to/reference/explanation 的顶层，"How to cut a release"（贡献者任务，涉及 GoReleaser 和 cosign）与"How to release a skill"（用户任务，`agore-skill release`）之间会隔着两个链接，动词相同，世界迥异，困惑不断。
+
+## 形状
+
+两个顶层分区，各自包含相同的四个象限：
+
+<Mermaid
+  ariaLabel="文档信息架构：两类读者 × 四个 Diátaxis 象限"
+  chart={`
+flowchart TB
+    DOCS["agore-skill 文档"] --> USER["User docs — 根标签"]
+    DOCS --> CONTRIB["Contributor docs — 根标签"]
+    USER --> UT["教程 — 学会使用 CLI"]
+    UT --> UH["操作指南 — 完成一项 Skill 任务"]
+    UH --> UR["参考 — 命令、旗标、规则、格式"]
+    UR --> UE["说明 — 工具为何如此设计"]
+    CONTRIB --> CT["教程 — 了解仓库"]
+    CT --> CH["操作指南 — 完成一项仓库任务"]
+    CH --> CR["参考 — 包、任务、工作流、约定"]
+    CR --> CE["说明 — 项目为何如此设计"]
+`}
+/>
+
+Fumadocs 的 **root folder** 机制实现了这两个分区：`user` 和 `contributor` 在各自的 `meta.json` 中声明了 `"root": true`，因此文档布局会把它们渲染为顶层的切换标签，而侧边栏只显示当前展开分区的四个象限分组。切换分区时，页面会被映射到其结构投影，另一分区中同一路径的页面，这正是两个分区保持完全相同的象限目录名的原因。
+
+## 共享象限骨架带来什么
+
+- **可预测性**：读完一个页面，你就知道其他分区能提供什么。
+- **类型纪律保持在局部**：一个页面仍然要接受，乃至被否决于，象限自身的写作规则；分区只缩小受众范围。
+- **事实的关注点分离**："release" 一词如今对应两个参考页面（[CLI 命令](../../user/reference/release.mdx)与[完整流程](../reference/release-process.mdx)），各自位于所属的象限与受众之中。
+
+## 已接受的代价
+
+结构性重复：象限骨架有两份镜像，外加两个 locale（`en`/`zh`），目录树很宽。缓解手段是约定与校验：目录名一致、`meta.json` 成镜像，再加一个在读者开始滚动之前就完成路由的文档中心页。
+
+## 相关内容
+
+- 为读者指路的中心页：`/docs`（站点的文档首页）
+- Diátaxis 方法论：
+  [四种类型及其写作规则](https://diataxis.fr/)，以及本地 Skill `.agents/skills/diataxis/`。

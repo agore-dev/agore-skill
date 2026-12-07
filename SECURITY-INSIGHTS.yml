@@ -1,0 +1,52 @@
+header:
+  schema-version: 2.2.0
+  last-updated: "2026-12-05"
+  last-reviewed: "2026-12-05"
+  url: https://raw.githubusercontent.com/agore-dev/agore-skill/main/SECURITY-INSIGHTS.yml
+  comment: |
+    Security Insights for the agore-skill CLI and documentation repository.
+    This is a single-repository project file.
+
+project:
+  name: agore-skill
+  homepage: https://github.com/agore-dev/agore-skill
+  administrators:
+    - name: yufeiminds
+      affiliation: Agore
+      primary: true
+  repositories:
+    - name: agore-skill
+      url: https://github.com/agore-dev/agore-skill
+      comment: |
+        The only repository in this project: a Go CLI plus its Fumadocs site.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/agore-dev/agore-skill/security/policy
+    comment: |
+      Report vulnerabilities through GitHub private security advisories rather
+      than a public issue.
+
+repository:
+  url: https://github.com/agore-dev/agore-skill
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: yufeiminds
+      affiliation: Agore
+      primary: true
+  license:
+    url: https://github.com/agore-dev/agore-skill/blob/main/LICENSE
+    expression: Apache-2.0
+  release:
+    automated-pipeline: true
+    distribution-points:
+      - uri: https://github.com/agore-dev/agore-skill/releases
+        comment: GitHub Releases for the CLI binaries
+  security:
+    assessments:
+      self:
+        comment: |
+          Not yet completed. OpenSSF Best Practices registration is planned;
+          see the TODO notes in .github/workflows/scorecard.yml.

@@ -1,0 +1,140 @@
+---
+title: Install and build the CLI
+description: Get a working agore-skill binary with prerequisites, verification, and alternatives.
+---
+
+In this tutorial we install `agore-skill` and verify that it runs. The whole
+lesson takes about five minutes.
+
+## What we are building towards
+
+By the end, this works in your terminal:
+
+<Terminal title="agore-skill --help">
+  <TerminalLine type="command">agore-skill --help</TerminalLine>
+  <TerminalLine type="output">  agore-skill initializes, scaffolds, inspects, lints, evaluates and releases</TerminalLine>
+  <TerminalLine type="output">  Agent Skills. Versioning is driven by independent git tags; SKILL.md is</TerminalLine>
+  <TerminalLine type="output">  never modified.</TerminalLine>
+  <TerminalLine type="output">&nbsp;</TerminalLine>
+  <TerminalLine type="output">  USAGE</TerminalLine>
+  <TerminalLine type="output">&nbsp;</TerminalLine>
+  <TerminalLine type="output">    agore-skill [command] [--flags]</TerminalLine>
+</Terminal>
+
+## Prerequisites
+
+- **Go 1.25 or newer.** `go.mod` declares `go 1.25.0` as the language floor,
+  so any toolchain from 1.25.0 onward works. Check with:
+
+```bash
+go version
+```
+
+If it prints something like `go version go1.25.2 darwin/arm64`, you are set.
+If the command fails, install Go from [go.dev/dl](https://go.dev/dl/). This
+repository's own development pins the toolchain with mise (Go 1.26.11), but
+that is a contributor concern — see
+[Development setup](../../../contributor/tutorials/development-setup.mdx).
+
+- **Git.** The CLI reads tags, diffs and remotes through `git` commands.
+  Check with `git --version`.
+
+That is all. `agore-skill` has no runtime dependencies beyond the Go toolchain
+and git — it is a single static binary, works offline, and makes no network
+calls except `release` with the GitHub publisher enabled.
+
+## Install or build
+
+Both paths produce the same binary — pick whichever fits your environment.
+**Build from source works today**; `go install` only works once the repository
+is public and has a tagged release, which does not exist yet:
+
+<CommandTabs items={['Build from source (recommended)', 'go install (after the first release)']}>
+  <Tab>
+    <Terminal title="build from source">
+      <TerminalLine type="command">git clone https://github.com/agore-dev/agore-skill.git</TerminalLine>
+      <TerminalLine type="command">cd agore-skill</TerminalLine>
+      <TerminalLine type="command">mise install</TerminalLine>
+      <TerminalLine type="command">mise run build</TerminalLine>
+      <TerminalLine type="command">export PATH="$PWD/bin:$PATH"</TerminalLine>
+    </Terminal>
+
+    `mise run build` produces `bin/agore-skill` with the toolchain pinned by
+    the repository's `mise.toml` (Go 1.26.11 for contributors), and the last
+    line puts that directory on your `PATH` for the current shell session. No
+    mise? `go build -o bin/agore-skill ./cmd/agore-skill` with any Go
+    toolchain from 1.25.0 produces the same binary, followed by the same
+    `export PATH` step.
+  </Tab>
+  <Tab>
+    <Terminal title="go install — requires a public repository and a tagged release">
+      <TerminalLine type="command">go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest</TerminalLine>
+      <TerminalLine type="output" tone="muted">binary lands in $GOBIN (usually $GOPATH/bin)</TerminalLine>
+    </Terminal>
+
+    The repository has not published a tagged release yet, so this command
+    fails with a module-not-found error today. Use the source build until
+    then; after the first tag it resolves normally.
+  </Tab>
+</CommandTabs>
+
+With `go install`, the binary goes into your `GOBIN` directory (usually
+`$GOPATH/bin`), which should already be on your `PATH`. The source build puts
+it in the repository's `bin/` directory, and the `export PATH` step above adds
+that for the current shell session — add it to your shell profile to make it
+permanent. Either way `agore-skill` is a single executable; nothing else is
+needed at runtime.
+
+## Verify it
+
+```bash
+agore-skill --help
+agore-skill --version
+```
+
+You should see the six project commands — `create`, `eval`, `init`, `inspect`,
+`lint`, `release` — plus `completion`, which generates shell completion
+scripts, and `help`. The global flags are `--config`, `--verbose` and
+`--version`. `agore-skill --version` prints `agore-skill version dev` for a
+local source build; a release binary built by GoReleaser from a `v*` tag
+reports that tag without the leading `v` (for example
+`agore-skill version 0.2.0`). If your shell cannot find the binary, check that
+its directory is on your `PATH`:
+`$GOPATH/bin` after `go install`, or the repository's `bin/` after the source
+build.
+
+Notice the version line: `go.mod` declares `go 1.25.0`, so any Go toolchain
+from 1.25.0 onward works.
+
+## Optional: enable shell completion
+
+The `completion` command prints a completion script for one shell to stdout.
+Install it once and new shells tab-complete commands and flags:
+
+<CommandTabs items={['bash', 'zsh', 'fish']}>
+  <Tab>
+    <Terminal title="bash">
+      <TerminalLine type="command">{"echo 'source <(agore-skill completion bash)' >> ~/.bashrc"}</TerminalLine>
+    </Terminal>
+  </Tab>
+  <Tab>
+    <Terminal title="zsh">
+      <TerminalLine type="command">{'agore-skill completion zsh > "${fpath[1]}/_agore-skill"'}</TerminalLine>
+    </Terminal>
+  </Tab>
+  <Tab>
+    <Terminal title="fish">
+      <TerminalLine type="command">agore-skill completion fish > ~/.config/fish/completions/agore-skill.fish</TerminalLine>
+    </Terminal>
+  </Tab>
+</CommandTabs>
+
+These are the conventional locations — `agore-skill completion <shell> --help`
+explains how each shell loads the script, so you can adapt the destination if
+your setup differs.
+
+## Next steps
+
+- Continue with [Your first skill end-to-end](./first-skill.mdx).
+- Curious what each command is for before typing anything? Read the
+  [CLI overview](../reference/cli.mdx).
