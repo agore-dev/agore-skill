@@ -98,14 +98,17 @@ yet. Defaults like the budgets match the zero-config defaults, so you could
 delete this file and most commands would still work — only `release` requires
 it.
 
-`init` also set up the rest of the lifecycle, silently: it created a
-`.gitignore` containing `dist/` and `.DS_Store`, and generated
-`.github/workflows/agore-skill.yml`, a GitHub Actions workflow that inspects,
-lints and evaluates skills on pull requests and releases on `v*` tag pushes.
-Add `--no-ci` to `init` if you do not want the workflow. The `skill.paths`
-defaults shown here are also what `init` detects for an empty repository; a
-root `SKILL.md` would narrow them to `["."]`, a `skills/` directory to
-`["skills/*"]`.
+`init` also set up the rest of the lifecycle, silently:
+
+- It created a `.gitignore` containing `dist/` and `.DS_Store`.
+- It generated `.github/workflows/agore-skill.yml`, a GitHub Actions workflow
+  that inspects, lints and evaluates skills on pull requests and releases on
+  `v*` tag pushes. Add `--no-ci` to `init` if you do not want the workflow.
+
+The `skill.paths` defaults shown above are what `init` detects for an empty
+repository: a root `SKILL.md` narrows them to `["."]`, a `skills/` directory
+to `["skills/*"]`. The full rules live in the
+[config reference](../reference/config.mdx).
 
 ## Step 3 — Scaffold a skill
 
@@ -225,9 +228,11 @@ The archive's top-level directory is `demo-skill/`, so a consumer extracts it
 to a ready-to-use skill folder. The bundle walks the same file funnel as
 `inspect` and `lint` — dotfiles, `dist/`, `agore.yaml`, `.gitignore`'d paths
 and `skill.exclude` globs are all skipped — so what you inspect is what you
-publish. Nothing in the skill directory was modified —
-no version number was written anywhere into `SKILL.md`; the version lives in
-the tag and the artifact file names only.
+publish.
+
+Nothing in the skill directory was modified: no version number was written
+into `SKILL.md`. The version lives in the tag and the artifact file names
+only.
 
 ## Did you notice?
 

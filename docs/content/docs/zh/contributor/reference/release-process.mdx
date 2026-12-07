@@ -12,7 +12,7 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
 | CLI 二进制       | `vX.Y.Z`         | GoReleaser，经 `.github/workflows/release.yml` | `v0.5.1`          |
 | Skill            | `<skill>/vX.Y.Z` | CLI 自身的 `agore-skill release` 命令  | `diataxis/v1.2.0`  |
 
-工作流的 tag 过滤器是 `v*`，永远不会匹配 skill 格式——
+工作流的 tag 过滤器是 `v*`，永远不会匹配 skill 格式，
 两个命名空间在构造上就保持独立。
 
 ## Skill 发布（CLI 自身的流水线）
@@ -28,8 +28,8 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
    和 `<skill>_<version>_CHANGELOG.md`（安装头部 + 按路径过滤的
    commit），
 4. 经配置的**发布器**发布：
-   - **bundle**——默认项：artifact 即交付物，不上传。
-   - **github**——创建 GitHub Release 并上传四个文件，
+   - **bundle**：默认项：artifact 即交付物，不上传。
+   - **github**：创建 GitHub Release 并上传四个文件，
      有 `gh` CLI 时优先使用，否则使用带 `GITHUB_TOKEN` 的
      REST API。
 
@@ -55,7 +55,7 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
   `<artifact>.sig` 与 `<artifact>.pem`（无密钥，经工作流的
   `id-token: write`）
 
-手动 `workflow_dispatch` 默认 `dry_run: true`——仅产生
+手动 `workflow_dispatch` 默认 `dry_run: true`，仅产生
 快照 artifact，从不安装 cosign。发布需要 tag push 或
 显式 `dry_run: false`。
 

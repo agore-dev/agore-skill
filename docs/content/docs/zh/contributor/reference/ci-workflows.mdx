@@ -1,6 +1,6 @@
 ---
 title: CI 工作流
-description: .github/workflows 中的每个工作流——job、触发条件与权限。
+description: .github/workflows 中的每个工作流：job、触发条件与权限。
 ---
 
 五个工作流位于 `.github/workflows/`。每个第三方 action 都
@@ -35,17 +35,17 @@ flowchart LR
 
 Job：
 
-- **go**——在 `ubuntu-latest`、`macos-latest`、`windows-latest` 上的
+- **go**：在 `ubuntu-latest`、`macos-latest`、`windows-latest` 上的
   矩阵（`fail-fast: false`）；checkout、带缓存的 mise、`mise run build`、
   `mise run test`。
-- **quality**——`mise run ci`（build、vet、test、race、覆盖率门槛），并
+- **quality**：`mise run ci`（build、vet、test、race、覆盖率门槛），并
   将 `coverage.out` 作为 artifact 上传（保留 14 天）。当 `env.ACT`
-  设置时会跳过上传步骤——act 的 artifact 服务器缺少
+  设置时会跳过上传步骤，act 的 artifact 服务器缺少
   `upload-artifact@v7` 协议。
-- **lint**——`mise run lint`（golangci-lint、actionlint、shellcheck、
+- **lint**：`mise run lint`（golangci-lint、actionlint、shellcheck、
   goreleaser check）。
-- **security**——`mise run security`（govulncheck）。
-- **docs**——从 lockfile 安装文档依赖并运行
+- **security**：`mise run security`（govulncheck）。
+- **docs**：从 lockfile 安装文档依赖并运行
   `pnpm --dir docs build`。
 
 ## codeql.yml — CodeQL
@@ -81,10 +81,10 @@ Job：
 cosign **仅**在真实运行（tag push 或显式 `dry_run: false`）时安装。两条
 GoReleaser 路径：
 
-- **快照试运行**（使用默认输入 dispatch）——`release --snapshot
+- **快照试运行**（使用默认输入 dispatch），`release --snapshot
   --clean --skip=publish,sign`，然后校验 `dist/checksums.txt` 存在
   并列出 artifact；从不签名或发布。
-- **发布**（tag push 或显式 false）——带签名的 `release --clean`。
+- **发布**（tag push 或显式 false），带签名的 `release --clean`。
 
 Skill 发布 tag（`<skill>/vX.Y.Z`）**不**匹配 `v*` 过滤器，因此两个
 发布命名空间保持独立。

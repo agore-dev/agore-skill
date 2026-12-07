@@ -9,9 +9,9 @@ Agent Skill 会消耗上下文，而且消耗并不均匀：一部分在 Skill �
   ariaLabel="三个披露层级及其预算"
   chart={`
 flowchart TB
-    AGENT["agent 列出可用 Skill"] --> L1["L1 —— 元数据：name + description，预算 120 Token（CTX-001）"]
-    L1 -- "Skill 适用 —— 始终计入" --> L2["L2 —— SKILL.md 正文，预算 2500 Token + 300 行"]
-    L2 -- "agent 深入阅读 —— 仅在读取时计入" --> L3["L3 —— references/、scripts/、assets/；无硬性预算，孤儿文件检查 CTX-003"]
+    AGENT["agent 列出可用 Skill"] --> L1["L1，元数据：name + description，预算 120 Token（CTX-001）"]
+    L1 -- "Skill 适用，始终计入" --> L2["L2，SKILL.md 正文，预算 2500 Token + 300 行"]
+    L2 -- "agent 深入阅读，仅在读取时计入" --> L3["L3，references/、scripts/、assets/；无硬性预算，孤儿文件检查 CTX-003"]
     L1 -. "超出时警告" .-> CTX["lint 规则 CTX-001"]
     L2 -. "超出时警告" .-> CTX
 `}
@@ -19,15 +19,15 @@ flowchart TB
 
 ## 三个层级
 
-**L1 —— 元数据。** 即 frontmatter（头部元数据）中的 `name` 和 `description`。这是 agent 在判断一个 Skill 是否适用时始终能看到的内容。它是列出 Skill 时*唯一*始终处于上下文中的部分，因此它的预算最紧：默认 120 Token。
+**L1，元数据。** 即 frontmatter（头部元数据）中的 `name` 和 `description`。这是 agent 在判断一个 Skill 是否适用时始终能看到的内容。它是列出 Skill 时*唯一*始终处于上下文中的部分，因此它的预算最紧：默认 120 Token。
 
-**L2 —— 正文。** `SKILL.md` 的 Markdown 正文，即 frontmatter 之后的部分。只要 Skill 真正被使用就会计入。默认预算：2500 Token、300 行。
+**L2，正文。** `SKILL.md` 的 Markdown 正文，即 frontmatter 之后的部分。只要 Skill 真正被使用就会计入。默认预算：2500 Token、300 行。
 
-**L3 —— 渐进式披露。** 挂在 `SKILL.md` 之后的全部内容：`references/`、`scripts/` 和 `assets/` 下的文件。除非 agent（或某个脚本）显式读取它们，否则不计入——这就是“渐进”的含义所在。模板把这一模式固化了下来：一份简短的 `SKILL.md` 检查清单，加上一个用于深入阅读的 `[references/guide.md](references/guide.md)` 链接。
+**L3，渐进式披露。** 挂在 `SKILL.md` 之后的全部内容：`references/`、`scripts/` 和 `assets/` 下的文件。除非 agent（或某个脚本）显式读取它们，否则不计入，这就是“渐进”的含义所在。模板把这一模式固化了下来：一份简短的 `SKILL.md` 检查清单，加上一个用于深入阅读的 `[references/guide.md](references/guide.md)` 链接。
 
 ## 为什么预算是 lint 规则而不是硬性上限
 
-`CTX-001` 是*警告*，不是错误。上下文成本是策略问题，而不是正确性问题：一段 130 Token 的 description 并没有坏，只是昂贵。项目可以在 `agore.yaml` 中调整预算，并通过 `strict` 决定警告是否阻塞。这个工具拒绝做的事情，是在 L1 无节制增长时保持沉默——那正是 Skill 列表变得不可用的方式。
+`CTX-001` 是*警告*，不是错误。上下文成本是策略问题，而不是正确性问题：一段 130 Token 的 description 并没有坏，只是昂贵。项目可以在 `agore.yaml` 中调整预算，并通过 `strict` 决定警告是否阻塞。这个工具拒绝做的事情，是在 L1 无节制增长时保持沉默，那正是 Skill 列表变得不可用的方式。
 
 ## Token 估算器
 
@@ -37,14 +37,14 @@ flowchart TB
 - 每个非 ASCII 字符（尤其是中日韩字符）消耗 1.5 Token。
 - 非空文本的估算结果永远不会低于 1。
 
-没有分词器模型，没有需要下载的词典，没有网络：同一段文本在任何地方都得到同一个数字，耗时以微秒计。这些数字是估算值，不是分词器的精确输出——这是为确定性和零依赖而刻意做出的权衡。请把预算数字当作稳定的相对度量（“这段 description 翻了一倍”），而不是对模型消耗的精确核算。
+没有分词器模型，没有需要下载的词典，没有网络：同一段文本在任何地方都得到同一个数字，耗时以微秒计。这些数字是估算值，不是分词器的精确输出，这是为确定性和零依赖而刻意做出的权衡。请把预算数字当作稳定的相对度量（“这段 description 翻了一倍”），而不是对模型消耗的精确核算。
 
 ## 孤儿文件与失效引用
 
-计算 L3 的同一套分析也会校验 L3，起点是 `SKILL.md` 提及的路径——Markdown 链接加上显式的 `references/`、`scripts/`、`assets/` 路径提及。可选的 `./` 前缀会被接受（`./references/guide.md`），句尾标点会被忽略，因此 `Read references/guide.md.` 仍能提取出路径。
+计算 L3 的同一套分析也会校验 L3，起点是 `SKILL.md` 提及的路径，Markdown 链接加上显式的 `references/`、`scripts/`、`assets/` 路径提及。可选的 `./` 前缀会被接受（`./references/guide.md`），句尾标点会被忽略，因此 `Read references/guide.md.` 仍能提取出路径。
 
-- **失效引用**（`broken_refs`）是一条*可达*但并不存在的路径——这是一个错误（`CTX-002`），因为 agent 会撞墙。
-- **孤儿文件**（`orphan_files`）是 `references/` 或 `scripts/` 下*不可达*的文件——这是一个警告（`CTX-003`），因为永远无法被渐进式披露的内容，就是发布时就没有读者的内容。
+- **失效引用**（`broken_refs`）是一条*可达*但并不存在的路径，这是一个错误（`CTX-002`），因为 agent 会撞墙。
+- **孤儿文件**（`orphan_files`）是 `references/` 或 `scripts/` 下*不可达*的文件，这是一个警告（`CTX-003`），因为永远无法被渐进式披露的内容，就是发布时就没有读者的内容。
 
 可达性是传递的。`SKILL.md` 的提及作为起点，对 `references/` 下的 Markdown 文件做宽度优先遍历：第二跳（`SKILL.md → references/a.md → references/b.md`）不算孤儿文件，而缺失的第二跳*会*被报告为失效引用。引用文件内部的链接会相对于该文件自身所在目录解析（若会逃出 Skill 目录则被丢弃）；引用之间的循环是无害的。隐藏文件与目录、根 `dist/` 目录、被 `.gitignore` 规则或 `skill.exclude` 匹配的文件，不参与这两项检查。
 

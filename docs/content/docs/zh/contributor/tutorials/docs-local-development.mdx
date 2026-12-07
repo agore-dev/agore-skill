@@ -15,7 +15,7 @@ pnpm --dir docs build    # green production build
 
 ## 前置条件
 
-- Node 24 和 pnpm 10.32.1，两者均由 `mise.toml` 固定版本——进入仓库即
+- Node 24 和 pnpm 10.32.1，两者均由 `mise.toml` 固定版本，进入仓库即
   自动激活（`mise run setup` 会安装文档依赖图；`mise run docs:install`
   只做这一步）。
 
@@ -35,7 +35,7 @@ MDX 编辑支持热重载；对 `lib/` 或 `app/` 的改动会重载整个服务
 pnpm --dir docs types:check
 ```
 
-这一步会运行 `next typegen && tsc --noEmit`——当你只改了 TSX/TS 时，
+这一步会运行 `next typegen && tsc --noEmit`，当你只改了 TSX/TS 时，
 比完整构建的反馈更快。
 
 ## 产出生产构建
@@ -63,7 +63,7 @@ CI 任务和 `mise run docs:build` 所运行的构建。可用
 
 - 永远不要在一个页面中混用类型；[文档约定](../how-to-guides/extend-the-docs.mdx)中的
   Diátaxis 规则适用。
-- 参考类内容必须与实现保持一致——通过运行 CLI 来核实事实，绝不要凭记忆
+- 参考类内容必须与实现保持一致，通过运行 CLI 来核实事实，绝不要凭记忆
   书写。
 - 保持 `en/` 与 `zh/` 结构完全一致（相同的文件路径、相同的 meta
   结构）；参见[如何翻译文档](../how-to-guides/translate-the-docs.mdx)。

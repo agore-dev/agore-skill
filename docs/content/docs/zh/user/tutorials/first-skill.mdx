@@ -3,7 +3,7 @@ title: 你的第一个 Skill 全流程
 description: 初始化仓库、脚手架生成一个 Skill、检查它、lint 它，并产出一次快照发布。
 ---
 
-在本教程中，我们将把一个空目录一路带到一个已打包的 Skill 发布。我们只走顺利路径 —— 除了展示出来的 flag 之外不使用任何其他 flag —— 并且每一步都会让你清楚地看到成功的结果是什么样子。
+在本教程中，我们将把一个空目录一路带到一个已打包的 Skill 发布。我们只走顺利路径，除了展示出来的 flag 之外不使用任何其他 flag，并且每一步都会让你清楚地看到成功的结果是什么样子。
 
 <Callout>
 以下所有命令均来自使用本仓库构建的 `agore-skill` 的真实运行记录。如果你的输出有实质性差异，请停下来，先与上一步的预期结果进行对比，再继续。
@@ -87,9 +87,14 @@ skill:
       - type: github
 ```
 
-注意 `project.name` 是根据目录名（`demo-repo`）填写的，而 `repository` 保持为空，因为这个仓库还没有 `origin` remote。预算等默认值与零配置默认值一致，所以即使删除这个文件，大多数命令仍然可以工作 —— 只有 `release` 必须要有它。
+注意 `project.name` 是根据目录名（`demo-repo`）填写的，而 `repository` 保持为空，因为这个仓库还没有 `origin` remote。预算等默认值与零配置默认值一致，所以即使删除这个文件，大多数命令仍然可以工作，只有 `release` 必须要有它。
 
-`init` 还静默地铺好了生命周期其余的部分：它创建了一个包含 `dist/` 和 `.DS_Store` 的 `.gitignore`，并生成了 `.github/workflows/agore-skill.yml` —— 一个 GitHub Actions 工作流，在 pull request 上对 Skill 进行 inspect、lint 和 eval，在 `v*` Tag 推送时执行发布。如果不想要这个工作流，给 `init` 加上 `--no-ci`。这里显示的 `skill.paths` 默认值也正是 `init` 对空仓库的探测结果；如果存在根目录的 `SKILL.md`，它会收窄为 `["."]`，存在 `skills/` 目录时则是 `["skills/*"]`。
+`init` 还静默地铺好了生命周期的其余部分：
+
+- 创建了包含 `dist/` 和 `.DS_Store` 的 `.gitignore`。
+- 生成了 `.github/workflows/agore-skill.yml`，一个 GitHub Actions 工作流：在 pull request 上 inspect、lint、eval Skill，在 `v*` Tag 推送时执行发布。不想要它就给 `init` 加 `--no-ci`。
+
+上面显示的 `skill.paths` 默认值是 `init` 对空仓库的探测结果：存在根目录 `SKILL.md` 时收窄为 `["."]`，存在 `skills/` 目录时则是 `["skills/*"]`。完整规则见[配置参考](../reference/config.mdx)。
 
 ## 第 3 步 — 脚手架生成一个 Skill
 
@@ -113,7 +118,7 @@ agore-skill create demo-skill -t progressive -d "Use when testing agore-skill li
 
 有三点值得注意：
 
-- Skill 被创建到了 `skills/demo-skill/` —— 因为 `agore.yaml` 在 `skill.paths` 中列出了 `skills/*`，新 Skill 就脚手架生成到那里。
+- Skill 被创建到了 `skills/demo-skill/`，因为 `agore.yaml` 在 `skill.paths` 中列出了 `skills/*`，新 Skill 就脚手架生成到那里。
 - 名称必须是 kebab-case（是 `demo-skill`，而不是 `Demo Skill`）。
 - 描述以 "Use when…" 开头，从一开始就满足了 lint 的触发条件规则。
 
@@ -148,9 +153,9 @@ agore-skill inspect
   alt="agore-skill inspect 的终端录屏：一个标题为 demo-skill skills/demo-skill、带有灰色 [unreleased] 徽章的圆角面板，以部分填充的进度条显示 L1 Metadata 为 120 Token 中的 21 个、L2 Body 为 2500 Token 中的 128 个（300 行中的 20 行），然后是 L3 Progressive Disclosure 共 108 Token，附带从 SKILL.md 指向 references/guide.md 的树。"
 />
 
-该面板展示了这个 Skill 在每一层消耗多少上下文：名称加描述（L1）、`SKILL.md` 的正文（L2），以及挂在它后面的所有内容（L3）。没有任何内容被标记为 `[ORPHAN]` 或 `[MISSING]` —— 模板创建的引用是真实存在且被使用的。
+该面板展示了这个 Skill 在每一层消耗多少上下文：名称加描述（L1）、`SKILL.md` 的正文（L2），以及挂在它后面的所有内容（L3）。没有任何内容被标记为 `[ORPHAN]` 或 `[MISSING]`，模板创建的引用是真实存在且被使用的。
 
-标题栏还带有一个从 git 读取的版本徽章：尚无任何 Tag 的仓库会显示一个灰色的 `[unreleased]` —— 这个刚创建的仓库正是如此。打上第一个 Tag 之后，它会变成绿色的 `[v0.1.0]`；而当 Tag 之后仍有提交时，则显示黄色的 `[v0.1.0 · +N unreleased]`。
+标题栏还带有一个从 git 读取的版本徽章：尚无任何 Tag 的仓库会显示一个灰色的 `[unreleased]`，这个刚创建的仓库正是如此。打上第一个 Tag 之后，它会变成绿色的 `[v0.1.0]`；而当 Tag 之后仍有提交时，则显示黄色的 `[v0.1.0 · +N unreleased]`。
 
 ## 第 5 步 — 对它进行 lint
 
@@ -193,7 +198,9 @@ tar -tzf dist/demo-skill_v0.0.0-snapshot.tar.gz
   <TerminalLine type="output" tone="muted">demo-skill/references/guide.md</TerminalLine>
 </Terminal>
 
-归档的顶层目录是 `demo-skill/`，因此使用者解压它即可得到一个可直接使用的 Skill 文件夹。归档走的是与 `inspect` 和 `lint` 相同的文件过滤漏斗 —— 点文件、`dist/`、`agore.yaml`、被 `.gitignore` 忽略的路径以及 `skill.exclude` 通配符命中的文件全部被跳过 —— 所以你检查到的就是你发布的。Skill 目录中的任何内容都没有被修改 —— 没有任何版本号被写入 `SKILL.md` 的任何位置；版本只存在于 Tag 和产物的文件名中。
+归档的顶层目录是 `demo-skill/`，使用者解压后即得到一个可直接使用的 Skill 文件夹。归档与 `inspect`、`lint` 走同一条文件过滤漏斗：点文件、`dist/`、`agore.yaml`、`.gitignore` 命中的路径、`skill.exclude` 通配符全部跳过。你检查到的，就是你发布的。
+
+Skill 目录本身没有任何改动：没有版本号被写入 `SKILL.md`，版本只存在于 Tag 和产物文件名中。
 
 ## 你注意到了吗？
 

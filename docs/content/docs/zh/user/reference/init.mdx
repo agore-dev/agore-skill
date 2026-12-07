@@ -1,6 +1,6 @@
 ---
 title: init
-description: agore-skill init 参考 —— 旗标、行为与错误场景。
+description: agore-skill init 参考：旗标、行为与错误场景。
 ---
 
 ## 用法
@@ -23,10 +23,10 @@ description: agore-skill init 参考 —— 旗标、行为与错误场景。
 
 `init` 在工作目录（或 `--config` 指定的路径）写入 `agore.yaml`。它填充探测到的值：
 
-- `project.name` —— 当前目录的基本名称。
-- `project.repository` —— 当 origin 远程存在时，取 `git remote get-url origin` 的输出；否则为空字符串。
-- `workspace.base` —— 除非修改，始终为 `main`。
-- `skill.paths` —— 按仓库布局自动探测：存在根目录 `SKILL.md` 且无 `skills/` 目录时为 `["."]`；存在 `skills/` 目录且无根目录 `SKILL.md` 时为 `["skills/*"]`；其余情况保留默认 `[".", "skills/*"]`。
+- `project.name`，当前目录的基本名称。
+- `project.repository`，当 origin 远程存在时，取 `git remote get-url origin` 的输出；否则为空字符串。
+- `workspace.base`，除非修改，始终为 `main`。
+- `skill.paths`，按仓库布局自动探测：存在根目录 `SKILL.md` 且无 `skills/` 目录时为 `["."]`；存在 `skills/` 目录且无根目录 `SKILL.md` 时为 `["skills/*"]`；其余情况保留默认 `[".", "skills/*"]`。
 
 如果 stdin 是 TTY 且未传入 `--yes`，会弹出交互式表单，收集项目名称（必填）、仓库 URL（可选）和基础分支（必填，预填 `main`）。
 
@@ -37,7 +37,7 @@ description: agore-skill init 参考 —— 旗标、行为与错误场景。
 配置写入之后，`init` 会补全仓库的其余设置：
 
 1. **确保 `.gitignore`。** 缺失时：创建并写入 `dist/` 与 `.DS_Store`。已存在时：若文件中还没有 `dist` 或 `dist/` 行，则追加一行 `dist/`。
-2. **生成 CI 工作流**（除非传入 `--no-ci`）：创建 `.github/workflows/agore-skill.yml`，内容如下。已存在的工作流文件会被静默保留，除非传入 `--force` —— 两种情况都不会报错。
+2. **生成 CI 工作流**（除非传入 `--no-ci`）：创建 `.github/workflows/agore-skill.yml`，内容如下。已存在的工作流文件会被静默保留，除非传入 `--force`，两种情况都不会报错。
 
 ```yaml
 name: Skill Lifecycle
@@ -91,7 +91,7 @@ jobs:
         run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
 ```
 
-即两个任务：**verify** 在 pull request 和推送到 `main` 时运行 —— 通过 `go install …@latest` 安装 `agore-skill`，然后依次运行 `inspect --changed`、`lint --changed --strict` 与 `eval`；**release** 在 Tag 推送（`*/v*` 与 `v*`）时运行，带着 `GITHUB_TOKEN` 执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。
+即两个任务：**verify** 在 pull request 和推送到 `main` 时运行，通过 `go install …@latest` 安装 `agore-skill`，然后依次运行 `inspect --changed`、`lint --changed --strict` 与 `eval`；**release** 在 Tag 推送（`*/v*` 与 `v*`）时运行，带着 `GITHUB_TOKEN` 执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。
 
 ## 错误场景
 

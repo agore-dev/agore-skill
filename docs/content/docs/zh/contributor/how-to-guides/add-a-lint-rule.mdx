@@ -15,8 +15,8 @@ description: 为 internal/lint 扩展一条确定性规则及其表驱动测试�
 
 ## 实现规则
 
-1. 打开 `internal/lint/rules.go`。规则按固定顺序运行——SPEC-001 …
-   SEC-002——当某条规则的 ID 出现在 `skill.lint.ignore` 中时会被跳过。
+1. 打开 `internal/lint/rules.go`。规则按固定顺序运行，SPEC-001 …
+   SEC-002，当某条规则的 ID 出现在 `skill.lint.ignore` 中时会被跳过。
 2. 把你的检查作为规则表的一部分加入。规则会收到 `*skill.Skill`、
    `*inspect.Report` 和 `config.LintConfig`（含预算）；只从这些输入推导
    你需要的东西。
@@ -35,7 +35,7 @@ description: 为 internal/lint 扩展一条确定性规则及其表驱动测试�
 
 然后运行不变量测试：lint 包断言所有三个内嵌脚手架模板都保持
 **0 错误 0 警告**。如果你的规则会在全新的 `agore-skill create` 输出上
-触发，那么要么更新模板，要么重新考虑这条规则——一条绊倒正常路径的
+触发，那么要么更新模板，要么重新考虑这条规则，一条绊倒正常路径的
 规则会破坏教程契约。
 
 ```bash
@@ -45,7 +45,7 @@ mise run cover
 
 ## 保持文档同步
 
-- [lint 规则参考](../../user/reference/lint-rules.mdx)——把触发逻辑和
+- [lint 规则参考](../../user/reference/lint-rules.mdx)，把触发逻辑和
   消息模板加入表格和该规则自己的小节。
 - 如果规则有已知的修复方法，把它加到
   [如何在 CI 中强制执行 lint](../../user/how-to-guides/lint-in-ci.mdx)。

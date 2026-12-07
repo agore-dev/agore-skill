@@ -1,6 +1,6 @@
 ---
 title: 文档技术栈
-description: docs/ 下的 Fumadocs 应用——文件、命令，以及内容如何变成路由。
+description: docs/ 下的 Fumadocs 应用，文件、命令，以及内容如何变成路由。
 ---
 
 ## 技术栈
@@ -51,7 +51,7 @@ mise run docs:build         # same build via mise
    下的文件按语言区域分组，slug 不含语言区域文件夹，页面 URL 变为
    `/<locale>/docs/<slugs>`。
 3. 根目录（`user`、`contributor`，两者均为 `"root": true`）构建两个页面
-   树——每个分区一个——渲染为文档布局的顶层标签页。
+   树，每个分区一个，渲染为文档布局的顶层标签页。
 4. `app/[lang]/docs/[[...slug]]/page.tsx` 用
    `source.getPage(params.slug, params.lang)` 查找页面并渲染 MDX 正文，
    其中 `createRelativeLink(source, page)` 在当前语言区域内解析相对
@@ -61,10 +61,10 @@ mise run docs:build         # same build via mise
 
 ## 面向 Agent 的入口
 
-- `GET /llms.txt`、`/llms-full.txt`——索引与全文，覆盖两种语言区域。
-- `GET /<lang>/docs/<path>.md`——单个页面的 Markdown，由
+- `GET /llms.txt`、`/llms-full.txt`，索引与全文，覆盖两种语言区域。
+- `GET /<lang>/docs/<path>.md`，单个页面的 Markdown，由
   `scripts/postbuild-export.mjs` 发布为静态文件。（原 `proxy.ts` 的
-  `Accept: markdown` 协商随静态导出一并移除——Agent 应在页面 URL 后
+  `Accept: markdown` 协商随静态导出一并移除，Agent 应在页面 URL 后
   追加 `.md`。）
 
 ## 相关页面

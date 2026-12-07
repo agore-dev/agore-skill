@@ -7,21 +7,21 @@ description: Tag 语法、归档布局、排除 glob、校验和与变更日志�
 
 `release` 接受两种格式：
 
-**格式 A —— 标准独立 Tag**（始终有效）：
+**格式 A，标准独立 Tag**（始终有效）：
 
 <Terminal title="Format A">
   <TerminalLine type="output" tone="muted">{'<skill-name>/v<SemVer>'}</TerminalLine>
 </Terminal>
 
-示例：`diataxis/v1.2.0` —— 将版本 `v1.2.0` 绑定到 Skill `diataxis`。
+示例：`diataxis/v1.2.0`，将版本 `v1.2.0` 绑定到 Skill `diataxis`。
 
-**格式 B —— 单 Skill 兼容 Tag：**
+**格式 B，单 Skill 兼容 Tag：**
 
 <Terminal title="Format B">
   <TerminalLine type="output" tone="muted">{'v<SemVer>'}</TerminalLine>
 </Terminal>
 
-示例：`v1.2.0` —— 仅当工作区恰好包含一个 Skill 时才被接受，并绑定到该 Skill。在多 Skill 工作区中它有歧义并失败：`plain tag "v1.2.0" is ambiguous in a workspace with 2 skills; use <skill>/v1.2.0`。
+示例：`v1.2.0`，仅当工作区恰好包含一个 Skill 时才被接受，并绑定到该 Skill。在多 Skill 工作区中它有歧义并失败：`plain tag "v1.2.0" is ambiguous in a workspace with 2 skills; use <skill>/v1.2.0`。
 
 SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与构建元数据（`+build`），不允许前导零。Tag 中的 Skill 名称必须是 kebab-case。当 Tag 指明某个 Skill 时，该 Skill 必须是已发现的 Skill 之一。
 
@@ -44,10 +44,10 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 ## 归档布局
 
-打包会沿 Skill 目录按与 `inspect` 相同的分层漏斗遍历 —— “所检即所发” —— 并写入：
+打包会沿 Skill 目录按与 `inspect` 相同的分层漏斗遍历，“所检即所发”，并写入：
 
-- `dist/<skill>_<version>.zip` —— deflate 压缩的 zip
-- `dist/<skill>_<version>.tar.gz` —— gzip 压缩的 tar
+- `dist/<skill>_<version>.zip`，deflate 压缩的 zip
+- `dist/<skill>_<version>.tar.gz`，gzip 压缩的 tar
 
 两个归档都包含一个以 Skill 命名的单一顶层目录，文件路径相对于它：
 
@@ -74,11 +74,11 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 随后应用 `.gitignore` 规则，分别从工作区根目录和（若有差异）Skill 目录读取。空白行、`#` 注释行与 `!` 否定行被忽略（否定**不被支持**：`!keep.log` 既不排除也不取消排除）。以 `/` 结尾的规则（`dist/`、`node_modules/`）匹配该目录及其下所有内容，适用于任意深度；不含 `/` 的规则（`*.log`）按基本名称匹配任意深度；含 `/` 的规则（`build/out.txt`，可带前导 `/`）锚定到所在 `.gitignore` 的位置。
 
-最后应用下面的排除 glob。另见 [inspect](./inspect.mdx) —— lint 扫描的是同一文件集合。
+最后应用下面的排除 glob。另见 [inspect](./inspect.mdx)，lint 扫描的是同一文件集合。
 
 ## 排除 glob
 
-模式来自 `skill.exclude`（默认 `evals/**`、`tests/**`、`**/*_test.*`），与 Skill 相对的正斜杠路径匹配。旧版 `skill.release.exclude` 键仍然有效 —— 当 `skill.exclude` 不存在时其值被提升为 `skill.exclude`，两者同时设置时同时生效（合并）。glob 方言：
+模式来自 `skill.exclude`（默认 `evals/**`、`tests/**`、`**/*_test.*`），与 Skill 相对的正斜杠路径匹配。旧版 `skill.release.exclude` 键仍然有效，当 `skill.exclude` 不存在时其值被提升为 `skill.exclude`，两者同时设置时同时生效（合并）。glob 方言：
 
 | 模式    | 匹配                                                            |
 | ------- | ---------------------------------------------------------------- |
@@ -91,7 +91,7 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 ## 校验和
 
-`dist/<skill>_<version>_checksums.txt` 为每个归档包含一行 SHA-256，格式为 `<hex>  <basename>` —— 与 `sha256sum -c` 兼容：
+`dist/<skill>_<version>_checksums.txt` 为每个归档包含一行 SHA-256，格式为 `<hex>  <basename>`，与 `sha256sum -c` 兼容：
 
 <Terminal title="demo-skill_v0.0.0-snapshot_checksums.txt">
   <TerminalLine type="output" noWrap>b5ade79099be2132e127443f6462e65ee448fbe8c57f9f1ccc20f6b980d85444  demo-skill_v0.0.0-snapshot.zip</TerminalLine>
@@ -102,7 +102,7 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 `dist/<skill>_<version>_CHANGELOG.md` 由工具生成，不可手工编辑，包含两个部分：
 
-1. **安装头** —— 一个 `## Install via skills.sh` 部分，含精确的消费者命令，使用仓库 slug（`project.repository` → `origin` 远程 → `project.name`）与发布 Tag（快照模式下为固定的版本字符串 `v0.0.0-snapshot`）：
+1. **安装头**：一个 `## Install via skills.sh` 部分，含精确的消费者命令，使用仓库 slug（`project.repository` → `origin` 远程 → `project.name`）与发布 Tag（快照模式下为固定的版本字符串 `v0.0.0-snapshot`）：
 
    ```markdown
    # demo-skill v1.2.0
@@ -116,9 +116,9 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
    ## Changes
    ```
 
-2. **Changes** —— 来自 `git log <range> --oneline -- <skill
+2. **Changes**：来自 `git log <range> --oneline -- <skill
    rel-path>` 的提交，即只涉及该 Skill 目录的提交。当前一个 Tag 存在时范围为 `<previous-tag>..<current-tag>`，否则为 `<previous-tag>..HEAD`。前一个 Tag 是最新的其他 `<skill>/v*` Tag（用 `git tag --list "<skill>/v*"`
-   `--sort=-v:refname` 列出）。当没有可读取的 git 历史时 —— 快照模式始终如此，其变更日志覆盖未打 Tag 的工作 —— 则写入 `_No changes recorded for this skill._`
+   `--sort=-v:refname` 列出）。当没有可读取的 git 历史时，快照模式始终如此，其变更日志覆盖未打 Tag 的工作，则写入 `_No changes recorded for this skill._`
 
 ## 快照语义
 
@@ -127,12 +127,12 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 | 方面              | 快照                                          | 真实发布                                |
 | ----------------- | ---------------------------------------------- | ---------------------------------------- |
 | 版本              | 固定为 `v0.0.0-snapshot`                       | 来自 Tag                                 |
-| 需要 git Tag      | 否                                             | 是 —— HEAD 上的精确 Tag 或 `--tag`        |
+| 需要 git Tag      | 否                                             | 是，HEAD 上的精确 Tag 或 `--tag`        |
 | 工作树干净        | 不要求                                         | 必需                                     |
 | GitHub 发布       | 从不                                           | 当 `github` 发布器启用时                 |
 | 变更日志提交      | 不记录                                         | 路径限定的 git log                       |
 
-快照产物是完整成型的打包 —— 你可以解压它们并交给消费者做冒烟测试。
+快照产物是完整成型的打包，你可以解压它们并交给消费者做冒烟测试。
 
 ## 相关
 

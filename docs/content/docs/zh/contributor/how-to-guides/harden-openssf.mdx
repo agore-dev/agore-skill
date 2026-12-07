@@ -1,6 +1,6 @@
 ---
 title: 如何加固 OpenSSF 安全态势
-description: 使用 Scorecard、CodeQL、Dependabot 和分支保护等控制措施——以及私有仓库的注意事项。
+description: 使用 Scorecard、CodeQL、Dependabot 和分支保护等控制措施，以及私有仓库的注意事项。
 ---
 
 你想提升仓库的供应链安全态势，或对其发现采取行动。四套机制已经到位；
@@ -13,15 +13,15 @@ cron）、在推送到 `main` 时、在 `branch_protection_rule` 变更时，以
 dispatch 时运行。它会写入 `results.sarif`、作为工件上传，并发布到代码
 扫描。
 
-**私有仓库注意事项：**`publish_results` 为 `false`，因为仓库是私有的
-——结果不得发送到公开的 OpenSSF API。仓库公开后：把
+**私有仓库注意事项：**`publish_results` 为 `false`，因为仓库是私有的，
+结果不得发送到公开的 OpenSSF API。仓库公开后：把
 `publish_results` 设为 `true`，重新运行工作流让徽章和
 `api.securityscorecards.dev` 条目填充，并在
 [bestpractices.dev](https://www.bestpractices.dev/) 注册项目以关联
 Best Practices 徽章。
 
 要提升分数：查看 Security 标签页中的 SARIF 发现；常见的抓手是钉死版本
-的 actions（已完成——每个 action 都钉住一个 commit SHA）、出处证明
+的 actions（已完成，每个 action 都钉住一个 commit SHA）、出处证明
 （发布已经通过 cosign 完成），以及分支保护。
 
 ## CodeQL
@@ -42,16 +42,16 @@ Best Practices 徽章。
 （错开的 06:00/06:15/06:30 UTC），每个最多 5 个打开的 PR，次要和补丁
 更新分组：
 
-- **gomod**（根目录）——标签 `go`
-- **npm**（`docs/`）——文档站点
-- **github-actions**（根目录）——工作流 action 更新
+- **gomod**（根目录），标签 `go`
+- **npm**（`docs/`），文档站点
+- **github-actions**（根目录），工作流 action 更新
 
 提交前缀：包用 `chore(deps)`，action 用 `chore(ci)`。让分组以单个 PR
 落地；对主版本更新审查其 release notes。
 
 ## CI 中的漏洞扫描
 
-CI 的 `security` 作业用固定的工具链运行 `govulncheck ./...`——这正是
+CI 的 `security` 作业用固定的工具链运行 `govulncheck ./...`，这正是
 mise 把 Go 钉在最新的已修补 1.26 版本（1.26.11）、而模块底线是
 `go 1.25.0` 的原因：可到达的标准库发现保持为零。
 

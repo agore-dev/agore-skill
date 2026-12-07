@@ -1,6 +1,6 @@
 ---
 title: release
-description: agore-skill release 参考 —— 旗标、Tag 解析、关卡、打包与发布。
+description: agore-skill release 参考：旗标、Tag 解析、关卡、打包与发布。
 ---
 
 ## 用法
@@ -48,7 +48,7 @@ flowchart TD
 - **Tag 模式**：Tag 按以下顺序解析：
   1. 显式传入的 `--tag` 旗标；
   2. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空；
-  3. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个）—— 即使工作树不干净也能解析；
+  3. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个），即使工作树不干净也能解析；
   4. 指向 `HEAD` 的任意发布 Tag（`<skill>/v*` 或纯 `v*` SemVer），取字典序第一个；
   5. 兜底的 `git describe --tags --exact-match HEAD`；当 `HEAD` 上没有精确 Tag 时失败：`No exact tag on HEAD (use --tag or --snapshot): ...`
 

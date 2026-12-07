@@ -60,7 +60,7 @@ agore-skill create my-skill -d "Use when answering billing questions."
   <TerminalLine type="output" tone="error">--description is required outside a TTY.</TerminalLine>
 </Terminal>
 
-在 TTY 中，`create` 会交互式地补齐缺失的部分：它会询问名称（当场校验 kebab-case）、这个 Skill 做什么、agent 应在何时触发它，以及模板。你的回答会被组合成 `What it does. Use when <trigger>.` 形式的描述——这就是交互式创建的 Skill 通常轻松通过 `TRIG-001` 的原因。
+在 TTY 中，`create` 会交互式地补齐缺失的部分：它会询问名称（当场校验 kebab-case）、这个 Skill 做什么、agent 应在何时触发它，以及模板。你的回答会被组合成 `What it does. Use when <trigger>.` 形式的描述，这就是交互式创建的 Skill 通常轻松通过 `TRIG-001` 的原因。
 
 ## 常见失败
 

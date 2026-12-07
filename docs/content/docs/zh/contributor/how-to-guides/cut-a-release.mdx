@@ -1,12 +1,12 @@
 ---
 title: 如何执行一次发布
-description: 预演并执行两种发布——Skill 发布与 CLI 二进制发布。
+description: 预演并执行两种发布，Skill 发布与 CLI 二进制发布。
 ---
 
-你准备发布了。本仓库有两种发布方式，对应两个相互独立的 Tag 命名空间
-——先用各自的干跑模式预演。
+你准备发布了。本仓库有两种发布方式，对应两个相互独立的 Tag 命名空间，
+先用各自的干跑模式预演。
 
-## 发布方式 1 —— Skill 发布（CLI 命令）
+## 发布方式 1，Skill 发布（CLI 命令）
 
 Skill 发布由 CLI 本身完成，从不触碰 GoReleaser 流水线。始终从快照开始：
 
@@ -30,7 +30,7 @@ Tag 模式的要求：`HEAD` 上存在一个发布 Tag（从 `--tag`、CI tag pu
 找到的发布 Tag 中解析；依然没有"取任意最新 Tag"的兜底）、工作树干净、存在
 `agore.yaml`、该 Skill 上零个 `Error` 级 lint 诊断。
 
-## 发布方式 2 —— CLI 二进制发布（GoReleaser）
+## 发布方式 2，CLI 二进制发布（GoReleaser）
 
 CLI 二进制本身由 `.github/workflows/release.yml` 在 `v*` Tag 推送时发布：
 

@@ -24,3 +24,10 @@ Use these consistently in `content/docs/zh/**` (Simplified Chinese, 中文标点
 - Tutorials → 教程；How-to guides → 操作指南；Reference → 参考；Explanation → 说明
 - verbatim-untranslated: commands, flags, paths, file names, rule IDs
   (`SPEC-001`…), config keys, JSON/YAML fields, real CLI output, error messages.
+
+## Chinese language style (zh content)
+
+- 禁用破折号「——」：改用逗号、句号或冒号重写句子（与 agore-eval 文档的规则一致）。
+- 新内容避免使用分号「；」：拆成短句。存量页面中的分号可逐步清理。
+- 中文语境的规则标题、注解使用全角括号（），不用半角 ()。
+- 有顺序、有层次的内容用列表表达，不要写成一段到底的长段落。

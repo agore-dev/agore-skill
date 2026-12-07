@@ -11,9 +11,9 @@ description: 把英文占位页变成真正的中文翻译，同时不破坏结�
 1. 在与其英文对应页完全相同的路径上找到该页：
    `docs/content/docs/zh/<section>/<quadrant>/<slug>.mdx`。
 2. 把正文翻译成简体中文。保持：
-   - frontmatter（头部元数据）的键（`title`、`description`）——翻译它们的值；
+   - frontmatter（头部元数据）的键（`title`、`description`），翻译它们的值；
    - 代码块、CLI 标识符、规则 ID、参数和文件路径不翻译；
-   - 相对的 `.mdx` 链接原样保留——它们会在各自语言环境中自动解析。
+   - 相对的 `.mdx` 链接原样保留，它们会在各自语言环境中自动解析。
 3. 不要相对英文页增删小节；两个语言环境必须保持结构完全一致，语言
    切换和 hreflang 才有意义。
 

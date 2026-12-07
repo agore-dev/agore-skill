@@ -7,9 +7,9 @@ lint 对每个 Skill 运行十条规则，顺序始终不变。严重级别取�
 
 ## 规则
 
-### SPEC-001 — frontmatter 有效性 (Error)
+### SPEC-001 — frontmatter 有效性（Error）
 
-**触发条件**：`SKILL.md` 缺失、不以 `---\n` 开头、没有闭合的 `---` 行，其 YAML frontmatter 无法解析，**或** frontmatter 含未知的顶层字段 —— 即不在允许集合 `name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata` 中的字段。典型的笔误是 `allowed_tools`（下划线）；真正的键是 `allowed-tools`。字段名按排序、逗号连接输出：
+**触发条件**：`SKILL.md` 缺失、不以 `---\n` 开头、没有闭合的 `---` 行，其 YAML frontmatter 无法解析，**或** frontmatter 含未知的顶层字段，即不在允许集合 `name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata` 中的字段。典型的笔误是 `allowed_tools`（下划线）；真正的键是 `allowed-tools`。字段名按排序、逗号连接输出：
 
 ```
 SKILL.md must start with a valid YAML frontmatter block delimited by ---
@@ -19,7 +19,7 @@ SKILL.md must start with a valid YAML frontmatter block delimited by ---
 unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)
 ```
 
-### SPEC-002 — name 有效性 (Error)
+### SPEC-002 — name 有效性（Error）
 
 **触发条件**：frontmatter 的 `name` 为空、超过 64 个字符、不匹配 `^[a-z0-9]+(-[a-z0-9]+)*$`，或与 Skill 目录的基本名称不一致。
 
@@ -27,7 +27,7 @@ unknown frontmatter field(s) %s (allowed: name, description, license, compatibil
 frontmatter name "%s" must be kebab-case (1-64 chars) and match directory name "%s"
 ```
 
-### SPEC-003 — description 边界 (Error)
+### SPEC-003 — description 边界（Error）
 
 **触发条件**：`description` 去除首尾空白后为空、超过 1024 个字符，或 `compatibility` 超过 500 个字符。
 
@@ -35,7 +35,7 @@ frontmatter name "%s" must be kebab-case (1-64 chars) and match directory name "
 description must be 1-1024 chars (got %d); compatibility must be <= 500 chars
 ```
 
-### LAYOUT-001 — 可发现的深度 (Error)
+### LAYOUT-001 — 可发现的深度（Error）
 
 **触发条件**：Skill 目录相对于工作区根目录的路径既不是 `.`（根目录本身），也不是恰好两段（`<anything>/<skill-name>`），即嵌套超过一层。
 
@@ -43,7 +43,7 @@ description must be 1-1024 chars (got %d); compatibility must be <= 500 chars
 skill directory "%s" is nested too deeply for skills.sh discovery (use root or skills/<name>)
 ```
 
-### TRIG-001 — 触发条件描述 (Warning)
+### TRIG-001 — 触发条件描述（Warning）
 
 **触发条件**：去除首尾空白后的 `description` 短于 40 个字符，**或**其小写形式不包含以下任何子串：`use when`、`use this`、`trigger`、`when the user`、`when working`、`applies when`、`for `（带尾随空格），以及 CJK 形式 `适用于` 和 `当`。
 
@@ -51,7 +51,7 @@ skill directory "%s" is nested too deeply for skills.sh discovery (use root or s
 description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
 ```
 
-### CTX-001 — 上下文预算 (Warning)
+### CTX-001 — 上下文预算（Warning）
 
 **触发条件**（任一）：L1 Token 超过 `skill.lint.budgets.description_max_tokens`；L2 Token 超过 `body_max_tokens`；L2 行数超过 `body_max_lines`。预算为零或更小时回退到默认值（120 / 2500 / 300）。
 
@@ -59,33 +59,33 @@ description should clearly state trigger conditions (e.g., "Use when...") and be
 context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
 ```
 
-### CTX-002 — 失效引用 (Error)
+### CTX-002 — 失效引用（Error）
 
-**按每个失效引用触发**：从 `SKILL.md` 可达的相对路径在 Skill 目录中不存在。引用来自 Markdown 链接以及对 `references/`、`scripts/` 和 `assets/` 路径的显式提及；URL、锚点以及逃逸出 Skill 目录的路径被排除。引用提取容忍可选的 `./` 前缀（`./references/guide.md`），并剥离句尾标点，因此 `Read references/guide.md.` 与 ``Run `./scripts/run.sh`.`` 均能正确提取。可达性是传递的：从 `SKILL.md` 提及的引用出发，搜索沿 `references/*.md` 文件宽度优先地追踪引用（有环安全），并在 Skill 内解析相对链接 —— 因此缺失的多跳目标（`SKILL.md` → `references/a.md` → `references/b.md`）同样是失效引用。
+**按每个失效引用触发**：从 `SKILL.md` 可达的相对路径在 Skill 目录中不存在。引用来自 Markdown 链接以及对 `references/`、`scripts/` 和 `assets/` 路径的显式提及；URL、锚点以及逃逸出 Skill 目录的路径被排除。引用提取容忍可选的 `./` 前缀（`./references/guide.md`），并剥离句尾标点，因此 `Read references/guide.md.` 与 ``Run `./scripts/run.sh`.`` 均能正确提取。可达性是传递的：从 `SKILL.md` 提及的引用出发，搜索沿 `references/*.md` 文件宽度优先地追踪引用（有环安全），并在 Skill 内解析相对链接，因此缺失的多跳目标（`SKILL.md` → `references/a.md` → `references/b.md`）同样是失效引用。
 
 ```
 referenced file "%s" does not exist in skill directory
 ```
 
-### CTX-003 — 披露孤儿 (Warning)
+### CTX-003 — 孤儿文件（Warning）
 
-**按每个孤儿文件触发**：`references/` 或 `scripts/` 下的文件（仅这两类 —— `assets/` 下的文件豁免）从未从 `SKILL.md` 可达 —— 无论是直接引用还是经由 `references/*.md` 引用图传递可达。被某个可达的引用文件提及的文件不是孤儿文件。
+**按每个孤儿文件触发**：`references/` 或 `scripts/` 下的文件（仅这两类，`assets/` 下的文件豁免）从未从 `SKILL.md` 可达，无论是直接引用还是经由 `references/*.md` 引用图传递可达。被某个可达的引用文件提及的文件不是孤儿文件。
 
 ```
 file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
 ```
 
-### SEC-001 — 秘钥与本地路径 (Error)
+### SEC-001 — 秘钥与本地路径（Error）
 
 **按每个匹配触发**，扫描 `SKILL.md` 和每个存在的附属文本文件，匹配正则
 `(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)`。
-即：OpenAI 风格的 `sk-` 密钥、GitHub 个人访问令牌、AWS 访问密钥 ID，以及 `/Users/` 或 `/home/` 下的绝对路径或 Windows 用户目录。二进制文件 —— 前 512 字节内含 NUL 字节 —— 会被跳过，inspect/release 文件漏斗移除的文件同样被跳过。同一文件内的重复匹配只报告一次。
+即：OpenAI 风格的 `sk-` 密钥、GitHub 个人访问令牌、AWS 访问密钥 ID，以及 `/Users/` 或 `/home/` 下的绝对路径或 Windows 用户目录。二进制文件，前 512 字节内含 NUL 字节，会被跳过，inspect/release 文件漏斗移除的文件同样被跳过。同一文件内的重复匹配只报告一次。
 
 ```
 potential hardcoded secret or local absolute path detected in %s: %s
 ```
 
-### SEC-002 — 脚本卫生 (Warning)
+### SEC-002 — 脚本卫生（Warning）
 
 **按每个 `scripts/` 下的脚本文件触发**：缺少可执行权限（模式位 `0111`）**或**首行缺少 `#!` shebang。
 

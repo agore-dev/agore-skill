@@ -1,6 +1,6 @@
 ---
 title: 如何查看上下文预算与 JSON 输出
-description: 读取 Skill 的上下文占用——Token 水位、孤儿文件、失效引用，以及机器可读输出。
+description: 读取 Skill 的上下文占用，Token 水位、孤儿文件、失效引用，以及机器可读输出。
 ---
 
 你想知道一个 Skill 消耗多少上下文，哪些关联文件未被使用或缺失，以及如何把这些数据以机器可读的形式提供给工具链。
@@ -34,11 +34,11 @@ agore-skill inspect
 
 如何解读：
 
-- **L1 Metadata** —— frontmatter 中 `name` + `description` 的 Token 数。
+- **L1 Metadata**：frontmatter 中 `name` + `description` 的 Token 数。
   与 `description_max_tokens`（默认 120）比较，并带有进度条。
-- **L2 Body** —— `SKILL.md` Markdown 正文的 Token 数和行数，对照
+- **L2 Body**：`SKILL.md` Markdown 正文的 Token 数和行数，对照
   `body_max_tokens`（2500）和 `body_max_lines`（300）。
-- **L3 Progressive Disclosure** —— 所有关联文本文件的 Token 总数，以树形展示，按 `references/`、`scripts/` 和 `assets/` 分组。二进制文件单独处理：前 512 字节中含 NUL 字节的文件渲染为 `logo.png (15 B, binary)`，不计入 L3 Token 总数，并且会被密钥扫描规则跳过。
+- **L3 Progressive Disclosure**：所有关联文本文件的 Token 总数，以树形展示，按 `references/`、`scripts/` 和 `assets/` 分组。二进制文件单独处理：前 512 字节中含 NUL 字节的文件渲染为 `logo.png (15 B, binary)`，不计入 L3 Token 总数，并且会被密钥扫描规则跳过。
 - 叶子节点标记：文本文件显示 `(N tokens)`，无法从 `SKILL.md` 到达的文件（直接或通过其他被引用的 `references/*.md` 文件传递到达）标记 `[ORPHAN]`，被引用但不存在的文件标记 `[MISSING]`，具有可执行权限的文件标记 `[exec]`。
 
 标题栏带有一个从 git 读取的版本徽章：Skill 尚无 Tag 时是灰色的 `[unreleased]`；最新 `<skill>/v*` Tag 之后没有未发布提交时是成功色的 `[v1.2.0]`；该 Tag 之后仍有提交时则是警告色的 `[v1.2.0 · +N unreleased]`。
@@ -125,7 +125,7 @@ agore-skill inspect --json
 agore-skill inspect --changed
 ```
 
-它合并两个来源 —— `git diff --name-only <base>...HEAD` 和 `git status --porcelain` —— 并保留包含至少一个变更文件的 Skill。porcelain 部分把未提交的工作也纳入进来：已暂存、未暂存和未跟踪的文件都会计入（重命名取目标路径），因此本地的 `SKILL.md` 修改在提交之前就会被捕获。当没有任何变更时：
+它合并两个来源，`git diff --name-only <base>...HEAD` 和 `git status --porcelain`，并保留包含至少一个变更文件的 Skill。porcelain 部分把未提交的工作也纳入进来：已暂存、未暂存和未跟踪的文件都会计入（重命名取目标路径），因此本地的 `SKILL.md` 修改在提交之前就会被捕获。当没有任何变更时：
 
 <Terminal title="agore-skill inspect --changed">
   <TerminalLine type="output" tone="muted">No changed skills.</TerminalLine>

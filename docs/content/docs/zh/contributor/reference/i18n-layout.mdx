@@ -30,12 +30,12 @@ export const i18n = defineI18n({
 });
 ```
 
-- **`hideLocale: 'never'`**——两种语言区域始终显式存在：`/en/…`、
+- **`hideLocale: 'never'`**：两种语言区域始终显式存在：`/en/…`、
   `/zh/…`。没有隐藏的默认语言区域，也没有重定向；根 `/`
   是一个样式化的语言选择页（`docs/app/(entry)/page.tsx`），以
   `hreflang` 元数据链接到 `/en` 和 `/zh`。由于没有不带前缀的
   请求被重写，因此不需要 i18n 中间件。
-- **`parser: 'dir'`**——内容按语言文件夹分组
+- **`parser: 'dir'`**：内容按语言文件夹分组
   （`content/docs/en/…`、`content/docs/zh/…`），而不是按文件名后缀。
 
 ## 加载器与路由
@@ -49,7 +49,7 @@ export const i18n = defineI18n({
 
 `content/docs/zh/` 必须在结构上与 `content/docs/en/` 完全一致：
 相同的文件路径、相同的 `meta.json` 结构、相同的 frontmatter 键。页面
-翻译完成之前，保留英文文本作为占位——构建保持绿色，结构保持稳定；翻译
+翻译完成之前，保留英文文本作为占位，构建保持绿色，结构保持稳定；翻译
 是一次增量推进（参见[如何翻译文档](../how-to-guides/translate-the-docs.mdx)）。
 页面间的链接是相对 `.mdx` 路径，
 `createRelativeLink` 会在阅读者当前的语言区域内解析它们。
@@ -66,8 +66,8 @@ export const i18n = defineI18n({
 ## 语言切换器
 
 一旦向 provider 注册了多个语言区域，切换器就会自动出现在文档
-和落地页头部。它的默认行为是替换当前路径名的语言区域前缀——
-`/en/docs/user/lint` → `/zh/docs/user/lint`——因此切换会保留页面。
+和落地页头部。它的默认行为是替换当前路径名的语言区域前缀，
+`/en/docs/user/lint` → `/zh/docs/user/lint`，因此切换会保留页面。
 
 ## 元数据与 hreflang
 

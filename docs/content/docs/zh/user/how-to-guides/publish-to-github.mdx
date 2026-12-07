@@ -3,7 +3,7 @@ title: 如何发布到 GitHub
 description: 配置 GitHub 发布器，并理解 gh CLI 与 GITHUB_TOKEN 两条回退路径。
 ---
 
-你已经有一份就绪的打包产物，希望 release 出现在 GitHub 上。本页介绍配置和两条发布路径——它绝不会替你执行发布。
+你已经有一份就绪的打包产物，希望 release 出现在 GitHub 上。本页介绍配置和两条发布路径，它绝不会替你执行发布。
 
 ## 启用发布器
 
@@ -17,7 +17,7 @@ skill:
       - type: github
 ```
 
-只保留 `bundle` 时，`release` 构建产物后即停止——不上传，这本来也正是 `--snapshot` 的行为。只有 `bundle` 和 `github` 是有效类型；其他任何值都会在配置加载时被拒绝：
+只保留 `bundle` 时，`release` 构建产物后即停止，不上传，这本来也正是 `--snapshot` 的行为。只有 `bundle` 和 `github` 是有效类型；其他任何值都会在配置加载时被拒绝：
 
 <Terminal title="agore-skill release" tone="error">
   <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github)</TerminalLine>
@@ -69,7 +69,7 @@ owner/repo slug 按以下顺序推导：
 2. git 仓库的 `origin` 远程
 3. 作为最后回退的 `project.name`
 
-`https://github.com/owner/repo`、`git@github.com:owner/repo` 和 `ssh://git@github.com/owner/repo` 形式的 GitHub 远程都会被转换为 `owner/repo`。非 GitHub 的仓库 URL 会原样传递——如果你的远程指向别处，请显式设置 `project.repository`。
+`https://github.com/owner/repo`、`git@github.com:owner/repo` 和 `ssh://git@github.com/owner/repo` 形式的 GitHub 远程都会被转换为 `owner/repo`。非 GitHub 的仓库 URL 会原样传递，如果你的远程指向别处，请显式设置 `project.repository`。
 
 ## 从 CI 发布
 
@@ -86,7 +86,7 @@ owner/repo slug 按以下顺序推导：
 
 ## 先做一次演练
 
-在任何真实发布之前，先用快照演练——它走的是同一套 lint 门禁、排除、归档和校验和代码路径，但不触碰 GitHub：
+在任何真实发布之前，先用快照演练，它走的是同一套 lint 门禁、排除、归档和校验和代码路径，但不触碰 GitHub：
 
 ```bash
 agore-skill release --skill demo-skill --snapshot --clean

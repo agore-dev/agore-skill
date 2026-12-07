@@ -3,7 +3,7 @@ title: 如何委托评估
 description: 使用 eval 透传机制，并理解评估引擎缺失时会发生什么。
 ---
 
-你想评估一个 Skill 的行为——并且需要确切知道 `agore-skill eval` 做什么、不做什么。
+你想评估一个 Skill 的行为，并且需要确切知道 `agore-skill eval` 做什么、不做什么。
 
 ## 透传机制
 
@@ -13,7 +13,7 @@ description: 使用 eval 透传机制，并理解评估引擎缺失时会发生�
 agore-skill eval run --skill demo-skill --dataset evals/basic.yaml
 ```
 
-这里 `run --skill demo-skill --dataset evals/basic.yaml`——`eval` 之后的全部内容——被原样传给 `agore-eval` 作为它的参数。子进程继承 stdin、stdout 和 stderr，因此交互式评估可以工作，而且你看到的引擎输出没有任何修改。
+这里 `run --skill demo-skill --dataset evals/basic.yaml`，`eval` 之后的全部内容，被原样传给 `agore-eval` 作为它的参数。子进程继承 stdin、stdout 和 stderr，因此交互式评估可以工作，而且你看到的引擎输出没有任何修改。
 
 关于这个契约的两个事实：
 
@@ -28,7 +28,7 @@ agore-skill eval run --skill demo-skill --dataset evals/basic.yaml
   <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
 </Terminal>
 
-注意退出码：**零**。引擎缺失被作为提示信息报告，而不是失败——因此始终运行 `eval` 的脚本不会在从未配置评估的环境中出问题。如果你希望 CI 在确实预期要评估时*失败*，请自行显式检查引擎是否存在，例如使用 `command -v agore-eval`。
+注意退出码：**零**。引擎缺失被作为提示信息报告，而不是失败，因此始终运行 `eval` 的脚本不会在从未配置评估的环境中出问题。如果你希望 CI 在确实预期要评估时*失败*，请自行显式检查引擎是否存在，例如使用 `command -v agore-eval`。
 
 ## 安装引擎
 

@@ -3,14 +3,14 @@ title: 你的第一次贡献
 description: 从一个想法，到一个经过测试、lint、评审的 pull request。
 ---
 
-在本教程中，我们将落地一个小而真实的变更——为 `MatchExclude` glob
-方言的测试添加一个用例——并带它走完完整的贡献路径：变更、测试、门禁、
+在本教程中，我们将落地一个小而真实的变更，为 `MatchExclude` glob
+方言的测试添加一个用例，并带它走完完整的贡献路径：变更、测试、门禁、
 pull request。
 
 <Callout>
 切勿直接提交到 `main`；分支保护要求通过 pull request。仓库自身的发布
-Tag 使用两个命名空间——`vX.Y.Z` 对应 CLI 二进制，`<skill>/vX.Y.Z` 对应
-Skill 发布——在评审完成之前，任何变更都不会触及其中任何一个。
+Tag 使用两个命名空间，`vX.Y.Z` 对应 CLI 二进制，`<skill>/vX.Y.Z` 对应
+Skill 发布，在评审完成之前，任何变更都不会触及其中任何一个。
 </Callout>
 
 ## 我们最终要达成的效果
@@ -61,8 +61,8 @@ actionlint、shellcheck、`goreleaser check`、文档构建以及 e2e
 
 ## 第 5 步 — 提交
 
-提交信息遵循 GoReleaser 分组所用的前缀——`feat:`、`fix:`、
-`docs:`、`test:`、`chore:`——例如
+提交信息遵循 GoReleaser 分组所用的前缀，`feat:`、`fix:`、
+`docs:`、`test:`、`chore:`，例如
 `test(release): cover negated character classes in MatchExclude`。
 
 `docs:` 和 `test:` 提交会被 GoReleaser 过滤器排除在 CLI 变更日志之外。

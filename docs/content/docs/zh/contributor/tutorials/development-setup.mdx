@@ -31,7 +31,7 @@ curl https://mise.run | sh
 1.7.12、shellcheck 0.12.0、GoReleaser 2.20.3、govulncheck 1.10.0、act
 0.2.87 和 VHS 0.12.1。进入仓库即会自动激活这些工具。
 
-- **Docker**，仅当你计划用
+- **Docker**：仅当你计划用
   [act](../how-to-guides/run-ci-locally-with-act.mdx) 在本地运行 CI 时才
   需要。本教程的其余内容都不需要 Docker。
 
@@ -41,8 +41,8 @@ curl https://mise.run | sh
 mise run setup
 ```
 
-`setup` 会运行 `go mod download` 和 `pnpm --dir docs install --frozen-lockfile`
-——即 Go 与文档这两套依赖图。首次运行会下载固定版本的工具链，可能需要
+`setup` 会运行 `go mod download` 和 `pnpm --dir docs install --frozen-lockfile`，
+即 Go 与文档这两套依赖图。首次运行会下载固定版本的工具链，可能需要
 几分钟。
 
 ## 构建 CLI
@@ -88,9 +88,9 @@ mise run security    # govulncheck ./...
 mise run e2e
 ```
 
-`e2e` 会将二进制文件构建到临时目录，并在其中驱动完整的生命周期——
-`init`、`create`、`inspect`、`lint --strict`、`release --snapshot`
-——然后校验归档内容与校验和，确认 `SKILL.md` 未被改动，也没有任何内容
+`e2e` 会将二进制文件构建到临时目录，并在其中驱动完整的生命周期，
+`init`、`create`、`inspect`、`lint --strict`、`release --snapshot`，
+然后校验归档内容与校验和，确认 `SKILL.md` 未被改动，也没有任何内容
 泄漏到仓库中。
 
 ## 把所有内容组合起来
@@ -100,7 +100,7 @@ mise run ci      # build, vet, test, test:race, cover
 mise run check   # ci + lint + security + docs:build + e2e
 ```
 
-`check` 是一个 pull request 必须通过的门禁——此外，如果条件允许，再用
+`check` 是一个 pull request 必须通过的门禁，此外，如果条件允许，再用
 [act](../how-to-guides/run-ci-locally-with-act.mdx) 实际运行一次真实
 的工作流。
 
