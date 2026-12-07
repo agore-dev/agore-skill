@@ -425,14 +425,14 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
         </div>
 
         {/* Stats row */}
-        <div className="mx-auto grid max-w-6xl grid-cols-2 border-b border-white/5 md:grid-cols-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 border-b md:grid-cols-4">
           {t.stats.map((stat, index) => (
             <div
               key={stat.label}
               className={cn(
                 'px-4 py-7 md:px-6',
-                index % 2 === 1 && 'border-l border-white/5',
-                index >= 2 && 'border-t border-white/5 md:border-t-0',
+                index % 2 === 1 && 'border-l',
+                index >= 2 && 'border-t md:border-t-0',
                 index >= 2 && 'md:border-l',
               )}
             >
@@ -449,7 +449,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* Feature bento */}
-      <section className="border-t border-white/5">
+      <section className="border-t">
         <div className="mx-auto w-full max-w-6xl px-6 py-16">
           <div className="mb-8 flex flex-col gap-2">
             <Eyebrow>{t.featuresEyebrow}</Eyebrow>
@@ -483,7 +483,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* See it in action */}
-      <section className="border-t border-white/5">
+      <section className="border-t">
         <div className="mx-auto w-full max-w-4xl px-6 py-16">
           <div className="mb-6 flex flex-col items-center gap-2 text-center">
             <Eyebrow>{t.seeItEyebrow}</Eyebrow>
@@ -507,7 +507,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* Quickstart */}
-      <section className="border-t border-white/5">
+      <section className="border-t">
         <div className="mx-auto w-full max-w-6xl px-6 py-16">
           <div className="grid gap-10 lg:grid-cols-2">
             <div className="flex flex-col gap-4">
@@ -535,7 +535,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
               {(lang === 'zh' ? quickstartZh : quickstartEn).map((step, index) => (
                 <li
                   key={step.title}
-                  className="relative flex flex-col gap-2 rounded-xl border border-white/8 bg-card p-4"
+                  className="relative flex flex-col gap-2 rounded-xl border bg-card p-4"
                 >
                   <div className="flex items-center gap-3">
                     <span className="flex size-6 items-center justify-center rounded-full bg-secondary font-mono text-xs text-muted-foreground">
@@ -554,7 +554,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* Command overview */}
-      <section className="border-t border-white/5">
+      <section className="border-t">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 pb-24">
           <div className="mb-6 flex flex-col gap-2">
             <Eyebrow>{t.commandsEyebrow}</Eyebrow>
@@ -565,14 +565,14 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
               </h2>
             </div>
           </div>
-          <div className="overflow-hidden rounded-xl border border-white/8 bg-card">
+          <div className="overflow-hidden rounded-xl border bg-card">
             {t.commands.map(([command, description], index) => (
               <Link
                 key={command}
                 href={`/${lang}/docs/user/reference/cli`}
                 className={cn(
                   'flex flex-col gap-1 px-5 py-3.5 text-sm transition-colors hover:bg-accent md:flex-row md:items-center md:justify-between',
-                  index > 0 && 'border-t border-white/6',
+                  index > 0 && 'border-t',
                 )}
               >
                 <code className="font-mono text-foreground">{command}</code>
@@ -587,7 +587,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* Unified simple footer */}
-      <footer className="border-t border-white/5 py-8">
+      <footer className="border-t py-8">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2.5">
             <BrandLogo />

@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Docs homepage hero adopts the ecosystem live-terminal theme: a giant wordmark anchored left and a looping CSS terminal panel that replays `agore-skill lint --strict` with real rule IDs, replacing the static first screen.
 - Docs homepage hero goes full-bleed, the navbar unifies to 用户文档 / 贡献者文档 / 生态 with a rich ecosystem dropdown (per-project accents), the brand lockup renders as inline SVG + text instead of images, and the footer converges to a single simple row.
-- Docs landing page locks to the brand-night theme end to end: sections below the hero render on the same dark palette regardless of the site theme, with hairline section dividers, accent eyebrow labels, serif display numerals and dark quickstart and command-overview cards.
+- Docs landing page keeps the hero as an always-dark brand-night band while sections below follow the site theme in both light and dark modes, with hairline dividers, accent eyebrow labels, serif display numerals and theme-aware cards.
 
 ## [0.2.0] - 2026-12-06
 
