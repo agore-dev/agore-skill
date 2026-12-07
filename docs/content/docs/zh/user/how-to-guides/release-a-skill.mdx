@@ -3,14 +3,14 @@ title: 如何发布一个 Skill
 description: 基于 Tag 的发布，各 Skill 拥有独立版本，快照测试运行，以及 dist/ 中的四种产物。
 ---
 
-你有一个准备发布的 Skill，想为这一个 Skill 生成它的发布产物——并最终创建 GitHub release——使用属于它自己的独立版本 Tag。
+你的 Skill 已准备好发布。本指南为它打一个独立版本的 git Tag，生成发布产物，并创建 GitHub Release。
 
 ## 先理解两种模式
 
 `release` 有两种相互独立的模式，它们的要求不同：
 
-- **真实发布** —— 要求 `HEAD` 上有一个精确的 git Tag（或通过 `--tag` 传入）、干净的工作树，以及仓库中的 `agore.yaml`。通过已配置的发布器发布。
-- **快照** —— `--snapshot`。对 git 没有任何要求。以固定版本 `v0.0.0-snapshot` 打包，且从不上传任何内容。
+- **真实发布**：要求 `HEAD` 上有一个精确的 git Tag（或通过 `--tag` 传入）、干净的工作树，以及仓库中的 `agore.yaml`。通过已配置的发布器发布。
+- **快照**（`--snapshot`）：对 git 没有任何要求。以固定版本 `v0.0.0-snapshot` 打包，且从不上传任何内容。
 
 在打任何 Tag 之前，先用快照验证打包是否正常。
 
@@ -31,7 +31,7 @@ agore-skill release --skill demo-skill --snapshot --clean
 <VhsDemo
   name="lint-release"
   caption="端到端演示 lint、快照发布以及 dist/ 中的产物。"
-  alt="发布演练的终端录屏：agore-skill lint --strict 通过并显示 No lint issues found，agore-skill release --skill demo-skill --snapshot --clean 将该 Skill 打包进 dist/，ls dist/ 列出 zip、tar.gz、checksums 和 changelog 文件，并打印 SHA-256 校验和文件。没有发布任何内容——录屏仅使用快照模式。"
+  alt="发布演练的终端录屏：agore-skill lint --strict 通过并显示 No lint issues found，agore-skill release --skill demo-skill --snapshot --clean 将该 Skill 打包进 dist/，ls dist/ 列出 zip、tar.gz、checksums 和 changelog 文件，并打印 SHA-256 校验和文件。没有发布任何内容，录屏仅使用快照模式。"
 />
 
 - `--skill` 指定要打包的 Skill。在单 Skill 工作区中它是可选的，但一旦有多个 Skill 就**必须**指定：
@@ -45,7 +45,7 @@ agore-skill release --skill demo-skill --snapshot --clean
 
 ## 执行真实发布
 
-为要发布的 Skill 打 Tag——版本按 Skill 独立：
+为要发布的 Skill 打 Tag，版本按 Skill 独立：
 
 ```bash
 git tag diataxis/v1.2.0
@@ -53,11 +53,11 @@ git push origin diataxis/v1.2.0
 agore-skill release
 ```
 
-`HEAD` 上有 Tag 时，`release` 会 lint 该 Skill（任何 `Error` 都会中止发布）、把产物构建到 `dist/`，并且——如果启用了 `github` 发布器——创建 GitHub release 并上传产物。
+`HEAD` 上有 Tag 时，`release` 会 lint 该 Skill（任何 `Error` 都会中止发布）、把产物构建到 `dist/`，并且，如果启用了 `github` 发布器，创建 GitHub release 并上传产物。
 
 几个有用的变体：
 
-- `--tag diataxis/v1.2.0` —— 显式指定 Tag，而不是解析它。
+- `--tag diataxis/v1.2.0`，显式指定 Tag，而不是解析它。
 - 纯 `v1.2.0`（不带 Skill 前缀）仅当工作区恰好只有一个 Skill 时才被接受。
 - 不传 `--tag` 时，Tag 按以下顺序解析：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空（CI 的 Tag 推送）；然后是指向 `HEAD` 的 Tag（`git tag --points-at HEAD`），传了 `--skill` 时优先取 `<skill>/v*` 形式的 Tag；最后回退到 `git describe --tags --exact-match HEAD`。
 - 既没有 Tag 也没有 `--snapshot` 时，命令失败：
@@ -72,13 +72,19 @@ agore-skill release
 | `<skill>_<version>_checksums.txt`        | 两个归档的 SHA-256，每行一个十六进制摘要。          |
 | `<skill>_<version>_CHANGELOG.md`         | 安装命令加上限定路径范围的提交列表。             |
 
-归档内部每条路径都以 Skill 名称作为前缀，因此使用者解压后直接得到一个就绪的 `demo-skill/` 文件夹。打包走的是与 `inspect` 和 `lint` 相同的文件过滤漏斗：点文件和点目录（`.git`、`.github`、`.DS_Store` 等）、工作区根目录的 `dist/` 以及 `agore.yaml` 始终被跳过；接着遵循 `.gitignore` 规则（同时读取工作区根目录和 Skill 目录下的文件）；只有在这之后，排除通配符才会生效。这些通配符位于 `skill.exclude`（默认：`evals/**`、`tests/**`、`**/*_test.*`）—— 旧键 `skill.release.exclude` 仍然可解析，并与它合并。归档时间戳固定为某个日期，这使得相同内容的重复打包逐字节一致。
+归档内部每条路径都以 Skill 名称作为前缀，使用者解压后直接得到一个就绪的 `demo-skill/` 文件夹。打包与 `inspect`、`lint` 走同一条文件过滤漏斗，按顺序生效：
+
+1. 点文件和点目录（`.git`、`.github`、`.DS_Store` 等）、工作区根目录的 `dist/` 以及 `agore.yaml` 始终被跳过。
+2. 应用 `.gitignore` 规则（同时读取工作区根目录和 Skill 目录下的文件）。
+3. 应用 `skill.exclude` 排除通配符（默认：`evals/**`、`tests/**`、`**/*_test.*`；旧键 `skill.release.exclude` 仍可解析，并与它合并）。
+
+归档时间戳固定为某个日期，相同内容的重复打包逐字节一致。
 
 ## 变更日志
 
 变更日志以面向使用者的安装命令开头，使用由 `project.repository`（或 git 远程，或项目名称）推导出的仓库 slug：
 
-```markdown
+````markdown
 # diataxis v1.2.0
 
 ## Install via skills.sh
@@ -88,9 +94,9 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 ```
 
 ## Changes
-```
+````
 
-其下列出 `git log <prev-tag>..<curr-tag> -- <skill dir>` 得到的提交——即仅涉及该 Skill 目录的提交。上一个 Tag 是最新的其他 `<skill>/v*` Tag。对快照而言没有 git 区间，因此 changes 一节会显示 `_No changes recorded for this skill._`，安装行使用固定的快照版本（`@v0.0.0-snapshot`）。
+其下列出 `git log <prev-tag>..<curr-tag> -- <skill dir>` 得到的提交，即仅涉及该 Skill 目录的提交。上一个 Tag 是最新的其他 `<skill>/v*` Tag。对快照而言没有 git 区间，因此 changes 一节会显示 `_No changes recorded for this skill._`，安装行使用固定的快照版本（`@v0.0.0-snapshot`）。
 
 ## 发布拒绝启动时
 
@@ -110,5 +116,5 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
   [为什么 Git Tag 是单一事实来源（SSOT）](../explanation/git-tag-ssot.mdx)
 - 把产物推送到 GitHub：
   [如何发布到 GitHub](./publish-to-github.mdx)
-- CLI 二进制本身如何发布——一个不同的 Tag 命名空间：
+- CLI 二进制本身如何发布，一个不同的 Tag 命名空间：
   [发布流程参考](../../contributor/reference/release-process.mdx)

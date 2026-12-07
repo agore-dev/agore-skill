@@ -3,9 +3,8 @@ title: How to release a skill
 description: Tag-based releases with independent versions, snapshot test runs, and the four artifacts in dist/.
 ---
 
-You have a skill that is ready to ship and want to produce its release
-artifacts — and eventually a GitHub release — using an independent version tag
-for that one skill.
+Your skill is ready to ship. This guide tags it with an independent version,
+produces the release artifacts, and creates the GitHub release.
 
 ## Understand the two modes first
 
@@ -88,14 +87,18 @@ Useful variants:
 
 Inside the archives every path is prefixed with the skill name, so a consumer
 unpacks it to a ready `demo-skill/` folder. The bundle walks the same file
-funnel as `inspect` and `lint`: dotfiles and dot-directories (`.git`,
-`.github`, `.DS_Store`, …), the workspace-root `dist/`, and `agore.yaml` are
-always skipped; `.gitignore` rules are honored next (read from the workspace
-root and from the skill directory); only then do the exclude globs apply.
-Those globs live in `skill.exclude` (defaults: `evals/**`, `tests/**`,
-`**/*_test.*`) — the legacy `skill.release.exclude` key still parses and is
-merged with it. Archive timestamps are pinned to a fixed date, which makes
-re-bundles of identical content byte-identical.
+funnel as `inspect` and `lint`, in this order:
+
+1. Dotfiles and dot-directories (`.git`, `.github`, `.DS_Store`, …), the
+   workspace-root `dist/`, and `agore.yaml` are always skipped.
+2. `.gitignore` rules apply (read from the workspace root and from the skill
+   directory).
+3. The `skill.exclude` globs apply last (defaults: `evals/**`, `tests/**`,
+   `**/*_test.*`; the legacy `skill.release.exclude` key still parses and is
+   merged with them).
+
+Archive timestamps are pinned to a fixed date, which makes re-bundles of
+identical content byte-identical.
 
 ## The changelog
 
@@ -103,7 +106,7 @@ The changelog starts with the consumer-facing install command, using the
 repository slug derived from `project.repository` (or the git remote, or the
 project name):
 
-```markdown
+````markdown
 # diataxis v1.2.0
 
 ## Install via skills.sh
@@ -113,7 +116,7 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 ```
 
 ## Changes
-```
+````
 
 Below it lists the commits from `git log <prev-tag>..<curr-tag> -- <skill
 dir>` — commits touching that skill's directory only. The previous tag is the
