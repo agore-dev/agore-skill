@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Docs site ships a Cloudflare Pages `_redirects`: the bare root redirects to `/en`, while the language chooser at `/` remains as a fallback off Cloudflare.
+
 ### Changed
 
 - Docs homepage hero adopts the ecosystem live-terminal theme: a giant wordmark anchored left and a looping CSS terminal panel that replays `agore-skill lint --strict` with real rule IDs, replacing the static first screen.
