@@ -6,10 +6,18 @@ embedded through the global `<VhsDemo>` MDX component.
 
 | Tape                  | Records                                                                 |
 | --------------------- | ----------------------------------------------------------------------- |
+| `workflow.tape`       | Master tape: the full `init → create → inspect → lint → release` flow, cut into one clip per command by `split.py` at `# @segment` markers |
 | `help.tape`           | `agore-skill --help` and `agore-skill create --help`                     |
 | `create.tape`         | Interactive `agore-skill create` (huh form) plus the generated tree      |
-| `inspect.tape`        | `agore-skill inspect` — the L1/L2/L3 budget panel with progress bars     |
 | `lint-release.tape`   | `lint --strict`, a **snapshot-only** release, `dist/` listing, checksums  |
+
+`workflow.tape` is never rendered directly by the task. `split.py` emits one
+tape per `# @segment <name>` marker into `docs/vhs/.generated/` — each hides
+the setup plus all previous commands, so every clip starts at a clean prompt
+with the workspace in the right state — and renders them as
+`workflow-<name>.gif/.mp4`. Rendering the master by hand
+(`vhs docs/vhs/workflow.tape`) produces `workflow-full.*`, the whole flow in
+one take.
 
 ## Requirements
 
@@ -26,11 +34,13 @@ From the **repository root**:
 
 ```bash
 mise run build      # produces bin/agore-skill
-mise run docs:vhs   # renders every docs/vhs/*.tape in glob order
+mise run docs:vhs   # splits workflow.tape per command, then renders every tape
 ```
 
-A single tape: `vhs docs/vhs/create.tape` (again: from the repository root —
-see "Reproducibility" below).
+The task runs `docs/vhs/split.py` on `workflow.tape` first (segments render as
+`workflow-<name>.*`), then renders each remaining `docs/vhs/*.tape` in glob
+order. A single tape: `vhs docs/vhs/create.tape` (again: from the repository
+root — see "Reproducibility" below).
 
 `docs:vhs` exits 0 with a notice while `docs/vhs/` contains no tapes, so the
 task is safe before this directory is populated.

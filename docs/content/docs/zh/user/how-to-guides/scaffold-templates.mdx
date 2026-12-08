@@ -62,6 +62,12 @@ agore-skill create my-skill -d "Use when answering billing questions."
 
 在 TTY 中，`create` 会交互式地补齐缺失的部分：它会询问名称（当场校验 kebab-case）、这个 Skill 做什么、agent 应在何时触发它，以及模板。你的回答会被组合成 `What it does. Use when <trigger>.` 形式的描述，这就是交互式创建的 Skill 通常轻松通过 `TRIG-001` 的原因。
 
+<VhsDemo
+  name="create"
+  caption="交互式表单的动态演示：输入回答、方向键、提交。"
+  alt="agore-skill create 的终端录屏：huh 表单打开，包含 Skill Name、What does this skill do?、When should the agent trigger this skill? 和一个 Template 下拉选择。操作者输入 demo-skill、一段描述和一个触发条件，微调模板高亮并提交；CLI 以一行绿色的 Created skills/demo-skill (progressive) 以及脚手架生成的文件列表作为响应。"
+/>
+
 ## 常见失败
 
 | 症状                                        | 原因与解决方法                                                            |

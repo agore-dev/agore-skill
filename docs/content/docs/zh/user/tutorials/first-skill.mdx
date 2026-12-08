@@ -56,6 +56,12 @@ agore-skill init --yes
   <TerminalLine type="output" tone="success">✓ Created /path/to/demo-repo/agore.yaml</TerminalLine>
 </Terminal>
 
+<VhsDemo
+  name="workflow-init"
+  caption="init 的实际运行：写入 agore.yaml、.gitignore 与 CI 工作流。"
+  alt="终端录屏：agore-skill init --yes 在空仓库中运行，打印一行绿色的 Created agore.yaml，并顺带生成 .gitignore 与 .github/workflows/agore-skill.yml。"
+/>
+
 `--yes` 会跳过交互式表单，直接写入检测到的默认值。打开这个文件：
 
 ```yaml
@@ -111,9 +117,9 @@ agore-skill create demo-skill -t progressive -d "Use when testing agore-skill li
 </Terminal>
 
 <VhsDemo
-  name="create"
-  caption="交互式表单的动态演示：输入回答、方向键、提交。"
-  alt="agore-skill create 的终端录屏：huh 表单打开，包含 Skill Name、What does this skill do?、When should the agent trigger this skill? 和一个 Template 下拉选择。操作者输入 demo-skill、一段描述和一个触发条件，微调模板高亮并提交；CLI 以一行绿色的 Created skills/demo-skill (progressive) 以及脚手架生成的文件列表作为响应。"
+  name="workflow-create"
+  caption="create 的实际运行：一条命令生成 SKILL.md 与 references/guide.md。"
+  alt="终端录屏：agore-skill create demo-skill -t progressive 带描述参数运行，CLI 以一行绿色的 Created skills/demo-skill (progressive) 和脚手架生成的文件列表作为响应。"
 />
 
 有三点值得注意：
@@ -148,7 +154,7 @@ agore-skill inspect
 </Terminal>
 
 <VhsDemo
-  name="inspect"
+  name="workflow-inspect"
   caption="真实的面板，包含颜色：预算进度条和披露树。"
   alt="agore-skill inspect 的终端录屏：一个标题为 demo-skill skills/demo-skill、带有灰色 [unreleased] 徽章的圆角面板，以部分填充的进度条显示 L1 Metadata 为 120 Token 中的 21 个、L2 Body 为 2500 Token 中的 128 个（300 行中的 20 行），然后是 L3 Progressive Disclosure 共 108 Token，附带从 SKILL.md 指向 references/guide.md 的树。"
 />
@@ -169,6 +175,12 @@ agore-skill lint --strict
   <TerminalLine type="output" tone="success">✓ No lint issues found.</TerminalLine>
 </Terminal>
 
+<VhsDemo
+  name="workflow-lint"
+  caption="lint 的实际运行：十条规则全部通过，退出码 0。"
+  alt="终端录屏：agore-skill lint --strict 运行并打印一行绿色的 No lint issues found。"
+/>
+
 退出码是 `0`。使用 `--strict` 时，即使是警告也会导致命令失败；生成的模板通过了全部十条 lint 规则，所以什么也没有出现。
 
 ## 第 6 步 — 做一次快照发布
@@ -186,6 +198,12 @@ agore-skill release --skill demo-skill --snapshot --clean
   <TerminalLine type="output" tone="success">  /path/to/demo-repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
   <TerminalLine type="output" tone="success">  /path/to/demo-repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
 </Terminal>
+
+<VhsDemo
+  name="workflow-release"
+  caption="快照发布的实际运行：四份产物落进 dist/，什么都不上传。"
+  alt="终端录屏：agore-skill release --skill demo-skill --snapshot --clean 将 Skill 打包为 v0.0.0-snapshot，打印 dist/ 中的 zip、tar.gz、checksums 与 changelog 四个文件，随后 ls dist/ 列出产物。"
+/>
 
 如果你愿意，可以看看归档里面有什么：
 
