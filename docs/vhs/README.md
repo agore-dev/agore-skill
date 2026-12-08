@@ -15,7 +15,7 @@ embedded through the global `<VhsDemo>` MDX component.
 tape per `# @segment <name>` marker into `docs/vhs/.generated/` — each hides
 the setup plus all previous commands, so every clip starts at a clean prompt
 with the workspace in the right state — and renders them as
-`workflow-<name>.gif/.mp4`. Rendering the master by hand
+`workflow-<name>.gif`. Rendering the master by hand
 (`vhs docs/vhs/workflow.tape`) produces `workflow-full.*`, the whole flow in
 one take.
 
@@ -38,7 +38,7 @@ mise run docs:vhs   # splits workflow.tape per command, then renders every tape
 ```
 
 The task runs `docs/vhs/split.py` on `workflow.tape` first (segments render as
-`workflow-<name>.*`), then renders each remaining `docs/vhs/*.tape` in glob
+`workflow-<name>.gif`), then renders each remaining `docs/vhs/*.tape` in glob
 order. A single tape: `vhs docs/vhs/create.tape` (again: from the repository
 root — see "Reproducibility" below).
 
@@ -71,10 +71,12 @@ task is safe before this directory is populated.
 
 Each GIF stays under ~200 KB today (budget: 6 MB). Growth levers, in order:
 shorter `Sleep`s, fewer keystrokes, `Framerate` 20. GIF frames only store
-pixels that changed, so quiet stretches are cheap but not free. MP4 twins are
-rendered next to every GIF (`Output` may be repeated in vhs 0.12) and are
-used on the landing page, where a looping muted `<video>` costs less
-bandwidth than a GIF.
+pixels that changed, so quiet stretches are cheap but not free. Tapes render
+GIF only; the one exception is `create.tape`, which also declares an MP4
+`Output` because the landing page embeds that demo as a looping muted
+`<video>` — cheaper on bandwidth than a GIF. Don't add MP4 twins for tapes
+that no page references: recordings are stored per consumption site, not per
+format.
 
 ## Reproducibility notes / limitations
 

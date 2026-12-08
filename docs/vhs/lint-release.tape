@@ -16,7 +16,6 @@
 # backtick literals, because the lexer cannot escape quotes.
 
 Output "docs/public/demos/lint-release.gif"
-Output "docs/public/demos/lint-release.mp4"
 
 # --- Recording settings -------------------------------------------------
 

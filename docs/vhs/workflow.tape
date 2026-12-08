@@ -16,7 +16,6 @@
 # docs/vhs/README.md for the conventions (PATH pattern, prompt, colors).
 
 Output "docs/public/demos/workflow-full.gif"
-Output "docs/public/demos/workflow-full.mp4"
 
 # --- Recording settings -------------------------------------------------
 

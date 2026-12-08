@@ -32,7 +32,7 @@ description: 用固定的 VHS 工具链重新渲染嵌入文档的终端录制�
 | `create.tape`       | 交互式 `agore-skill create`（huh 表单）及生成的目录树        |
 | `lint-release.tape` | `lint --strict`、一次仅快照的发布、`dist/` 列表与校验和    |
 
-任务从不直接渲染 `workflow.tape`。`split.py` 为每个 `# @segment <名称>` 标记生成一条磁带到 `docs/vhs/.generated/`：隐藏段包含准备工作加上之前所有命令（离屏重跑），因此每段录屏都从干净的提示符开始、工作区已处于正确状态，产物为 `workflow-<名称>.gif/.mp4`。手工渲染主磁带（`vhs docs/vhs/workflow.tape`）会得到 `workflow-full.*`，即整个流程的一镜到底版本。
+任务从不直接渲染 `workflow.tape`。`split.py` 为每个 `# @segment <名称>` 标记生成一条磁带到 `docs/vhs/.generated/`：隐藏段包含准备工作加上之前所有命令（离屏重跑），因此每段录屏都从干净的提示符开始、工作区已处于正确状态，产物为 `workflow-<名称>.gif`。手工渲染主磁带（`vhs docs/vhs/workflow.tape`）会得到 `workflow-full.gif`，即整个流程的一镜到底版本。
 
 ## 如何渲染
 
@@ -44,10 +44,11 @@ mise run docs:vhs
 ```
 
 该任务先用 `docs/vhs/split.py` 切分 `workflow.tape`（片段渲染为
-`workflow-<名称>.*`），再按 glob 顺序遍历其余的 `docs/vhs/*.tape` 并
-对每个磁带运行 `vhs`。每个磁带向 `docs/public/demos/` 写入一对 GIF
-**和** MP4，文档嵌入 GIF，落地页使用 MP4。当目录中没有磁带时，该任务
-打印一条提示并以 0 退出，因此在检出的早期阶段它也保持安全。
+`workflow-<名称>.gif`），再按 glob 顺序遍历其余的 `docs/vhs/*.tape` 并
+对每个磁带运行 `vhs`。磁带向 `docs/public/demos/` 写入 GIF；
+`create.tape` 额外输出一份 MP4，因为落地页以 `<video>` 嵌入该演示。
+当目录中没有磁带时，该任务打印一条提示并以 0 退出，因此在检出的早期
+阶段它也保持安全。
 
 ## 每条磁带都遵守的约定
 
