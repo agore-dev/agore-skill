@@ -61,6 +61,12 @@ Expected output:
   <TerminalLine type="output" tone="success">✓ Created /path/to/demo-repo/agore.yaml</TerminalLine>
 </Terminal>
 
+<VhsDemo
+  name="workflow-init"
+  caption="init in motion: writes agore.yaml, .gitignore and the CI workflow."
+  alt="Terminal recording of agore-skill init --yes in an empty repository: the CLI answers with a green Created agore.yaml line, having also written .gitignore and .github/workflows/agore-skill.yml."
+/>
+
 `--yes` skips the interactive form and writes detected defaults. Open the file:
 
 ```yaml
@@ -125,9 +131,9 @@ Expected output:
 </Terminal>
 
 <VhsDemo
-  name="create"
-  caption="The interactive form in motion: answers, arrow keys, submit."
-  alt="Terminal recording of agore-skill create: the huh form opens with Skill Name, What does this skill do?, When should the agent trigger this skill? and a Template select. The operator types demo-skill, a description and a trigger, nudges the template highlight and submits; the CLI answers with a green Created skills/demo-skill (progressive) line and the scaffolded file list."
+  name="workflow-create"
+  caption="create in motion: one command scaffolds SKILL.md and references/guide.md."
+  alt="Terminal recording of agore-skill create demo-skill -t progressive with a description flag: the CLI answers with a green Created skills/demo-skill (progressive) line and the scaffolded file list."
 />
 
 Three things to notice:
@@ -167,7 +173,7 @@ Expected output (in a terminal it is a colorful panel; plain text shown here):
 </Terminal>
 
 <VhsDemo
-  name="inspect"
+  name="workflow-inspect"
   caption="The real panel, colors included: budget bars and the disclosure tree."
   alt="Terminal recording of agore-skill inspect: a rounded panel titled demo-skill skills/demo-skill with a muted [unreleased] badge shows L1 Metadata at 21 of 120 tokens and L2 Body at 128 of 2500 tokens (20 of 300 lines) as partially filled progress bars, then L3 Progressive Disclosure at 108 tokens with the SKILL.md tree leading to references/guide.md."
 />
@@ -194,6 +200,12 @@ Expected output:
   <TerminalLine type="output" tone="success">✓ No lint issues found.</TerminalLine>
 </Terminal>
 
+<VhsDemo
+  name="workflow-lint"
+  caption="lint in motion: all ten rules pass, exit code 0."
+  alt="Terminal recording of agore-skill lint --strict printing a single green No lint issues found line."
+/>
+
 And the exit code is `0`. With `--strict`, even warnings would fail the
 command; the generated template clears all ten rules, so nothing appears.
 
@@ -212,6 +224,12 @@ Expected output:
   <TerminalLine type="output" tone="success">  /path/to/demo-repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
   <TerminalLine type="output" tone="success">  /path/to/demo-repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
 </Terminal>
+
+<VhsDemo
+  name="workflow-release"
+  caption="A snapshot release in motion: four artifacts land in dist/, nothing is uploaded."
+  alt="Terminal recording of agore-skill release --skill demo-skill --snapshot --clean bundling the skill as v0.0.0-snapshot, printing the zip, tar.gz, checksums and changelog files under dist/, followed by ls dist/ listing the artifacts."
+/>
 
 Peek inside the artifacts if you like:
 

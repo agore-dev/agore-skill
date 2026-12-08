@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Docs terminal demos are now recorded as one master tape per workflow and split per command: `docs/vhs/workflow.tape` covers `init → create → inspect → lint → release`, and `docs/vhs/split.py` cuts it at `# @segment` markers into per-command clips (each re-runs prior commands hidden, so every clip starts clean). The first-skill tutorial embeds the matching clip at every command step; the interactive create-form demo moved to the scaffold-templates how-to, and `inspect.tape` was retired. Recordings are stored per consumption site (GIF for docs pages, MP4 only for the landing-page `<video>` demo), not per format.
+
+### Changed
+
 - Docs site ships a Cloudflare Pages `_redirects`: the bare root redirects to `/en`, while the language chooser at `/` remains as a fallback off Cloudflare.
 
 ### Changed
