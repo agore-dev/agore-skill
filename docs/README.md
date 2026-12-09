@@ -22,6 +22,7 @@ pnpm install   # install dependencies
 pnpm dev       # development server at http://localhost:3000
 pnpm build     # static export: `next build` + postbuild markdown copy -> `out/`
 pnpm types:check
+pnpm verify    # full-site check against out/ (see "Shared UI registry")
 ```
 
 `pnpm build` produces a fully static site in `out/` (`output: 'export'`),
@@ -42,7 +43,7 @@ as a static site with no server runtime. In the Pages wizard:
 | Build command      | `pnpm build`                         |
 | Build output dir   | `out`                                |
 | Root directory     | `docs` (advanced settings)           |
-| Env `NODE_VERSION` | `24`                                 |
+| Env `NODE_VERSION` | `24` (also pinned in `docs/.nvmrc`)  |
 | Env `PNPM_VERSION` | `10.32.1`                            |
 
 Notes:
@@ -80,38 +81,45 @@ Notes:
 | `app/api/search/route.ts`     | Search API, pre-rendered to a static index (`staticGET`) at build time   |
 | `scripts/postbuild-export.mjs`| Postbuild: copies `out/llms.mdx/<lang>/**` to `out/<lang>/**.md` URLs    |
 
-## Shared UI registry
+## Shared UI registry (v2)
 
-The brand mark and footer are consumed from the Agore shadcn registry, not
-from a package. Installed files:
+The header, footer and brand mark come from the Agore shadcn registry; the
+tokens come from its published CSS artifact. Nothing here is an npm package:
+the registry copies source into this repository, so the lock and CI are the
+only version control.
 
-| Item            | v1 URL                                      | Local file                        |
-| --------------- | ------------------------------------------- | --------------------------------- |
-| `agore-mark`    | `https://agore.dev/r/v1/agore-mark.json`     | `components/ui/agore-mark.tsx`    |
-| `agore-footer`  | `https://agore.dev/r/v1/agore-footer.json`   | `components/agore-footer.tsx`     |
-| `agore-tokens`  | `https://agore.dev/r/v1/agore-tokens.json`   | CSS only (`app/global.css`)       |
+| Item            | v2 URL                                     | Local file                        |
+| --------------- | ------------------------------------------ | --------------------------------- |
+| `agore-header`  | `https://agore.dev/r/v2/agore-header.json` | `components/agore-header.tsx`     |
+| `agore-footer`  | `https://agore.dev/r/v2/agore-footer.json` | `components/agore-footer.tsx`     |
+| `agore-mark`    | `https://agore.dev/r/v2/agore-mark.json`   | `components/ui/agore-mark.tsx`    |
+| tokens          | `https://agore.dev/tokens/v2.css`          | `brand/agore-tokens-v2.css`       |
 
-`registry.lock.json` records the item names, URLs and the SHA-256 of every
-installed file. Upgrade by re-adding an item:
+The site binding for the header (nav items, GitHub, language and theme
+controls) is `components/site-header.tsx`; the registry component stays free of
+route and i18n knowledge.
+
+`registry.lock.json` records the item URLs and the SHA-256 of every installed
+file plus the token CSS. `scripts/registry-install.mjs` and
+`scripts/registry-check.mjs` are vendored from `agore.dev` and never contact
+`ui.shadcn.com`:
 
 ```bash
-npx shadcn@latest add https://agore.dev/r/v1/agore-footer.json
+pnpm registry:install                 # rewrite files from the locked URLs
+pnpm registry:check                   # CI: upstream, lock and local must agree
 ```
 
-Then diff the result against the lock (`shasum -a 256 components/agore-footer.tsx`)
-and against the local wrapper (`components/brand-logo.tsx`). `shadcn add`
-also contacts `ui.shadcn.com` for the base colour, so it needs network access
-even when the registry URL is local.
-
-The components only read semantic tokens (`--primary`, `--background`,
-`--border`, `--muted-foreground`) and the `--brand-*` palette. This site owns
-its core tokens: `--primary` resolves to `var(--brand-mint-ink)` (#0b6b4b),
-and the registry never writes `--primary` or `--background`. `agore-tokens`
-adds `--agore-*` namespace defaults only.
+`brand/agore-tokens-v2.css` is imported first in `app/global.css`. It ships the
+`--agore-*` namespace plus the hub's core palette; the site's own `:root` and
+`.dark` rules follow the import, so `--primary`, `--background` and every other
+core token stay owned by this site. `--primary` resolves to
+`var(--brand-mint-ink)` (#0b6b4b); the registry never wins over it.
 
 `app/sitemap.ts` and `app/robots.ts` are static metadata routes built from the
 Fumadocs source loader, so the sitemap always covers the language chooser,
-both landing pages and every docs URL.
+both landing pages and every docs URL. `scripts/verify-site.mjs` checks every
+sitemap URL, its `.md` twin, canonical uniqueness, en/zh/x-default hreflang and
+every internal link, against `out/` or `--base https://skill.agore.dev`.
 
 ## Conventions
 

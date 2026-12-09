@@ -22,7 +22,20 @@ import { cp } from 'node:fs/promises';
 import path from 'node:path';
 
 const outDir = path.resolve(import.meta.dirname, '..', 'out');
+const sitePagesDir = path.resolve(import.meta.dirname, '..', 'content', 'site-pages');
 const languages = ['en', 'zh'];
+
+// Landing pages are React, not MDX, so their Markdown twins are authored in
+// `content/site-pages/`: `index.md` for `/`, `en.md` for `/en`, `zh.md` for
+// `/zh`. Copying them keeps `{page-url}.md` true for every sitemap URL.
+const sitePages = ['index.md', 'en.md', 'zh.md'];
+
+await Promise.all(
+  sitePages.map((file) =>
+    cp(path.join(sitePagesDir, file), path.join(outDir, file), { force: true }),
+  ),
+);
+console.log('postbuild-export: copied content/site-pages/*.md -> out/*.md');
 
 await Promise.all(
   languages.map(async (lang) => {

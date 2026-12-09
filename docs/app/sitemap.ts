@@ -7,12 +7,14 @@ import { source } from '@/lib/source';
 export const dynamic = 'force-static';
 
 /**
- * Every indexable URL: the language chooser at `/`, both landing pages and
- * all documentation pages in both locales. URLs come from the source loader,
- * so a new MDX file joins the sitemap without touching this file.
+ * Every indexable URL: both landing pages and all documentation pages.
+ * The bare root is deliberately absent: Cloudflare Pages redirects `/` to
+ * `/en` through `public/_redirects`, and `sitemap.xml` must only list URLs
+ * that answer 200. URLs come from the source loader, so a new MDX file joins
+ * the sitemap without touching this file.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const urls = new Set<string>([`${siteUrl}/`]);
+  const urls = new Set<string>();
 
   for (const lang of i18n.languages) {
     urls.add(`${siteUrl}/${lang}`);

@@ -90,8 +90,12 @@ jobs:
         run: mise run security
 
   docs:
-    name: Docs build
+    name: Docs site
     runs-on: ubuntu-latest
+    env:
+      # Keep this in sync with .nvmrc and the Cloudflare Pages project's
+      # NODE_VERSION, so CI and production build on the same Node major.
+      NODE_VERSION: '24'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,7 +107,21 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: true
+      - name: Show toolchain
+        run: node --version && pnpm --version
       - name: Install docs dependencies
         run: pnpm --dir docs install --frozen-lockfile
+      - name: Typecheck docs
+        run: pnpm --dir docs typecheck
       - name: Build docs
         run: pnpm --dir docs build
+      - name: Full-site check
+        # Every sitemap URL, every `{url}.md`, canonical uniqueness,
+        # en/zh/x-default hreflang and every internal link.
+        run: node docs/scripts/verify-site.mjs
+      - name: Registry drift
+        # Compares the installed agore-mark/footer/header and the vendored
+        # /tokens/v2.css against registry.lock.json and the published v2
+        # channel. Fails when a file is edited locally or upstream moves.
+        run: node docs/scripts/registry-check.mjs --lock docs/registry.lock.json --root docs
+
