@@ -22,7 +22,7 @@ pnpm install   # install dependencies
 pnpm dev       # development server at http://localhost:3000
 pnpm build     # static export: `next build` + postbuild markdown copy -> `out/`
 pnpm types:check
-pnpm verify    # full-site check against out/ (see "Shared UI registry")
+pnpm verify    # full local check against out/ (no network; the only gate)
 ```
 
 `pnpm build` produces a fully static site in `out/` (`output: 'export'`),
@@ -116,10 +116,18 @@ core token stay owned by this site. `--primary` resolves to
 `var(--brand-mint-ink)` (#0b6b4b); the registry never wins over it.
 
 `app/sitemap.ts` and `app/robots.ts` are static metadata routes built from the
-Fumadocs source loader, so the sitemap always covers the language chooser,
-both landing pages and every docs URL. `scripts/verify-site.mjs` checks every
-sitemap URL, its `.md` twin, canonical uniqueness, en/zh/x-default hreflang and
-every internal link, against `out/` or `--base https://skill.agore.dev`.
+Fumadocs source loader, so the sitemap covers both landing pages and every docs
+URL. The bare root is left out on purpose: Cloudflare Pages redirects `/` to
+`/en`, and a sitemap must only list URLs that answer 200.
+
+`scripts/verify-site.mjs` is the merge gate and runs only against `out/`,
+with no network: every sitemap URL, its `.md` twin, canonical uniqueness,
+en/zh/x-default hreflang, every internal link and every `llms.txt` link.
+There is no live sampling mode; live coverage belongs to the hub's scheduled
+health workflow, which asserts language roots, sitemap sizes, sampled `.md`
+responses, registry endpoints and a full crawl of all three sites. The
+script's `--full` mode (explicit `agore-health/1.0` User-Agent, concurrency 2)
+exists only as that health crawl and is never a deploy or merge gate.
 
 ## Conventions
 
