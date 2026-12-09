@@ -19,7 +19,7 @@ import { BentoGrid, BentoCard } from '@/components/ui/bento-grid';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
 import { CopyCommand } from '@/components/copy-command';
 import { LiveTerminal } from '@/components/live-terminal';
-import { BrandLogo } from '@/components/brand-logo';
+import { AgoreFooter } from '@/components/agore-footer';
 import { VhsDemo } from '@/components/vhs-demo';
 import { installCommand } from '@/lib/shared';
 import { cn } from '@/lib/utils';
@@ -586,47 +586,37 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
         </div>
       </section>
 
-      {/* Unified simple footer */}
-      <footer className="border-t py-8">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo />
-            <span className="text-xs">Apache-2.0</span>
-          </div>
-          <nav className="flex flex-wrap items-center gap-5">
-            <Link href={`/${lang}/docs/user`} className="hover:text-foreground">
-              {t.footerUser}
-            </Link>
-            <Link href={`/${lang}/docs/contributor`} className="hover:text-foreground">
-              {t.footerContributor}
-            </Link>
-            <a
-              href="https://github.com/agore-dev/agore-skill"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-foreground"
-            >
-              {t.footerGitHub}
-            </a>
-            <a
-              href="https://agore.dev"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-foreground"
-            >
-              {t.footerHub}
-            </a>
-            <a
-              href="https://eval.agore.dev"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-foreground"
-            >
-              {t.footerEval}
-            </a>
-          </nav>
-        </div>
-      </footer>
+      {/* Shared registry footer; every colour comes from this site's tokens. */}
+      <AgoreFooter
+        productName="agore-skill"
+        tagline={
+          lang === 'zh'
+            ? '像发布软件一样发布 Agent Skills'
+            : 'Ship Agent Skills like software'
+        }
+        note="Apache-2.0"
+        columns={[
+          {
+            title: lang === 'zh' ? '文档' : 'Docs',
+            links: [
+              { label: t.footerUser, href: `/${lang}/docs/user` },
+              { label: t.footerContributor, href: `/${lang}/docs/contributor` },
+            ],
+          },
+          {
+            title: lang === 'zh' ? '生态' : 'Ecosystem',
+            links: [
+              {
+                label: t.footerGitHub,
+                href: 'https://github.com/agore-dev/agore-skill',
+                external: true,
+              },
+              { label: t.footerHub, href: 'https://agore.dev', external: true },
+              { label: t.footerEval, href: 'https://eval.agore.dev', external: true },
+            ],
+          },
+        ]}
+      />
     </main>
   );
 }
