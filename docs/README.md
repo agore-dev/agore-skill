@@ -36,7 +36,7 @@ as a static site with no server runtime. In the Pages wizard:
 
 | Setting            | Value                                |
 | ------------------ | ------------------------------------ |
-| Project name       | `agore-dev` (or your choice)         |
+| Project name       | `agore-skill` (must match the CNAME) |
 | Production branch  | `main`                               |
 | Preset             | Next.js (Static HTML Export)         |
 | Build command      | `pnpm build`                         |
@@ -79,6 +79,39 @@ Notes:
 | `components/`                 | shadcn/ui and Magic UI components (`components/ui/`)                     |
 | `app/api/search/route.ts`     | Search API, pre-rendered to a static index (`staticGET`) at build time   |
 | `scripts/postbuild-export.mjs`| Postbuild: copies `out/llms.mdx/<lang>/**` to `out/<lang>/**.md` URLs    |
+
+## Shared UI registry
+
+The brand mark and footer are consumed from the Agore shadcn registry, not
+from a package. Installed files:
+
+| Item            | v1 URL                                      | Local file                        |
+| --------------- | ------------------------------------------- | --------------------------------- |
+| `agore-mark`    | `https://agore.dev/r/v1/agore-mark.json`     | `components/ui/agore-mark.tsx`    |
+| `agore-footer`  | `https://agore.dev/r/v1/agore-footer.json`   | `components/agore-footer.tsx`     |
+| `agore-tokens`  | `https://agore.dev/r/v1/agore-tokens.json`   | CSS only (`app/global.css`)       |
+
+`registry.lock.json` records the item names, URLs and the SHA-256 of every
+installed file. Upgrade by re-adding an item:
+
+```bash
+npx shadcn@latest add https://agore.dev/r/v1/agore-footer.json
+```
+
+Then diff the result against the lock (`shasum -a 256 components/agore-footer.tsx`)
+and against the local wrapper (`components/brand-logo.tsx`). `shadcn add`
+also contacts `ui.shadcn.com` for the base colour, so it needs network access
+even when the registry URL is local.
+
+The components only read semantic tokens (`--primary`, `--background`,
+`--border`, `--muted-foreground`) and the `--brand-*` palette. This site owns
+its core tokens: `--primary` resolves to `var(--brand-mint-ink)` (#0b6b4b),
+and the registry never writes `--primary` or `--background`. `agore-tokens`
+adds `--agore-*` namespace defaults only.
+
+`app/sitemap.ts` and `app/robots.ts` are static metadata routes built from the
+Fumadocs source loader, so the sitemap always covers the language chooser,
+both landing pages and every docs URL.
 
 ## Conventions
 

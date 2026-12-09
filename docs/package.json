@@ -5,7 +5,8 @@
   "scripts": {
     "build": "next build && node scripts/postbuild-export.mjs",
     "dev": "next dev",
-    "types:check": "next typegen && tsc --noEmit"
+    "types:check": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "engines": {
     "node": ">=24"
