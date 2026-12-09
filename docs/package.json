@@ -9,7 +9,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "verify": "node scripts/verify-site.mjs",
     "registry:check": "node scripts/registry-check.mjs --lock registry.lock.json --root .",
-    "registry:install": "node scripts/registry-install.mjs --lock registry.lock.json --root ."
+    "registry:install": "node scripts/registry-install.mjs --lock registry.lock.json --root .",
+    "verify:live": "node scripts/verify-site.mjs --base https://skill.agore.dev"
   },
   "engines": {
     "node": ">=24"
