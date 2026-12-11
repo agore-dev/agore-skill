@@ -1,6 +1,6 @@
 ---
 title: How to enforce lint in CI
-description: Set up agore-skill lint as a CI gate, with strict mode, ignore lists, exit codes, and fixes for each failure.
+description: Set up agore-skill lint as a CI gate, with strict mode, SARIF upload for GitHub code scanning, ignore lists, exit codes, and fixes for each failure.
 ---
 
 You want every pull request blocked when a skill breaks a rule, and you want
@@ -46,7 +46,8 @@ The exact failure text is `Lint found blocking diagnostics.`
 
 ## Machine-readable output
 
-For tools that want to annotate the diff, use the flat JSON form:
+For tools that want a generic machine-readable form, use the flat JSON
+output (on GitHub, prefer the SARIF form described below):
 
 ```bash
 agore-skill lint --json
@@ -66,6 +67,38 @@ agore-skill lint --json
 
 Note the shape: `--json` emits a **flat array of Diagnostic objects**, not a
 grouped-per-skill structure. Clean output is `[]`.
+
+## GitHub code scanning with SARIF
+
+On GitHub, `--sarif` turns lint results into code-scanning annotations on
+the PR diff. Lint prints a SARIF 2.1.0 log that
+`github/codeql-action/upload-sarif` accepts directly:
+
+```yaml
+permissions:
+  security-events: write
+
+steps:
+  - name: Lint skills
+    run: agore-skill lint --strict --sarif > results.sarif
+  - name: Upload SARIF
+    if: always()
+    uses: github/codeql-action/upload-sarif@v4
+    with:
+      sarif_file: results.sarif
+```
+
+Two details make this work as a gate:
+
+- `--sarif` keeps the normal exit codes, so the lint step still fails the
+  job on errors (and on warnings under `--strict`).
+- The upload step needs `if: always()` and `security-events: write`, so the
+  results reach the Security tab even when lint fails. A clean run uploads
+  a log with an empty `results` array, which GitHub accepts.
+
+Each result's URI is the workspace-root-relative path of the offending file,
+so annotations land on the right lines of the diff. `--sarif` and `--json`
+are mutually exclusive.
 
 ## Ignoring rules you do not want
 

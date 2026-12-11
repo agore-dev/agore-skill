@@ -1,6 +1,6 @@
 ---
 title: lint
-description: agore-skill lint 参考：旗标、严格模式、退出码与 JSON 输出。
+description: agore-skill lint 参考：旗标、严格模式、退出码与 JSON/SARIF 输出。
 ---
 
 ## 用法
@@ -16,6 +16,7 @@ description: agore-skill lint 参考：旗标、严格模式、退出码与 JSON
 | `--changed`| off          | 仅 lint 自 `workspace.base` 以来有变更的 Skill，包括未提交的工作树变更 |
 | `--strict` | off          | 将警告视为失败                                          |
 | `--json`   | off          | 以 JSON 打印诊断                                        |
+| `--sarif`  | off          | 以 SARIF 2.1.0 日志打印诊断（与 `--json` 互斥）           |
 | `--config` | `agore.yaml` | 全局旗标：配置文件路径                                  |
 | `--verbose`| off          | 全局旗标：详细诊断                                      |
 
@@ -32,13 +33,13 @@ description: agore-skill lint 参考：旗标、严格模式、退出码与 JSON
 
 零配置：没有 `agore.yaml` 时，应用内建默认值（包括默认预算）。
 
-空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`）并以退出码 `0` 结束。传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
+空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`，使用 `--sarif` 时为 `results` 为空的 SARIF 日志）并以退出码 `0` 结束。传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
 
 **文件集合。** 每个 Skill 暴露出来供扫描的文件来自与 `inspect` 和 `release` 相同的漏斗：点文件与点目录、工作区根目录的 `dist/`、Skill 根目录的 `agore.yaml`、`.gitignore` 规则以及 `skill.exclude` glob。被漏斗跳过的文件不会被扫描，`SEC-001` 不会看到它们。二进制文件（前 512 字节内含 NUL 字节）同样被 `SEC-001` 跳过。规则级细节见 [Lint 规则参考](./lint-rules.mdx)。
 
 ## 渲染
 
-不传 `--json` 时，干净通过会打印 `✓ No lint issues found.`。存在诊断时以表格渲染，列为 Skill、Rule、Severity、File、Message，随后是汇总行 `<N> error(s), <M> warning(s)`。
+不传 `--json` 或 `--sarif` 时，干净通过会打印 `✓ No lint issues found.`。存在诊断时以表格渲染，列为 Skill、Rule、Severity、File、Message，随后是汇总行 `<N> error(s), <M> warning(s)`。
 
 ## JSON 输出
 
@@ -65,6 +66,20 @@ description: agore-skill lint 参考：旗标、严格模式、退出码与 JSON
 
 字段定义见：[JSON Schema](./json-schemas.mdx)。干净通过时为 `[]`。
 
+## SARIF 输出
+
+`--sarif` 输出 [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) 日志（缩进两个空格），用于 GitHub 代码扫描，与 `--json` 互斥。日志包含一次运行，其 `tool.driver` 为 `agore-skill`，声明了全部十条规则（`id`、`name`、`shortDescription`，以及指向 [Lint 规则参考](./lint-rules.mdx) 的 `helpUri`）。每条诊断对应一个 result：
+
+- `ruleId` 为规则 ID，`level` 在 `Error` 时为 `error`，在 `Warning` 时为 `warning`。
+- `msg.text` 在已知 Skill 名时以方括号加上 Skill 名前缀。
+- `locations[0].physicalLocation.artifactLocation.uri` 为相对工作区根目录、使用正斜杠的出错文件路径（Skill 目录与诊断文件拼接）。没有文件的诊断省略 `locations`。
+
+```bash
+agore-skill lint --sarif > results.sarif
+```
+
+退出码不变：打印日志后，存在阻断性诊断时仍以 `Lint found blocking diagnostics.` 失败，因此 CI 任务可以先以 lint 作为门禁，再在后续的 `if: always()` 步骤中上传 SARIF。完整的 `github/codeql-action/upload-sarif` 工作流见[如何在 CI 中强制执行 lint](../how-to-guides/lint-in-ci.mdx)。干净通过时输出 `results` 为空的日志。
+
 ## 与 release 的交互
 
 release 命令在打包前运行同一套规则引擎作为关卡，出现任何 `Error` 诊断即中止。警告不会阻断发布。
@@ -76,5 +91,6 @@ release 命令在打包前运行同一套规则引擎作为关卡，出现任何
 | 存在阻断性诊断                   | `Lint found blocking diagnostics.`                           | 1      |
 | 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
 | `--changed` 无法解析基础分支     | `cannot compute changed skills from <base>...HEAD: ...`      | 1      |
+| 同时传入 `--json` 与 `--sarif`  | `--json and --sarif are mutually exclusive`                   | 1      |
 
 关于损坏文件的说明：目标目录存在但其中的 `SKILL.md` 无法解析时，lint 仍会产生诊断（通常是 `SPEC-001`）而非崩溃，它 lint 能解析的部分。

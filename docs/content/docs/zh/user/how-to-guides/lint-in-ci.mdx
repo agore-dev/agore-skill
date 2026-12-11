@@ -1,6 +1,6 @@
 ---
 title: 如何在 CI 中强制执行 lint
-description: 将 agore-skill lint 设为 CI 门禁，包括严格模式、忽略列表、退出码，以及每类失败的修复方法。
+description: 将 agore-skill lint 设为 CI 门禁，包括严格模式、面向 GitHub 代码扫描的 SARIF 上传、忽略列表、退出码，以及每类失败的修复方法。
 ---
 
 你希望任何 Skill 违反规则时阻塞拉取请求，并能修复 lint 报告的具体诊断。
@@ -35,7 +35,7 @@ agore-skill lint --strict --changed
 
 ## 机器可读输出
 
-对需要标注 diff 的工具，使用扁平 JSON 形式：
+对需要通用机器可读输出的工具，使用扁平 JSON 形式（在 GitHub 上优先使用下文介绍的 SARIF 形式）：
 
 ```bash
 agore-skill lint --json
@@ -54,6 +54,31 @@ agore-skill lint --json
 ```
 
 注意其结构：`--json` 输出的是**扁平的 Diagnostic 对象数组**，而不是按 Skill 分组的结构。无问题时输出为 `[]`。
+
+## 用 SARIF 接入 GitHub 代码扫描
+
+在 GitHub 上，`--sarif` 可以把 lint 结果变成 PR diff 上的代码扫描标注。lint 输出 SARIF 2.1.0 日志，`github/codeql-action/upload-sarif` 可以直接接收：
+
+```yaml
+permissions:
+  security-events: write
+
+steps:
+  - name: Lint skills
+    run: agore-skill lint --strict --sarif > results.sarif
+  - name: Upload SARIF
+    if: always()
+    uses: github/codeql-action/upload-sarif@v4
+    with:
+      sarif_file: results.sarif
+```
+
+两个细节让它能够作为门禁正常工作：
+
+- `--sarif` 保持原有退出码，出现错误时（以及 `--strict` 下出现警告时）lint 步骤仍然会让任务失败。
+- 上传步骤需要 `if: always()` 和 `security-events: write`，这样即使 lint 失败，结果也会进入 Security 标签页。干净通过时上传的日志 `results` 为空数组，GitHub 会正常接受。
+
+每个 result 的 URI 是出错文件相对工作区根目录的路径，因此标注会落在 diff 的正确位置。`--sarif` 与 `--json` 互斥。
 
 ## 忽略不想要的规则
 

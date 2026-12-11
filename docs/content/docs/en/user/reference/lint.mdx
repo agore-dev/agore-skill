@@ -1,6 +1,6 @@
 ---
 title: lint
-description: Reference for agore-skill lint — flags, strictness, exit codes, and JSON output.
+description: Reference for agore-skill lint — flags, strictness, exit codes, and JSON/SARIF output.
 ---
 
 ## Usage
@@ -16,6 +16,7 @@ description: Reference for agore-skill lint — flags, strictness, exit codes, a
 | `--changed`| off          | Only lint skills changed since `workspace.base`, including uncommitted working-tree changes |
 | `--strict` | off          | Treat warnings as failures                           |
 | `--json`   | off          | Print diagnostics as JSON                            |
+| `--sarif`  | off          | Print diagnostics as a SARIF 2.1.0 log (mutually exclusive with `--json`) |
 | `--config` | `agore.yaml` | Global flag: path to the config file                 |
 | `--verbose`| off          | Global flag: verbose diagnostics                     |
 
@@ -41,8 +42,9 @@ Zero-config: without an `agore.yaml`, the built-in defaults (including the
 default budgets) apply.
 
 Empty sets: no discovered skills prints `No skills found.` (or `[]` with
-`--json`) and exits `0`; `--changed` with nothing changed prints
-`No changed skills.` and exits `0`.
+`--json`, or a SARIF log with empty `results` with `--sarif`) and exits
+`0`; `--changed` with nothing changed prints `No changed skills.` and exits
+`0`.
 
 **File set.** The files a skill exposes for scanning come from the same
 funnel `inspect` and `release` use: dotfiles and dot-directories, the
@@ -54,7 +56,7 @@ the first 512 bytes) are skipped by `SEC-001` too. Rule-level detail is in
 
 ## Rendering
 
-Without `--json`, a clean run prints `✓ No lint issues found.` Any
+Without `--json` or `--sarif`, a clean run prints `✓ No lint issues found.` Any
 diagnostics render as a table with the columns Skill, Rule, Severity, File,
 Message, followed by a summary line `<N> error(s), <M> warning(s)`.
 
@@ -85,6 +87,34 @@ spaces), across all linted skills. Example with two diagnostics:
 Field definitions: [JSON schemas](./json-schemas.mdx). A clean run
 is `[]`.
 
+## SARIF output
+
+`--sarif` emits a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log
+(indented two spaces) for GitHub code scanning. It is mutually exclusive
+with `--json`. The log contains one run whose `tool.driver` is `agore-skill`
+with all ten rules declared (`id`, `name`, `shortDescription`, and a
+`helpUri` pointing at the [Lint rules reference](./lint-rules.mdx)). Each
+diagnostic becomes one result:
+
+- `ruleId` is the rule ID, `level` is `error` for `Error` and `warning`
+  for `Warning`.
+- `msg.text` prefixes the skill name in brackets when it is known.
+- `locations[0].physicalLocation.artifactLocation.uri` is the
+  workspace-root-relative, forward-slash path of the offending file (the
+  skill directory joined with the diagnostic's file). Diagnostics without a
+  file omit `locations`.
+
+```bash
+agore-skill lint --sarif > results.sarif
+```
+
+Exit codes are unchanged: blocking diagnostics still fail with
+`Lint found blocking diagnostics.` after the log is printed, so a CI job can
+gate on lint and upload the SARIF in a follow-up `if: always()` step. See
+[How to enforce lint in CI](../how-to-guides/lint-in-ci.mdx) for a complete
+`github/codeql-action/upload-sarif` workflow. A clean run is a log with an
+empty `results` array.
+
 ## Interaction with release
 
 The release command runs the same rule engine as a gate before bundling and
@@ -97,6 +127,7 @@ aborts on any `Error` diagnostic. Warnings do not block releases.
 | Blocking diagnostics             | `Lint found blocking diagnostics.`                        | 1    |
 | Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
 | `--changed` cannot resolve base  | `cannot compute changed skills from <base>...HEAD: ...`   | 1    |
+| `--json` and `--sarif` together  | `--json and --sarif are mutually exclusive`               | 1    |
 
 Note on degraded files: if a target directory exists but its `SKILL.md`
 cannot be parsed, lint still produces diagnostics (typically `SPEC-001`)
