@@ -198,14 +198,15 @@ func runRelease(ctx context.Context, cmd *cobra.Command, app *App, opts *release
 		return nil
 	}
 	clawhubRequest := release.ClawhubRequest{
-		ZipPath: bundle.ZipPath,
-		Version: version,
-		Slug:    clawhubConfig.Slug,
+		ZipPath:       bundle.ZipPath,
+		Version:       version,
+		Slug:          clawhubConfig.Slug,
+		ChangelogPath: bundle.ChangelogPath,
 	}
 	if app.PublishClawhub != nil {
 		err = app.PublishClawhub(ctx, clawhubRequest)
 	} else {
-		publisher := release.NewClawhubPublisher(app.out(), app.errOut())
+		publisher := release.NewClawhubPublisher(app.getenv("CLAWHUB_TOKEN"), app.out(), app.errOut())
 		err = publisher.Publish(ctx, clawhubRequest)
 	}
 	if err != nil {

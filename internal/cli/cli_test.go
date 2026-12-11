@@ -1056,6 +1056,9 @@ func TestReleaseClawhubPublisher(t *testing.T) {
 	if !strings.HasSuffix(req.ZipPath, "demo-skill_v2.0.0.zip") {
 		t.Errorf("zip path = %q", req.ZipPath)
 	}
+	if !strings.HasSuffix(req.ChangelogPath, "demo-skill_v2.0.0_CHANGELOG.md") {
+		t.Errorf("changelog path = %q", req.ChangelogPath)
+	}
 	if _, err := os.Stat(req.ZipPath); err != nil {
 		t.Errorf("zip artifact missing: %v", err)
 	}

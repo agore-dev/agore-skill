@@ -114,7 +114,7 @@ func TestClawhubPublisherSlugFlag(t *testing.T) {
 	}
 }
 
-func TestClawhubPublisherMissingCLI(t *testing.T) {
+func TestClawhubPublisherMissingCLIAndToken(t *testing.T) {
 	zipPath := writeBundleZip(t, map[string]string{"demo-skill/SKILL.md": "x"})
 	publisher := &ClawhubPublisher{
 		LookPath: func(string) (string, error) { return "", errors.New("not found") },
@@ -127,8 +127,47 @@ func TestClawhubPublisherMissingCLI(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	if !strings.Contains(err.Error(), "npm i -g clawhub") || !strings.Contains(err.Error(), "clawhub login") {
-		t.Errorf("error = %v", err)
+	for _, want := range []string{"CLAWHUB_TOKEN", "npm i -g clawhub", "clawhub login"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q should mention %q", err, want)
+		}
+	}
+}
+
+func TestClawhubPublisherChangelogFlag(t *testing.T) {
+	zipPath := writeBundleZip(t, map[string]string{"demo-skill/SKILL.md": "x"})
+	changelog := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	if err := os.WriteFile(changelog, []byte("# demo-skill v1.0.0\n\n- initial\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var gotArgs []string
+	publisher := &ClawhubPublisher{
+		LookPath: clawhubLookPathFound,
+		RunClawhub: func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+			gotArgs = append([]string(nil), args...)
+			return nil
+		},
+	}
+	req := ClawhubRequest{ZipPath: zipPath, Version: "v1.0.0", ChangelogPath: changelog}
+	if err := publisher.Publish(context.Background(), req); err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	if !strings.HasSuffix(strings.Join(gotArgs, " "), "--changelog # demo-skill v1.0.0\n\n- initial\n") {
+		t.Errorf("args = %#v", gotArgs)
+	}
+}
+
+func TestClawhubPublisherMissingChangelog(t *testing.T) {
+	zipPath := writeBundleZip(t, map[string]string{"demo-skill/SKILL.md": "x"})
+	publisher := &ClawhubPublisher{LookPath: clawhubLookPathFound}
+	req := ClawhubRequest{
+		ZipPath:       zipPath,
+		Version:       "v1.0.0",
+		ChangelogPath: filepath.Join(t.TempDir(), "absent.md"),
+	}
+	err := publisher.Publish(context.Background(), req)
+	if err == nil || !strings.Contains(err.Error(), "read changelog") {
+		t.Fatalf("error = %v", err)
 	}
 }
 
@@ -193,8 +232,8 @@ func TestExtractZipEntryRejectsTraversal(t *testing.T) {
 }
 
 func TestNewClawhubPublisher(t *testing.T) {
-	p := NewClawhubPublisher(io.Discard, io.Discard)
-	if p == nil || p.LookPath == nil || p.RunClawhub == nil {
+	p := NewClawhubPublisher("token", io.Discard, io.Discard)
+	if p == nil || p.LookPath == nil || p.RunClawhub == nil || p.Client == nil || p.APIBase == "" || p.Token != "token" {
 		t.Fatalf("publisher = %#v", p)
 	}
 	if _, err := p.LookPath("definitely-not-a-real-binary"); err == nil {

@@ -37,7 +37,7 @@ flowchart TD
     LOG --> PUB
     PUB -- bundle --> ART["归档产物即交付物"]
     PUB -- github --> GH["GitHub Release + 4 个资产：gh CLI 或 GITHUB_TOKEN"]
-    PUB -- clawhub --> CH["ClawHub 注册表：clawhub CLI"]
+    PUB -- clawhub --> CH["ClawHub 注册表：clawhub CLI 或 CLAWHUB_TOKEN"]
 `}
 />
 
@@ -70,11 +70,17 @@ flowchart TD
 
 **发布。** 非快照模式且启用 `github` 发布器时，若存在 `gh` CLI 则通过它创建发布，否则使用 `GITHUB_TOKEN` 走 GitHub REST API。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
 
-启用 `clawhub` 发布器时（需显式开启，见 [agore.yaml 参考](./config.mdx#skillrelease)），打包 zip 会被解压缩到临时目录，并通过 `clawhub skill publish <dir> --version X.Y.Z` 发布到 ClawHub 注册表（OpenClaw 生态的公共 Skill 注册表），版本号取发布 Tag 去掉开头的 `v`。发布器条目的可选 `slug` 键会以 `--slug` 转发，用于覆盖注册表中的 Skill slug。该步骤独立于 `github` 发布器并在其后运行，快照模式下从不执行。前置条件：
+启用 `clawhub` 发布器时（需显式开启，见 [agore.yaml 参考](./config.mdx#skillrelease)），打包 zip 会被解压缩到临时目录，并通过两条路径之一发布到 ClawHub 注册表（OpenClaw 生态的公共 Skill 注册表）：
 
-- Node.js 22 或更新版本（`clawhub` CLI 是 npm 包）。
-- `npm i -g clawhub`。
-- `clawhub login`（每台机器一次，CI 环境用 `clawhub login --token`）。
+1. **CLI 路径（优先）。** 当 `PATH` 中存在 `clawhub` CLI 时：执行 `clawhub skill publish <dir> --version X.Y.Z --changelog <notes>`。
+2. **HTTP API 路径（兜底）。** 当 CLI 不存在且已设置 `CLAWHUB_TOKEN` 时：以 `multipart/form-data` 直接 POST 到 `https://clawhub.ai/api/v1/skills`，携带解压缩后的文件。注册表对直接 multipart 发布设有 4MB 上限，更大的 Skill 需要走 CLI 路径（使用注册表的 upload-URL 流程），超过上限时发布会以可操作的错误失败。
+
+两条路径中，版本号都取发布 Tag 去掉开头的 `v`，发布器条目的可选 `slug` 键用于覆盖注册表中的 Skill slug（以 `--slug` 或 payload 的 `slug` 字段转发），打包生成的变更日志会作为版本说明转发。该步骤独立于 `github` 发布器并在其后运行，快照模式下从不执行。
+
+各路径的前置条件：
+
+- CLI 路径：Node.js 22 或更新版本、`npm i -g clawhub`、`clawhub login`（每台机器一次，CI 环境用 `clawhub login --token`）。
+- HTTP API 路径：导出为 `CLAWHUB_TOKEN` 的 ClawHub API Token（`clh_...`）。
 
 ## 输出
 
@@ -101,7 +107,8 @@ flowchart TD
 | 工作树不干净（Tag 模式）           | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
 | Lint 关卡失败                      | `Lint gate failed for <skill> (N error(s)): ...`                     | 1      |
 | 既无 `gh` 也无 `GITHUB_TOKEN`      | `github publisher: gh CLI not found and GITHUB_TOKEN is not set`     | 1      |
-| PATH 中无 `clawhub` CLI            | `clawhub publisher: clawhub CLI not found; install it with npm i -g clawhub ...` | 1 |
+| 既无 `clawhub` CLI 也无 `CLAWHUB_TOKEN` | `clawhub publisher: clawhub CLI not found and CLAWHUB_TOKEN is not set; install the CLI with npm i -g clawhub ...` | 1 |
+| 打包超过 4MB API 上限              | `clawhub publisher: bundle is N bytes, over the 4MB direct-publish limit; ...`   | 1 |
 
 ## 示例
 
