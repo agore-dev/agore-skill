@@ -684,6 +684,79 @@ func containsRule(diagnostics []lint.Diagnostic, id string) bool {
 	return false
 }
 
+func TestLintSARIF(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.mustRun("create", "warn-skill", "-d", "Use when short.")
+	out, err := env.run("lint", "warn-skill", "--sarif")
+	if err != nil {
+		t.Fatalf("SARIF lint: %v\n%s", err, out)
+	}
+	var log lint.SarifLog
+	if err := json.Unmarshal([]byte(out), &log); err != nil {
+		t.Fatalf("SARIF: %v\n%s", err, out)
+	}
+	if log.Version != "2.1.0" || len(log.Runs) != 1 {
+		t.Fatalf("log = %#v", log)
+	}
+	driver := log.Runs[0].Tool.Driver
+	if driver.Name != "agore-skill" || len(driver.Rules) != 10 {
+		t.Errorf("driver = %#v", driver)
+	}
+	results := log.Runs[0].Results
+	if len(results) != 1 || results[0].RuleID != "TRIG-001" || results[0].Level != "warning" {
+		t.Fatalf("results = %#v", results)
+	}
+	if !strings.Contains(results[0].Message.Text, "warn-skill") {
+		t.Errorf("msg.text missing skill name: %q", results[0].Message.Text)
+	}
+	uri := results[0].Locations[0].PhysicalLocation.ArtifactLocation.URI
+	if uri != "skills/warn-skill/SKILL.md" {
+		t.Errorf("uri = %q", uri)
+	}
+}
+
+func TestLintSARIFExitCodeAndConflict(t *testing.T) {
+	env := newTestEnv(t)
+	env.mustRun("init", "--yes")
+	badDir := filepath.Join(env.dir, "skills", "bad-skill")
+	if err := os.MkdirAll(badDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# no frontmatter\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := env.run("lint", "bad-skill", "--sarif")
+	if !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("error = %v", err)
+	}
+	var log lint.SarifLog
+	if err := json.Unmarshal([]byte(out), &log); err != nil {
+		t.Fatalf("SARIF on failing lint: %v\n%s", err, out)
+	}
+	if _, err := env.run("lint", "bad-skill", "--json", "--sarif"); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("conflict error = %v", err)
+	}
+
+	env.mustRun("create", "warn-skill", "-d", "Use when short.")
+	if _, err := env.run("lint", "warn-skill", "--sarif", "--strict"); !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("strict SARIF error = %v", err)
+	}
+}
+
+func TestLintSARIFEmpty(t *testing.T) {
+	env := newTestEnv(t)
+	env.mustRun("init", "--yes")
+	out := env.mustRun("lint", "--sarif")
+	var log lint.SarifLog
+	if err := json.Unmarshal([]byte(out), &log); err != nil {
+		t.Fatalf("SARIF: %v\n%s", err, out)
+	}
+	if len(log.Runs) != 1 || log.Runs[0].Results == nil || len(log.Runs[0].Results) != 0 {
+		t.Errorf("log = %#v", log)
+	}
+}
+
 func TestLintChangedAndEmpty(t *testing.T) {
 	env := newTestEnv(t)
 	env.setup()

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **GitHub SARIF integration**: `lint --sarif` prints a SARIF 2.1.0 log with one `agore-skill` run — all ten rules declared in `tool.driver.rules` with `helpUri` links to the docs, and one result per diagnostic with `error`/`warning` levels and workspace-root-relative file URIs. The flag is mutually exclusive with `--json` and keeps the existing exit codes, so a CI job can gate on lint and upload results to GitHub code scanning with `github/codeql-action/upload-sarif` in an `if: always()` step.
 - Docs terminal demos are now recorded as one master tape per workflow and split per command: `docs/vhs/workflow.tape` covers `init → create → inspect → lint → release`, and `docs/vhs/split.py` cuts it at `# @segment` markers into per-command clips (each re-runs prior commands hidden, so every clip starts clean). The first-skill tutorial embeds the matching clip at every command step; the interactive create-form demo moved to the scaffold-templates how-to, and `inspect.tape` was retired. Recordings are stored per consumption site (GIF for docs pages, MP4 only for the landing-page `<video>` demo), not per format.
 
 ### Changed

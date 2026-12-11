@@ -24,6 +24,7 @@ type lintOptions struct {
 	Changed bool
 	Strict  bool
 	JSON    bool
+	SARIF   bool
 }
 
 func newLintCmd(app *App) *cobra.Command {
@@ -39,10 +40,14 @@ func newLintCmd(app *App) *cobra.Command {
 	cmd.Flags().BoolVar(&opts.Changed, "changed", false, "only lint skills changed against workspace.base")
 	cmd.Flags().BoolVar(&opts.Strict, "strict", false, "treat warnings as failures")
 	cmd.Flags().BoolVar(&opts.JSON, "json", false, "print diagnostics as JSON")
+	cmd.Flags().BoolVar(&opts.SARIF, "sarif", false, "print diagnostics as a SARIF 2.1.0 log (for github/codeql-action/upload-sarif)")
 	return cmd
 }
 
 func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string) error {
+	if opts.JSON && opts.SARIF {
+		return errors.New("--json and --sarif are mutually exclusive")
+	}
 	configPath, err := app.configPath(cmd)
 	if err != nil {
 		return err
@@ -66,6 +71,10 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 			if _, err := fmt.Fprintln(app.out(), "[]"); err != nil {
 				return err
 			}
+		} else if opts.SARIF {
+			if err := printSARIF(app, lint.ToSARIF(nil, nil)); err != nil {
+				return err
+			}
 		} else if opts.Changed {
 			if _, err := fmt.Fprintln(app.out(), ui.MutedStyle.Render("No changed skills.")); err != nil {
 				return err
@@ -79,9 +88,16 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 	}
 
 	diagnostics := make([]lint.Diagnostic, 0)
+	skillDirs := make(map[string]string)
 	exclude := cfg.Skill.EffectiveExclude()
 	for _, target := range targets {
-		diagnostics = append(diagnostics, lintTargetWithExclude(root, target, cfg.Skill.Lint, exclude)...)
+		found := lintTargetWithExclude(root, target, cfg.Skill.Lint, exclude)
+		for _, diagnostic := range found {
+			if _, ok := skillDirs[diagnostic.Skill]; !ok {
+				skillDirs[diagnostic.Skill] = filepath.ToSlash(target.RelPath)
+			}
+		}
+		diagnostics = append(diagnostics, found...)
 	}
 
 	if opts.JSON {
@@ -92,6 +108,10 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 		if _, err := fmt.Fprintln(app.out(), string(data)); err != nil {
 			return err
 		}
+	} else if opts.SARIF {
+		if err := printSARIF(app, lint.ToSARIF(diagnostics, skillDirs)); err != nil {
+			return err
+		}
 	} else if err := ui.RenderLint(app.out(), diagnostics); err != nil {
 		return err
 	}
@@ -99,6 +119,17 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 	strict := opts.Strict || cfg.Skill.Lint.Strict
 	if lint.HasError(diagnostics) || (strict && lint.HasWarning(diagnostics)) {
 		return ErrLintFailed
+	}
+	return nil
+}
+
+func printSARIF(app *App, log lint.SarifLog) error {
+	data, err := json.MarshalIndent(log, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode lint SARIF: %w", err)
+	}
+	if _, err := fmt.Fprintln(app.out(), string(data)); err != nil {
+		return err
 	}
 	return nil
 }
