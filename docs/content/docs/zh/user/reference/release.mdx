@@ -37,6 +37,7 @@ flowchart TD
     LOG --> PUB
     PUB -- bundle --> ART["归档产物即交付物"]
     PUB -- github --> GH["GitHub Release + 4 个资产：gh CLI 或 GITHUB_TOKEN"]
+    PUB -- clawhub --> CH["ClawHub 注册表：clawhub CLI"]
 `}
 />
 
@@ -69,6 +70,12 @@ flowchart TD
 
 **发布。** 非快照模式且启用 `github` 发布器时，若存在 `gh` CLI 则通过它创建发布，否则使用 `GITHUB_TOKEN` 走 GitHub REST API。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
 
+启用 `clawhub` 发布器时（需显式开启，见 [agore.yaml 参考](./config.mdx#skillrelease)），打包 zip 会被解压缩到临时目录，并通过 `clawhub skill publish <dir> --version X.Y.Z` 发布到 ClawHub 注册表（OpenClaw 生态的公共 Skill 注册表），版本号取发布 Tag 去掉开头的 `v`。发布器条目的可选 `slug` 键会以 `--slug` 转发，用于覆盖注册表中的 Skill slug。该步骤独立于 `github` 发布器并在其后运行，快照模式下从不执行。前置条件：
+
+- Node.js 22 或更新版本（`clawhub` CLI 是 npm 包）。
+- `npm i -g clawhub`。
+- `clawhub login`（每台机器一次，CI 环境用 `clawhub login --token`）。
+
 ## 输出
 
 成功时打印打包行与四个产物路径：
@@ -94,6 +101,7 @@ flowchart TD
 | 工作树不干净（Tag 模式）           | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
 | Lint 关卡失败                      | `Lint gate failed for <skill> (N error(s)): ...`                     | 1      |
 | 既无 `gh` 也无 `GITHUB_TOKEN`      | `github publisher: gh CLI not found and GITHUB_TOKEN is not set`     | 1      |
+| PATH 中无 `clawhub` CLI            | `clawhub publisher: clawhub CLI not found; install it with npm i -g clawhub ...` | 1 |
 
 ## 示例
 

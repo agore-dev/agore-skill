@@ -170,30 +170,62 @@ func runRelease(ctx context.Context, cmd *cobra.Command, app *App, opts *release
 		return err
 	}
 
-	if opts.Snapshot || !publisherEnabled(cfg, config.PublisherGitHub) {
+	if opts.Snapshot {
 		return nil
 	}
-	request := release.GitHubRequest{
-		Repository: release.RepoSlug(repository, project),
-		Tag:        tag,
-		Title:      fmt.Sprintf("%s %s", target.Name, version),
-		NotesFile:  bundle.ChangelogPath,
-		Files:      []string{bundle.ZipPath, bundle.TarPath, bundle.ChecksumsPath, bundle.ChangelogPath},
+
+	if publisherEnabled(cfg, config.PublisherGitHub) {
+		request := release.GitHubRequest{
+			Repository: release.RepoSlug(repository, project),
+			Tag:        tag,
+			Title:      fmt.Sprintf("%s %s", target.Name, version),
+			NotesFile:  bundle.ChangelogPath,
+			Files:      []string{bundle.ZipPath, bundle.TarPath, bundle.ChecksumsPath, bundle.ChangelogPath},
+		}
+		if app.PublishGitHub != nil {
+			err = app.PublishGitHub(ctx, request)
+		} else {
+			publisher := release.NewGitHubPublisher(app.getenv("GITHUB_TOKEN"), app.out(), app.errOut())
+			err = publisher.Publish(ctx, request)
+		}
+		if err != nil {
+			return err
+		}
 	}
-	if app.PublishGitHub != nil {
-		return app.PublishGitHub(ctx, request)
+
+	clawhubConfig, enabled := publisherConfig(cfg, config.PublisherClawhub)
+	if !enabled {
+		return nil
 	}
-	publisher := release.NewGitHubPublisher(app.getenv("GITHUB_TOKEN"), app.out(), app.errOut())
-	return publisher.Publish(ctx, request)
+	clawhubRequest := release.ClawhubRequest{
+		ZipPath: bundle.ZipPath,
+		Version: version,
+		Slug:    clawhubConfig.Slug,
+	}
+	if app.PublishClawhub != nil {
+		err = app.PublishClawhub(ctx, clawhubRequest)
+	} else {
+		publisher := release.NewClawhubPublisher(app.out(), app.errOut())
+		err = publisher.Publish(ctx, clawhubRequest)
+	}
+	if err != nil {
+		return err
+	}
+	return printClawhub(app, target.Name, version)
 }
 
 func publisherEnabled(cfg config.Config, publisher string) bool {
+	_, enabled := publisherConfig(cfg, publisher)
+	return enabled
+}
+
+func publisherConfig(cfg config.Config, publisher string) (config.PublisherConfig, bool) {
 	for _, candidate := range cfg.Skill.Release.Publishers {
 		if candidate.Type == publisher {
-			return true
+			return candidate, true
 		}
 	}
-	return false
+	return config.PublisherConfig{}, false
 }
 
 func printBundle(app *App, bundle *release.Bundle, version string) error {
@@ -206,4 +238,9 @@ func printBundle(app *App, bundle *release.Bundle, version string) error {
 		}
 	}
 	return nil
+}
+
+func printClawhub(app *App, skillName, version string) error {
+	_, err := fmt.Fprintln(app.out(), ui.SuccessStyle.Render("✓ Published ")+skillName+" "+version+" to ClawHub")
+	return err
 }

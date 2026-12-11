@@ -90,14 +90,21 @@ type ReleaseConfig struct {
 }
 
 // PublisherConfig names one release publisher.
+//
+// Slug is optional and only honored by the clawhub publisher: it overrides
+// the registry skill slug that the clawhub CLI would otherwise derive from
+// the skill name.
 type PublisherConfig struct {
 	Type string `yaml:"type"`
+	Slug string `yaml:"slug,omitempty"`
 }
 
-// PublisherBundle and PublisherGitHub are the only supported publishers.
+// PublisherBundle, PublisherGitHub and PublisherClawhub are the supported
+// publishers. bundle and github are enabled by default; clawhub is opt-in.
 const (
-	PublisherBundle = "bundle"
-	PublisherGitHub = "github"
+	PublisherBundle  = "bundle"
+	PublisherGitHub  = "github"
+	PublisherClawhub = "clawhub"
 )
 
 // Default returns the built-in zero-config configuration.
@@ -165,9 +172,9 @@ func Load(path string) (Config, error) {
 func Validate(cfg Config) error {
 	for _, publisher := range cfg.Skill.Release.Publishers {
 		switch publisher.Type {
-		case PublisherBundle, PublisherGitHub:
+		case PublisherBundle, PublisherGitHub, PublisherClawhub:
 		default:
-			return fmt.Errorf("unsupported publisher type %q (allowed: %s, %s)", publisher.Type, PublisherBundle, PublisherGitHub)
+			return fmt.Errorf("unsupported publisher type %q (allowed: %s, %s, %s)", publisher.Type, PublisherBundle, PublisherGitHub, PublisherClawhub)
 		}
 	}
 	return nil

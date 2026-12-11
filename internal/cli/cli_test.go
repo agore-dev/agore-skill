@@ -1012,6 +1012,123 @@ func TestReleasePublisherError(t *testing.T) {
 	}
 }
 
+func (e *testEnv) setPublishers(t *testing.T, publishers ...config.PublisherConfig) {
+	t.Helper()
+	path := filepath.Join(e.dir, "agore.yaml")
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Skill.Release.Publishers = publishers
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReleaseClawhubPublisher(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
+	env.setPublishers(t,
+		config.PublisherConfig{Type: config.PublisherBundle},
+		config.PublisherConfig{Type: config.PublisherClawhub, Slug: "acme-skill"},
+	)
+	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error {
+		t.Error("github publisher must not run when it is not configured")
+		return nil
+	}
+	var requests []release.ClawhubRequest
+	env.app.PublishClawhub = func(_ context.Context, req release.ClawhubRequest) error {
+		requests = append(requests, req)
+		return nil
+	}
+	out := env.mustRun("release", "--tag", "v2.0.0")
+	if !strings.Contains(out, "Published demo-skill v2.0.0 to ClawHub") {
+		t.Errorf("output = %q", out)
+	}
+	if len(requests) != 1 {
+		t.Fatalf("clawhub requests = %#v", requests)
+	}
+	req := requests[0]
+	if req.Version != "v2.0.0" || req.Slug != "acme-skill" {
+		t.Errorf("request = %#v", req)
+	}
+	if !strings.HasSuffix(req.ZipPath, "demo-skill_v2.0.0.zip") {
+		t.Errorf("zip path = %q", req.ZipPath)
+	}
+	if _, err := os.Stat(req.ZipPath); err != nil {
+		t.Errorf("zip artifact missing: %v", err)
+	}
+}
+
+func TestReleaseClawhubRunsAlongsideGitHub(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.app.DescribeTag = func(string) (string, error) { return "demo-skill/v1.2.0", nil }
+	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
+	env.setPublishers(t,
+		config.PublisherConfig{Type: config.PublisherGitHub},
+		config.PublisherConfig{Type: config.PublisherClawhub},
+	)
+	githubCalled := false
+	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error {
+		githubCalled = true
+		return nil
+	}
+	clawhubCalled := false
+	env.app.PublishClawhub = func(_ context.Context, req release.ClawhubRequest) error {
+		clawhubCalled = true
+		if req.Slug != "" {
+			t.Errorf("slug should default to empty: %#v", req)
+		}
+		return nil
+	}
+	env.mustRun("release")
+	if !githubCalled || !clawhubCalled {
+		t.Errorf("github = %v, clawhub = %v", githubCalled, clawhubCalled)
+	}
+}
+
+func TestReleaseClawhubDisabledByDefault(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.app.DescribeTag = func(string) (string, error) { return "demo-skill/v1.2.0", nil }
+	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
+	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error { return nil }
+	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error {
+		t.Error("clawhub publisher must not run by default")
+		return nil
+	}
+	env.mustRun("release")
+}
+
+func TestReleaseClawhubSkippedOnSnapshot(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.setPublishers(t,
+		config.PublisherConfig{Type: config.PublisherBundle},
+		config.PublisherConfig{Type: config.PublisherClawhub},
+	)
+	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error {
+		t.Error("clawhub publisher must not run in snapshot mode")
+		return nil
+	}
+	env.mustRun("release", "--snapshot", "--skill", "demo-skill")
+}
+
+func TestReleaseClawhubPublisherError(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
+	env.setPublishers(t, config.PublisherConfig{Type: config.PublisherClawhub})
+	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error {
+		return errors.New("clawhub publish failed")
+	}
+	if _, err := env.run("release", "--tag", "v1.0.0"); err == nil || !strings.Contains(err.Error(), "clawhub publish failed") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestRootHelpAndErrors(t *testing.T) {
 	env := newTestEnv(t)
 	out := env.mustRun()

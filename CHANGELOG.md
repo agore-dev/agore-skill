@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **`clawhub` release publisher**: `release` can now publish the bundled skill to ClawHub, the public OpenClaw skill registry, through the external `clawhub` CLI (requires Node.js 22+, `npm i -g clawhub` and `clawhub login`). Opt in with `- type: clawhub` under `skill.release.publishers`, with an optional `slug` key to override the registry skill slug. The publisher extracts the bundle zip into a temporary directory and runs `clawhub skill publish <dir> --version X.Y.Z` with the release tag's leading `v` stripped; it runs after and independently of the `github` publisher and never in `--snapshot` mode.
 - Docs terminal demos are now recorded as one master tape per workflow and split per command: `docs/vhs/workflow.tape` covers `init → create → inspect → lint → release`, and `docs/vhs/split.py` cuts it at `# @segment` markers into per-command clips (each re-runs prior commands hidden, so every clip starts clean). The first-skill tutorial embeds the matching clip at every command step; the interactive create-form demo moved to the scaffold-templates how-to, and `inspect.tape` was retired. Recordings are stored per consumption site (GIF for docs pages, MP4 only for the landing-page `<video>` demo), not per format.
 
 ### Changed
