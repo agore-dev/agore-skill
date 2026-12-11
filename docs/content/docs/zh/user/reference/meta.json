@@ -2,7 +2,6 @@
   "title": "参考",
   "icon": "BookText",
   "pages": [
-    "index",
     "cli",
     "---命令---",
     "init",

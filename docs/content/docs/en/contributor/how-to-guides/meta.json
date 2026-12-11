@@ -2,7 +2,6 @@
   "title": "How-to Guides",
   "icon": "ListChecks",
   "pages": [
-    "index",
     "---Code---",
     "add-a-lint-rule",
     "add-a-cli-command",

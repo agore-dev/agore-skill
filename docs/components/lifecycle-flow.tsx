@@ -16,31 +16,31 @@ const stages = [
     name: 'init',
     href: '/docs/user/reference/init',
     Icon: Workflow,
-    caption: ['zero-config setup', '初始化仓库'],
+    caption: ['config & CI', '写好配置与 CI'],
   },
   {
     name: 'create',
     href: '/docs/user/reference/create',
     Icon: PackagePlus,
-    caption: ['three templates', '脚手架 Skill'],
+    caption: ['scaffold a Skill', '生成 Skill 骨架'],
   },
   {
     name: 'inspect',
     href: '/docs/user/reference/inspect',
     Icon: ScanSearch,
-    caption: ['context footprint', '上下文占用'],
+    caption: ['quantify context cost', '量化上下文成本'],
   },
   {
     name: 'lint',
     href: '/docs/user/reference/lint',
     Icon: ShieldCheck,
-    caption: ['ten rules', '十条规则把关'],
+    caption: ['ten-rule gate', '十条规则把关'],
   },
   {
     name: 'release',
     href: '/docs/user/reference/release',
     Icon: Tag,
-    caption: ['tag & bundle', '打包与发布'],
+    caption: ['bundle & publish', '打包归档发布'],
   },
 ];
 
@@ -58,7 +58,7 @@ export function LifecycleFlow({ lang }: { lang: string }) {
         {/* Connector: base hairline + animated flow dashes */}
         <svg
           aria-hidden
-          className="absolute inset-x-8 top-[52px] h-px w-[calc(100%-4rem)]"
+          className="absolute inset-x-8 top-[62px] h-px w-[calc(100%-4rem)]"
           preserveAspectRatio="none"
           viewBox="0 0 100 1"
         >

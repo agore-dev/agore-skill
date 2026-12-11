@@ -2,7 +2,6 @@
   "title": "Explanation",
   "icon": "Lightbulb",
   "pages": [
-    "index",
     "deterministic-offline-design",
     "testability-and-injection",
     "docs-information-architecture",

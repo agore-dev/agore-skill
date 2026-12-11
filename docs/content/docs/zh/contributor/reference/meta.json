@@ -2,7 +2,6 @@
   "title": "参考",
   "icon": "BookText",
   "pages": [
-    "index",
     "architecture",
     "packages",
     "---构建与测试---",

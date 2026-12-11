@@ -1,5 +1,9 @@
 {
   "title": "教程",
   "icon": "GraduationCap",
-  "pages": ["index", "development-setup", "first-contribution", "docs-local-development"]
+  "pages": [
+    "development-setup",
+    "first-contribution",
+    "docs-local-development"
+  ]
 }

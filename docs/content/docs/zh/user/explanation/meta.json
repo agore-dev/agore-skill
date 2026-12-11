@@ -2,7 +2,6 @@
   "title": "说明",
   "icon": "Lightbulb",
   "pages": [
-    "index",
     "git-tag-ssot",
     "progressive-disclosure",
     "zero-config-discovery",

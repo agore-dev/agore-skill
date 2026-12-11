@@ -2,7 +2,6 @@
   "title": "操作指南",
   "icon": "ListChecks",
   "pages": [
-    "index",
     "---设置---",
     "initialize-existing-repository",
     "scaffold-templates",

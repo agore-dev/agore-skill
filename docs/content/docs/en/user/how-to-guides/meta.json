@@ -2,7 +2,6 @@
   "title": "How-to Guides",
   "icon": "ListChecks",
   "pages": [
-    "index",
     "---Setting up---",
     "initialize-existing-repository",
     "scaffold-templates",
