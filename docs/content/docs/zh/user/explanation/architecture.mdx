@@ -5,7 +5,7 @@ description: 代码库如何组织、边界在哪里，以及为什么它是确�
 
 ## 二进制文件与入口
 
-`cmd/agore-skill/main.go` 是唯一的入口。它的 `run` 函数把一个 `App`（进程依赖：写入器、TTY 状态、环境变量查询、git 辅助函数、提示钩子）接入 cobra 命令树，并交给 `charmbracelet/fang` 执行和样式化。任何返回的错误都变成退出码 `1`；否则为 `0`。
+`cmd/agore-skill/main.go` 是唯一的入口。它的 `run` 函数把一个 `App`（进程依赖：写入器、TTY 状态、环境变量查询、git 辅助函数、提示钩子）接入 cobra 命令树，并交给 `charmbracelet/fang` 执行和样式化。任何返回的错误都变成退出码 `1`，否则为 `0`。
 
 ## 包地图
 
@@ -28,28 +28,28 @@ description: 代码库如何组织、边界在哪里，以及为什么它是确�
   </FileTree.Folder>
 </FileTree>
 
-分层是单向的：`cli` 依赖其余所有包；领域包（`config`、`workspace`、`skill`、`filefilter`、`inspect`、`lint`、`release`）从不导入 `cli`。`ui` 是一个被 `cli` 使用的叶子包；`filefilter` 是被 `inspect` 和 `release` 共享的叶子包，inspect 统计什么，release 就发布什么。
+分层是单向的：`cli` 依赖其余所有包，领域包（`config`、`workspace`、`skill`、`filefilter`、`inspect`、`lint`、`release`）从不导入 `cli`。`ui` 是被 `cli` 使用的叶子包。`filefilter` 是被 `inspect` 和 `release` 共享的叶子包，inspect 统计什么，release 就发布什么。
 
 ## 依赖注入核心
 
-CLI 执行的每一个有副作用的操作，读取 git 状态、在 `PATH` 上查找二进制、在 TTY 中提示、执行 GitHub 发布，都是 `cli.App` 结构体上的一个字段。`NewApp()` 连接真实环境；测试则用替身构造一个 `App`。这就是 CLI 逻辑无需接触终端或网络即可测试的原因，也是六个命令没有任何隐藏全局状态的原因。
+CLI 执行的每一个有副作用的操作，读取 git 状态、在 `PATH` 上查找二进制、在 TTY 中提示、执行 GitHub 发布，都是 `cli.App` 结构体上的一个字段。`NewApp()` 连接真实环境，测试则用替身构造一个 `App`。这就是 CLI 逻辑无需接触终端或网络即可测试的原因，也是六个命令没有任何隐藏全局状态的原因。
 
 ## 模板是内嵌的，不是抓取的
 
-三个脚手架（`minimal`、`progressive`、`scripted`）位于 `internal/skill/templates/`，通过 `go:embed` 编译进二进制，并经由 Go 的 `text/template` 渲染，其中一个小巧的 `yaml` 辅助函数会把值安全地加引号写入 frontmatter。生成的 Skill 在每台机器上都完全一致；`create` 既不需要网络，也不需要模板仓库。
+三个脚手架（`minimal`、`progressive`、`scripted`）位于 `internal/skill/templates/`，通过 `go:embed` 编译进二进制，并经由 Go 的 `text/template` 渲染，其中一个小巧的 `yaml` 辅助函数会把值安全地加引号写入 frontmatter。生成的 Skill 在每台机器上都完全一致，`create` 既不需要网络，也不需要模板仓库。
 
 ## 确定性、离线优先
 
 让输出可复现的设计选择：
 
 - **Token 估算器是纯算术**：ASCII 每字符 ¼ Token，非 ASCII 字符 1.5 Token，因此 inspect 和 lint 永远不依赖模型或词典。
-- **发现结果确定性排序**：根 Skill 在前，然后按相对路径的字母顺序排列；glob 展开顺序会被归一化。
+- **发现结果确定性排序**：根 Skill 在前，然后按相对路径的字母顺序排列，glob 展开顺序会被归一化。
 - **归档固定时间戳**（1980-01-01 UTC）并保留文件模式，因此对相同内容重新归档会得到相同的字节和校验和。
 - 除真实发布中的 GitHub 发布器外，**没有任何运行时网络调用**。其余一切，解析、分析、lint、归档，都能在封闭环境中工作。
 
 ## 测试姿态
 
-每个包都配有表驱动测试；lint 包额外断言所有三个内嵌模板都能通过 lint（0 错误、0 警告），这是教程所依赖的不变量。release 包则直接测试 Tag 解析、排除匹配和归档内容。
+每个包都配有表驱动测试。lint 包额外断言所有三个内嵌模板都能通过 lint（0 错误、0 警告），这是教程所依赖的不变量。release 包则直接测试 Tag 解析、排除匹配和归档内容。
 
 ## 相关内容
 

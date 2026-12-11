@@ -15,9 +15,9 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 | `skill_dir`       | string   | 相对于工作区根目录的 Skill 目录（根目录 Skill 为 `.`）。                     |
 | `l1_tokens`       | int      | `name + " " + description`（去除首尾空白）的估算 Token 数。                   |
 | `l2_tokens`       | int      | `SKILL.md` 正文（frontmatter 之后的所有内容）的估算 Token 数。                |
-| `l2_lines`        | int      | 正文的行数；末尾换行不计入。                                                 |
+| `l2_lines`        | int      | 正文的行数，末尾换行不计入。                                                 |
 | `l3_total_tokens` | int      | **所有**被扫描文件的 Token 估算总和（不仅限被引用的文件）。二进制文件不计入。 |
-| `latest_version`  | string   | 该 Skill 最新的 `<skill>/v*` SemVer Tag（如 `v1.2.0`），去掉 Skill 前缀。无此 Tag 时省略；根目录 Skill 也会回退到纯 `v*` Tag。 |
+| `latest_version`  | string   | 该 Skill 最新的 `<skill>/v*` SemVer Tag（如 `v1.2.0`），去掉 Skill 前缀。无此 Tag 时省略，根目录 Skill 也会回退到纯 `v*` Tag。 |
 | `unreleased_commits` | int   | 自 `latest_version` 以来涉及该 Skill 目录的提交数（`git log <tag>..HEAD -- <skill rel path>`）。为零或无最新版本时省略。 |
 | `files`           | []FileStat | 每个被扫描的文件，外加每个失效引用一条合成条目。                            |
 | `broken_refs`     | []string | 被引用但不存在的相对路径（已排序）。                                         |
@@ -40,7 +40,7 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 | `has_shebang`| bool   | 内容以 `#!` 开头时为 true。                                                   |
 | `binary`     | bool   | 前 512 字节内出现 NUL 字节（`0x00`）时为 true。为 false 时省略。此时 Token 数与行数为 `0`，且不计入 `l3_total_tokens`。 |
 
-关于扫描的说明：与 `inspect` 相同的文件漏斗，任意深度的点文件与点目录、工作区根目录的 `dist/` 目录、Skill 根目录的 `agore.yaml` 始终被跳过；随后应用 `.gitignore` 规则（分别读取工作区根目录与 Skill 目录）和 `skill.exclude` glob。细节见[发布格式，排除 glob](./release-format.mdx)。
+关于扫描的说明：与 `inspect` 相同的文件漏斗，任意深度的点文件与点目录、工作区根目录的 `dist/` 目录、Skill 根目录的 `agore.yaml` 始终被跳过，随后应用 `.gitignore` 规则（分别读取工作区根目录与 Skill 目录）和 `skill.exclude` glob。细节见[发布格式，排除 glob](./release-format.mdx)。
 只列出常规文件，且 `SKILL.md` 本身**不**包含在 `files` 中。
 
 ## lint Diagnostic
@@ -51,7 +51,7 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 | ---------- | ------ | ------------------------------------------------------------------------------ |
 | `rule_id`  | string | 十条规则 ID 之一（`SPEC-001` … `SEC-002`）。                                    |
 | `severity` | string | `"Error"` 或 `"Warning"`。                                                      |
-| `skill`    | string | 违规 Skill 的 frontmatter `name`；无法解析时为空。                              |
+| `skill`    | string | 违规 Skill 的 frontmatter `name`，无法解析时为空。                              |
 | `file`     | string | 诊断适用的文件，通常是 `SKILL.md`，否则为违规的相对路径。为空时省略。         |
 | `message`  | string | 由规则模板格式化出的人类可读消息。                                              |
 

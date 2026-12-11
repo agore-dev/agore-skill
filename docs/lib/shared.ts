@@ -18,11 +18,9 @@ export const gitConfig = {
   branch: 'main',
 };
 
-// Works today on a private, untagged repository. Once the repository is
-// public and has a tagged release, switch to
-// 'go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest'.
-export const installCommand =
-  'git clone https://github.com/agore-dev/agore-skill && cd agore-skill && go build -o bin/agore-skill ./cmd/agore-skill && export PATH="$PWD/bin:$PATH"';
+// Installed from the Homebrew tap (agore-dev/homebrew-tap). Building from
+// source with mise stays the contributor path; see the installation tutorial.
+export const installCommand = 'brew install agore-dev/tap/agore-skill';
 
 // `i18n` keeps OG image URLs locale-aware: `/og/docs/en/...` and `/og/docs/zh/...`.
 const getImageUrl = createGetUrl(docsImageRoute, i18n);

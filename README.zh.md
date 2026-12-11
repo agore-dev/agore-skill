@@ -47,7 +47,11 @@
 
 ## 安装
 
-首选路径是通过 [mise](https://mise.jdx.dev) 进行源码构建，它固定了整套工具链（Go、golangci-lint、goreleaser、govulncheck、VHS、act）：
+```bash
+brew install agore-dev/tap/agore-skill
+```
+
+开发场景从源码构建，使用 [mise](https://mise.jdx.dev) 固定整套工具链（Go、golangci-lint、goreleaser、govulncheck、VHS、act）：
 
 ```bash
 git clone https://github.com/agore-dev/agore-skill
@@ -57,12 +61,6 @@ mise run build    # 产出 bin/agore-skill
 export PATH="$PWD/bin:$PATH"
 agore-skill --help
 agore-skill --version   # 本地构建报告 "dev"
-```
-
-`go install` 在首个 Tag 发布之后即可使用（仓库尚未发布 Tag）：
-
-```bash
-go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
 ```
 
 ## 快速开始

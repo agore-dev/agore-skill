@@ -3,7 +3,7 @@ title: 如何在 CI 中强制执行 lint
 description: 将 agore-skill lint 设为 CI 门禁，包括严格模式、忽略列表、退出码，以及每类失败的修复方法。
 ---
 
-你希望任何一个 Skill 违反规则时都阻塞每个拉取请求，并且能够修复 lint 报告出的具体诊断。
+你希望任何 Skill 违反规则时阻塞拉取请求，并能修复 lint 报告的具体诊断。
 
 ## CI 命令
 
@@ -13,7 +13,7 @@ description: 将 agore-skill lint 设为 CI 门禁，包括严格模式、忽略
 agore-skill lint --strict --changed
 ```
 
-- `--changed` 只 lint 本分支改动的 Skill。它把 `git diff --name-only <base>...HEAD` 与 `git status --porcelain` 合并，因此已暂存、未暂存和未跟踪的工作区文件同样计入（重命名取目标路径），未提交的本地修改会被立即捕获。这样可以避免从未被触碰的旧 Skill 导致 PR 失败。
+- `--changed` 只 lint 本分支改动的 Skill。它把 `git diff --name-only <base>...HEAD` 与 `git status --porcelain` 合并，已暂存、未暂存和未跟踪的工作区文件同样计入（重命名取目标路径），未提交的本地修改会被立即捕获。这样可以避免从未被触碰的旧 Skill 导致 PR 失败。
 - `--strict` 对警告与错误一样判为失败。
 
 如果你运行过 `agore-skill init`，这道门禁已经存在于 `.github/workflows/agore-skill.yml`：它的 `verify` 任务在 pull request 和推送到 `main` 时运行 `inspect --changed`、`lint --changed --strict` 和 `eval`，它的 `release` 任务在 `v*` Tag 推送时发布。完整文件及其 `--no-ci`/`--force` 选项见 [init 参考](../reference/init.mdx)。
@@ -22,12 +22,12 @@ agore-skill lint --strict --changed
 
 | 退出码 | 含义                                                                 |
 | --------- | ------------------------------------------------------------------------ |
-| `0`       | 无错误，且，在 `--strict` 下，也无警告。                  |
+| `0`       | 无错误，且在 `--strict` 下也无警告。                        |
 | `1`       | 至少一个 `Error`，或在 `--strict` 下至少一个 `Warning`。        |
 
 两个值得明确的细节：
 
-- `strict` 也可以在 `agore.yaml` 中永久设置（`skill.lint.strict: true`）；无论配置如何，`--strict` 参数都会强制开启。
+- `strict` 也可以在 `agore.yaml` 中永久设置（`skill.lint.strict: true`）。无论配置如何，`--strict` 参数都会强制开启。
 - 未发现任何 Skill 的仓库会返回退出码 `0` 并打印
   `No skills found.`，空仓库不会让 CI 失败。
 
@@ -77,11 +77,11 @@ skill:
 
 **SPEC-002，名称问题。** frontmatter 中的 `name` 必须是 kebab-case、不超过 64 个字符，并且与 Skill 目录的基础名称完全一致。重命名目录或字段，使两者都为 `demo-skill`。
 
-**SPEC-003，描述问题。** `description` 必须非空且不超过 1024 个字符；`compatibility` 不超过 500。精简或补写描述。
+**SPEC-003，描述问题。** `description` 必须非空且不超过 1024 个字符，`compatibility` 不超过 500。精简或补写描述。
 
 **LAYOUT-001，嵌套过深。** Skill 目录必须是仓库根目录（`.`）或恰好是 `something/skill-name`，即 skills.sh 发现机制所能理解的深度。把 Skill 上移到根目录或移到 `skills/` 之下。
 
-**TRIG-001，触发条件描述薄弱（警告）。** 描述不足 40 个字符，或缺少触发相关的措辞。改写为以 "Use when …" 开头并描述实际的触发条件即可修复。
+**TRIG-001，触发条件描述薄弱（警告）。** 描述不足 40 个字符，或缺少触发相关的措辞。改写为以“Use when …”开头并描述实际的触发条件即可修复。
 
 **CTX-001，超出预算（警告）。** 越过了 `skill.lint.budgets` 规定的 L1/L2 Token 或行数预算。缩短描述、精简正文，或把细节移入 `references/` 文件。提高预算是合理的最后手段，预算是项目策略，不是硬性上限。
 

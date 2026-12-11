@@ -17,25 +17,25 @@ agore-skill init --yes
 
 - **项目名称**：当前目录的基础名称
 - **仓库 URL**：`git remote get-url origin` 的输出（如果存在 `origin`
-  远程；否则留空）
+  远程，否则留空）
 - **基准分支**：除非你另行指定，始终默认为 `main`
 - **Skill 布局**：根目录的 `SKILL.md` 得到 `skill.paths: ["."]`，
-  `skills/` 目录得到 `["skills/*"]`；两者都没有时，保持默认的
+  `skills/` 目录得到 `["skills/*"]`，两者都没有时，保持默认的
   `[".", "skills/*"]`
 
 除了 `agore.yaml`，`init` 还会铺好生命周期其余的部分：
 
-- **`.gitignore`**：缺失时创建，内容为 `dist/` 和 `.DS_Store`；已存在但
+- **`.gitignore`**：缺失时创建，内容为 `dist/` 和 `.DS_Store`，已存在但
   没有 `dist/` 行的文件会追加一行 `dist/`。
 - **`.github/workflows/agore-skill.yml`**：一个 GitHub Actions 工作流：
   `verify` 任务在 pull request 和推送到 `main` 时运行 `inspect --changed`、
-  `lint --changed --strict` 和 `eval`；`release` 任务在 `v*` Tag 推送时运行
+  `lint --changed --strict` 和 `eval`，`release` 任务在 `v*` Tag 推送时运行
   `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。除非传入
-  `--force`，已存在的工作流文件会被保留；传入 `--no-ci` 则完全跳过工作流。
+  `--force`，已存在的工作流文件会被保留，传入 `--no-ci` 则完全跳过工作流。
 
 完整生成文件的内容记录在 [init 参考](../reference/init.mdx)中。
 
-在不带 `--yes` 且 stdin 是终端时，`init` 会显示一个交互式表单并预填检测到的值，因此你可以在写入任何内容之前调整项目名称、仓库 URL 和基准分支。在脚本或流水线中（无 TTY），请传入 `--yes`；在没有 TTY 的情况下运行交互式表单会以错误和退出码 `1` 取消。
+不带 `--yes` 且 stdin 是终端时，`init` 显示预填了检测值的交互式表单，写入前可以调整项目名称、仓库 URL 和基准分支。脚本或流水线中（无 TTY）传入 `--yes`，否则表单会以错误和退出码 `1` 取消。
 
 ## 如果 agore.yaml 已经存在
 
@@ -48,25 +48,25 @@ agore-skill init --yes
 
 先决定你要哪种结果：
 
-- **保留当前配置**：什么都不做；`init` 是一次空操作。
+- **保留当前配置**：什么都不做，`init` 是一次空操作。
 - **重新生成配置**：传入 `--force`：
 
 ```bash
 agore-skill init --yes --force
 ```
 
-`--force` 会用全新的默认值加上新检测到的项目名称、仓库和基准分支覆盖该文件，并且在已存在 GitHub Actions 工作流时一并重新生成。你手工做过的每一项定制（预算、exclude 通配符、发布器列表）都会丢失，所以请先把旧文件中你在意的任何内容复制出来。
+`--force` 用全新的默认值加上新检测到的项目名称、仓库和基准分支覆盖该文件，已存在的 GitHub Actions 工作流也一并重新生成。手工做过的定制（预算、exclude 通配符、发布器列表）全部丢失，先复制出旧文件中在意的内容。
 
 ## 使用不同的基准分支
 
-如果你的主干不是 `main`，请在 `init` 之后在配置中写明，或者在交互式表单中设置。该值写入 `workspace.base`：
+主干不是 `main` 时，在 `init` 之后的配置中写明，或者在交互式表单中设置。该值写入 `workspace.base`：
 
 ```yaml
 workspace:
   base: trunk
 ```
 
-`workspace.base` 是 `inspect --changed` 和 `lint --changed` 进行 diff 的基准；参见[如何运营 monorepo](./operate-monorepo.mdx)。
+`workspace.base` 是 `inspect --changed` 和 `lint --changed` 进行 diff 的基准，参见[如何运营 monorepo](./operate-monorepo.mdx)。
 
 ## 相关内容
 

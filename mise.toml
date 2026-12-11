@@ -95,15 +95,11 @@ description = "Run the release workflow locally as a GoReleaser snapshot (no pub
 run = "sh scripts/act-release-dry-run.sh"
 
 [tasks."docs:vhs"]
-description = "Render VHS tapes under docs/vhs; workflow.tape is split per command first"
+description = "Render every VHS tape under docs/vhs"
 run = """
 found=0
-if [ -f docs/vhs/workflow.tape ]; then
-  found=1
-  python3 docs/vhs/split.py docs/vhs/workflow.tape --out docs/public/demos/workflow --render
-fi
 for tape in docs/vhs/*.tape; do
-  if [ -e "$tape" ] && [ "$(basename "$tape")" != "workflow.tape" ]; then
+  if [ -e "$tape" ]; then
     found=1
     vhs "$tape"
   fi

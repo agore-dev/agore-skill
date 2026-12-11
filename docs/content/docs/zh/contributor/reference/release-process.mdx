@@ -28,7 +28,7 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
    和 `<skill>_<version>_CHANGELOG.md`（安装头部 + 按路径过滤的
    commit），
 4. 经配置的**发布器**发布：
-   - **bundle**：默认项：artifact 即交付物，不上传。
+   - **bundle**：默认项，artifact 即交付物，不上传。
    - **github**：创建 GitHub Release 并上传四个文件，
      有 `gh` CLI 时优先使用，否则使用带 `GITHUB_TOKEN` 的
      REST API。
@@ -43,13 +43,13 @@ description: 两个 tag 命名空间、bundle 与 GitHub 发布器、GoReleaser�
 - `before` 钩子：`go mod verify`
 - **builds**：`cmd/agore-skill`，使用 `CGO_ENABLED=0`、`-trimpath`、
   `-s -w -X main.version={{.Version}}`（ldflags 注入使
-  `agore-skill --version` 报告带 Tag 的版本，去掉前导 `v`；本地构建报告
+  `agore-skill --version` 报告带 Tag 的版本，去掉前导 `v`，本地构建报告
   `dev`），覆盖 darwin/linux/windows × amd64/arm64（12 个二进制）
 - **archives**：tar.gz 命名为
-  `agore-skill_<version>_<os>_<arch>`；windows 用 zip 覆盖
+  `agore-skill_<version>_<os>_<arch>`，windows 用 zip 覆盖
 - **checksum**：`checksums.txt`，SHA-256
 - **changelog**：来自 GitHub，升序排序，按 Features
-  （`feat:`）、Bug fixes（`fix:`）和 Other changes 分组；`docs:`、`test:` 与
+  （`feat:`）、Bug fixes（`fix:`）和 Other changes 分组，`docs:`、`test:` 与
   `chore:` 的 commit 被过滤掉
 - **signs**：用 cosign `sign-blob` 对校验和 artifact 签名，产生
   `<artifact>.sig` 与 `<artifact>.pem`（无密钥，经工作流的

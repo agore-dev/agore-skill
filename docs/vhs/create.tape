@@ -23,13 +23,15 @@ Set Width 1280
 Set Height 640
 Set FontSize 18
 Set Framerate 24
-Set TypingSpeed 50ms
+Set TypingSpeed 25ms
 Set Theme "Catppuccin Mocha"
 Set CursorBlink false
 
 # Charm TUIs (huh, lipgloss) pick their color profile from these.
 Env COLORTERM "truecolor"
 Env TERM "xterm-256color"
+# The render host may export NO_COLOR; clear it so lipgloss renders colors.
+Env NO_COLOR ""
 
 # --- Hidden setup -------------------------------------------------------
 # Deterministic temp workspace, wiped first so re-renders start clean.
@@ -55,33 +57,33 @@ Show
 Type "agore-skill create"
 Enter
 Wait+Screen /Skill Name/
-Sleep 1.5s
+Sleep 1s
 
 # Skill name — the input starts focused.
 Type "demo-skill"
 Enter
-Sleep 800ms
+Sleep 500ms
 
 Type "Generate review checklists from a pull request"
 Enter
-Sleep 800ms
+Sleep 500ms
 
 Type "Use when the agent is asked to review a change"
 Enter
-Sleep 800ms
+Sleep 500ms
 
 # Template select: move the highlight down and back so the movement is
 # visible, then submit with the default `progressive` template.
 Down
-Sleep 400ms
+Sleep 300ms
 Up
-Sleep 400ms
+Sleep 300ms
 Enter
 
 Wait+Screen /Created/
-Sleep 1.2s
+Sleep 1s
 
 # Show the generated tree.
 Type "find skills -type f | sort"
 Enter
-Sleep 2s
+Sleep 1.5s

@@ -14,7 +14,7 @@ ACT_INCLUDE_DOCS=1 mise run ci:act   # also the docs job
 mise run release:act-dry-run # release workflow as a GoReleaser snapshot
 ```
 
-`ci:act` 运行 `scripts/act-ci.sh`；`release:act-dry-run` 运行
+`ci:act` 运行 `scripts/act-ci.sh`，`release:act-dry-run` 运行
 `scripts/act-release-dry-run.sh`。两者都需要 Docker。
 
 <Mermaid
@@ -41,7 +41,7 @@ flowchart TB
    `.github/act/ci.json`：Go 作业**缩减为 ubuntu 矩阵分支**，然后是
    quality 作业（`mise run ci`）、lint 作业和 security 作业。macOS 和
    Windows 分支仍只在 GitHub 上运行。
-3. **docs 作业默认跳过**：除非设置了 `ACT_INCLUDE_DOCS=1`；设置后，
+3. **docs 作业默认跳过**，设置了 `ACT_INCLUDE_DOCS=1` 后，
    文档构建也会在 act 中运行。
 
 `act` 读取 `.actrc`：`ubuntu-latest` runner 映射到本地镜像，镜像从不
@@ -57,11 +57,11 @@ flowchart TB
 ## 已知的 act 限制（以及脚本为何绕过它们）
 
 - act 的复制模式会省略 `.git`。Go 作业设置 `GOFLAGS=-buildvcs=false`
-  （检出快照没有提交）；只有 lint 作业使用 `--bind`，因为
+  （检出快照没有提交），只有 lint 作业使用 `--bind`，因为
   `goreleaser check` 需要一个仓库。GitHub Actions 检出真实历史并保持
   默认行为。
 - act 的工件服务器没有实现 `upload-artifact@v7` 协议。覆盖率上传步骤用
-  `if: ${{ !env.ACT }}` 守护；GitHub CI 仍然会上传 profile。
+  `if: ${{ !env.ACT }}` 守护，GitHub CI 仍然会上传 profile。
 - 本地运行使用 linux/arm64（本机）而非 GitHub 的 linux/amd64。
 
 ## 涉及的文件

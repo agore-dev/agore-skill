@@ -11,11 +11,11 @@ description: 在 minimal、progressive 和 scripted 三种脚手架之间做出�
 
 | 模板   | 生成的文件                                            | 适用场景…                                             |
 | ------ | ---------------------------------------------------------- | -------------------------------------------------------- |
-| `minimal`  | 仅 `SKILL.md`                                            | Skill 一屏就能放下；不需要更深的内容。  |
-| `progressive` | `SKILL.md` + `references/guide.md`（默认）            | 主体应保持简短；细节放在链接之后。 |
+| `minimal`  | 仅 `SKILL.md`                                            | Skill 一屏就能放下，不需要更深的内容。  |
+| `progressive` | `SKILL.md` + `references/guide.md`（默认）            | 主体应保持简短，细节放在链接之后。 |
 | `scripted` | `SKILL.md` + `references/guide.md` + `scripts/run.sh`      | Skill 需要在说明旁边附带可执行的工具。 |
 
-生成的 `scripts/run.sh` 以 `#!/usr/bin/env sh` 开头，并以 `0755` 权限写入，因此开箱即用即可通过 `SEC-002` 脚本卫生规则。
+生成的 `scripts/run.sh` 以 `#!/usr/bin/env sh` 开头，并以 `0755` 权限写入，开箱即可通过 `SEC-002` 脚本卫生规则。
 
 ## 脚手架生成一个 Skill
 
@@ -43,7 +43,7 @@ agore-skill create my-skill -t progressive -d "Use when the agent needs to revie
 agore-skill create my-skill -t minimal -d "Use when answering billing questions." --dir agents
 ```
 
-这会创建 `agents/my-skill`。父目录会自动创建；如果目标目录或文件已存在，则在写入任何内容之前报错并返回退出码 `1`。
+这会创建 `agents/my-skill`。父目录自动创建。目标目录或文件已存在时，在写入任何内容之前报错并返回退出码 `1`。
 
 ## 非交互式工作
 
@@ -60,22 +60,22 @@ agore-skill create my-skill -d "Use when answering billing questions."
   <TerminalLine type="output" tone="error">--description is required outside a TTY.</TerminalLine>
 </Terminal>
 
-在 TTY 中，`create` 会交互式地补齐缺失的部分：它会询问名称（当场校验 kebab-case）、这个 Skill 做什么、agent 应在何时触发它，以及模板。你的回答会被组合成 `What it does. Use when <trigger>.` 形式的描述，这就是交互式创建的 Skill 通常轻松通过 `TRIG-001` 的原因。
+在 TTY 中，`create` 会交互式地补齐缺失的部分：询问名称（当场校验 kebab-case）、这个 Skill 做什么、Agent 应在何时触发它，以及模板。你的回答会被组合成 `What it does. Use when <trigger>.` 形式的描述，这就是交互式创建的 Skill 通常轻松通过 `TRIG-001` 的原因。
 
 <VhsDemo
   name="create"
   caption="交互式表单的动态演示：输入回答、方向键、提交。"
-  alt="agore-skill create 的终端录屏：huh 表单打开，包含 Skill Name、What does this skill do?、When should the agent trigger this skill? 和一个 Template 下拉选择。操作者输入 demo-skill、一段描述和一个触发条件，微调模板高亮并提交；CLI 以一行绿色的 Created skills/demo-skill (progressive) 以及脚手架生成的文件列表作为响应。"
+  alt="agore-skill create 的终端录屏：huh 表单打开，包含 Skill Name、What does this skill do?、When should the agent trigger this skill? 和一个 Template 下拉选择。操作者输入 demo-skill、一段描述和一个触发条件，微调模板高亮并提交。CLI 以一行绿色的 Created skills/demo-skill (progressive) 以及脚手架生成的文件列表作为响应。"
 />
 
 ## 常见失败
 
 | 症状                                        | 原因与解决方法                                                            |
 | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `Skill name "X" must be kebab-case (1-64 chars, e.g. demo-skill).` | 名称违反了 kebab-case 规则；重新命名。          |
-| `Target .../skills/my-skill already exists as a directory; refusing to overwrite.` | 目标已存在；换一个新名称，或自行删除旧目录。 |
-| `Unknown template "bogus" (allowed: minimal, progressive, scripted).` | `-t` 拼写错误；使用三个确切名称之一。             |
-| `Create cancelled: huh: could not open a new TTY ...` | 没有可用终端；显式传入名称和 `-d`。                |
+| `Skill name "X" must be kebab-case (1-64 chars, e.g. demo-skill).` | 名称违反了 kebab-case 规则，重新命名。          |
+| `Target .../skills/my-skill already exists as a directory; refusing to overwrite.` | 目标已存在，换一个新名称，或自行删除旧目录。 |
+| `Unknown template "bogus" (allowed: minimal, progressive, scripted).` | `-t` 拼写错误，使用三个确切名称之一。             |
+| `Create cancelled: huh: could not open a new TTY ...` | 没有可用终端，显式传入名称和 `-d`。                |
 
 ## 相关内容
 

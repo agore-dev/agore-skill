@@ -23,22 +23,22 @@ description: agore-skill lint 参考：旗标、严格模式、退出码与 JSON
 
 `lint` 按固定顺序 SPEC-001、SPEC-002、SPEC-003、LAYOUT-001、TRIG-001、CTX-001、CTX-002、CTX-003、SEC-001、SEC-002，对每个目标 Skill 运行全部十条确定性规则。列在 `skill.lint.ignore` 中的规则会被完全跳过。
 
-严格模式由两个来源共同决定：`--strict` 旗标强制开启严格模式；否则应用 `agore.yaml` 中的 `skill.lint.strict` 值（默认 `false`）。
+严格模式由两个来源共同决定：`--strict` 旗标强制开启严格模式，否则应用 `agore.yaml` 中的 `skill.lint.strict` 值（默认 `false`）。
 
 退出码：
 
-- 当任一诊断的严重级别为 `Error`，或，在严格模式下，任一诊断的严重级别为 `Warning` 时，退出码为 `1`。消息为 `Lint found blocking diagnostics.`
+- 任一诊断为 `Error` 时退出码为 `1`，严格模式下任一诊断为 `Warning` 也为 `1`。消息为 `Lint found blocking diagnostics.`
 - 否则为 `0`，包括非严格模式下的警告。
 
 零配置：没有 `agore.yaml` 时，应用内建默认值（包括默认预算）。
 
-空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`）并以退出码 `0` 结束；传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
+空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`）并以退出码 `0` 结束。传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
 
-**文件集合。** 每个 Skill 暴露出来供扫描的文件来自与 `inspect` 和 `release` 相同的漏斗：点文件与点目录、工作区根目录的 `dist/`、Skill 根目录的 `agore.yaml`、`.gitignore` 规则以及 `skill.exclude` glob。被漏斗跳过的文件不会被扫描，`SEC-001` 不会看到它们；二进制文件（前 512 字节内含 NUL 字节）同样被 `SEC-001` 跳过。规则级细节见 [Lint 规则参考](./lint-rules.mdx)。
+**文件集合。** 每个 Skill 暴露出来供扫描的文件来自与 `inspect` 和 `release` 相同的漏斗：点文件与点目录、工作区根目录的 `dist/`、Skill 根目录的 `agore.yaml`、`.gitignore` 规则以及 `skill.exclude` glob。被漏斗跳过的文件不会被扫描，`SEC-001` 不会看到它们。二进制文件（前 512 字节内含 NUL 字节）同样被 `SEC-001` 跳过。规则级细节见 [Lint 规则参考](./lint-rules.mdx)。
 
 ## 渲染
 
-不传 `--json` 时，干净通过会打印 `✓ No lint issues found.` 存在诊断时，以表格渲染，列为 Skill、Rule、Severity、File、Message，随后是汇总行 `<N> error(s), <M> warning(s)`。
+不传 `--json` 时，干净通过会打印 `✓ No lint issues found.`。存在诊断时以表格渲染，列为 Skill、Rule、Severity、File、Message，随后是汇总行 `<N> error(s), <M> warning(s)`。
 
 ## JSON 输出
 
@@ -77,4 +77,4 @@ release 命令在打包前运行同一套规则引擎作为关卡，出现任何
 | 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
 | `--changed` 无法解析基础分支     | `cannot compute changed skills from <base>...HEAD: ...`      | 1      |
 
-关于损坏文件的说明：如果目标目录存在但其中的 `SKILL.md` 无法解析，lint 仍会产生诊断（通常是 `SPEC-001`）而非崩溃；它会 lint 那些能解析的部分。
+关于损坏文件的说明：目标目录存在但其中的 `SKILL.md` 无法解析时，lint 仍会产生诊断（通常是 `SPEC-001`）而非崩溃，它 lint 能解析的部分。

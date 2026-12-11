@@ -23,13 +23,15 @@ Set Width 1280
 Set Height 640
 Set FontSize 18
 Set Framerate 24
-Set TypingSpeed 50ms
+Set TypingSpeed 25ms
 Set Theme "Catppuccin Mocha"
 Set CursorBlink false
 
 # Charm TUIs (huh, lipgloss) pick their color profile from these.
 Env COLORTERM "truecolor"
 Env TERM "xterm-256color"
+# The render host may export NO_COLOR; clear it so lipgloss renders colors.
+Env NO_COLOR ""
 
 # --- Hidden setup -------------------------------------------------------
 # Deterministic temp workspace, wiped first so re-renders start clean.

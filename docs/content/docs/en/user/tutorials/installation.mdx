@@ -23,33 +23,37 @@ By the end, this works in your terminal:
 
 ## Prerequisites
 
-- **Go 1.25 or newer.** `go.mod` declares `go 1.25.0` as the language floor,
-  so any toolchain from 1.25.0 onward works. Check with:
+- **Homebrew.** [Homebrew](https://brew.sh) on macOS or Linux; the formula
+  ships in [agore-dev/homebrew-tap](https://github.com/agore-dev/homebrew-tap).
+  Check with:
 
 ```bash
-go version
+brew --version
 ```
-
-If it prints something like `go version go1.25.2 darwin/arm64`, you are set.
-If the command fails, install Go from [go.dev/dl](https://go.dev/dl/). This
-repository's own development pins the toolchain with mise (Go 1.26.11), but
-that is a contributor concern — see
-[Development setup](../../../contributor/tutorials/development-setup.mdx).
 
 - **Git.** The CLI reads tags, diffs and remotes through `git` commands.
   Check with `git --version`.
 
-That is all. `agore-skill` has no runtime dependencies beyond the Go toolchain
-and git — it is a single static binary, works offline, and makes no network
-calls except `release` with the GitHub publisher enabled.
+That is all. `agore-skill` has no runtime dependencies beyond git — it is a
+single static binary, works offline, and makes no network calls except
+`release` with the GitHub publisher enabled.
 
 ## Install or build
 
 Both paths produce the same binary — pick whichever fits your environment.
-**Build from source works today**; `go install` only works once the repository
-is public and has a tagged release, which does not exist yet:
+Homebrew is the daily-driver; building from source is for contributors, with
+the toolchain pinned by the repository's `mise.toml`:
 
-<CommandTabs items={['Build from source (recommended)', 'go install (after the first release)']}>
+<CommandTabs items={['Homebrew (recommended)', 'Build from source (contributors)']}>
+  <Tab>
+    <Terminal title="Homebrew">
+      <TerminalLine type="command">brew install agore-dev/tap/agore-skill</TerminalLine>
+    </Terminal>
+
+    Homebrew downloads the release binary for your platform and puts it on
+    your `PATH` — nothing else to do. Upgrade later with
+    `brew upgrade agore-skill`, remove it with `brew uninstall agore-skill`.
+  </Tab>
   <Tab>
     <Terminal title="build from source">
       <TerminalLine type="command">git clone https://github.com/agore-dev/agore-skill.git</TerminalLine>
@@ -66,21 +70,10 @@ is public and has a tagged release, which does not exist yet:
     toolchain from 1.25.0 produces the same binary, followed by the same
     `export PATH` step.
   </Tab>
-  <Tab>
-    <Terminal title="go install — requires a public repository and a tagged release">
-      <TerminalLine type="command">go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest</TerminalLine>
-      <TerminalLine type="output" tone="muted">binary lands in $GOBIN (usually $GOPATH/bin)</TerminalLine>
-    </Terminal>
-
-    The repository has not published a tagged release yet, so this command
-    fails with a module-not-found error today. Use the source build until
-    then; after the first tag it resolves normally.
-  </Tab>
 </CommandTabs>
 
-With `go install`, the binary goes into your `GOBIN` directory (usually
-`$GOPATH/bin`), which should already be on your `PATH`. The source build puts
-it in the repository's `bin/` directory, and the `export PATH` step above adds
+With Homebrew the binary is already on your `PATH`. The source build puts it
+in the repository's `bin/` directory, and the `export PATH` step above adds
 that for the current shell session — add it to your shell profile to make it
 permanent. Either way `agore-skill` is a single executable; nothing else is
 needed at runtime.
@@ -99,12 +92,8 @@ scripts, and `help`. The global flags are `--config`, `--verbose` and
 local source build; a release binary built by GoReleaser from a `v*` tag
 reports that tag without the leading `v` (for example
 `agore-skill version 0.2.0`). If your shell cannot find the binary, check that
-its directory is on your `PATH`:
-`$GOPATH/bin` after `go install`, or the repository's `bin/` after the source
-build.
-
-Notice the version line: `go.mod` declares `go 1.25.0`, so any Go toolchain
-from 1.25.0 onward works.
+its directory is on your `PATH`: Homebrew's `bin` after `brew install`, or the
+repository's `bin/` after the source build.
 
 ## Optional: enable shell completion
 

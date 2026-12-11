@@ -115,14 +115,14 @@ Source: `docs/components/terminal.tsx`.
 
 ## CommandTabs
 
-Tabbed alternative commands — e.g. `go install` vs building from source,
+Tabbed alternative commands — e.g. `brew install` vs building from source,
 `gh` vs `GITHUB_TOKEN` — built on Fumadocs Tabs. Labels come from `items`;
 each `Tab` (index-matched) holds one variant, usually a `Terminal`.
 
-<CommandTabs items={['go install', 'Build from source']}>
+<CommandTabs items={['brew install', 'Build from source']}>
   <Tab>
     <Terminal>
-      <TerminalLine type="command">go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest</TerminalLine>
+      <TerminalLine type="command">brew install agore-dev/tap/agore-skill</TerminalLine>
     </Terminal>
   </Tab>
   <Tab>

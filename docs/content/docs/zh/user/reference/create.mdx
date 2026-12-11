@@ -31,9 +31,9 @@ description: agore-skill create 参考：模板、旗标、放置规则与校验
 
 所有生成的 Skill 都能通过 `agore-skill lint`，零错误、零警告。progressive 和 scripted 模板内嵌了一个有效的引用链接，使 `CTX-002` 和 `CTX-003` 保持无告警。
 
-**放置。** 传入 `--dir` 时，Skill 生成在该目录之下（允许绝对路径；相对路径基于工作目录解析）。否则：当 `skill.paths` 含有 `skills/*` 模式（默认）时为 `skills/<name>`，否则为 `./<name>`。
+**放置。** 传入 `--dir` 时，Skill 生成在该目录之下（允许绝对路径，相对路径基于工作目录解析）。否则：当 `skill.paths` 含有 `skills/*` 模式（默认）时为 `skills/<name>`，否则为 `./<name>`。
 
-**交互性。** 如果名称或描述缺失且 stdin 是 TTY，会弹出交互式表单，收集名称（输入时即按 kebab-case 校验）、“这个 Skill 做什么”的回答、“Agent 何时应触发这个 Skill”的回答，以及模板。两个回答会组合成 `<what>. Use when <when>.`，若触发回答以 “use when ” 开头，组合前会被去掉。无 TTY 时，名称缺失会以 `skill name is required (pass it as an argument or use a TTY)` 失败，描述缺失会以 `--description is required outside a TTY` 失败。
+**交互性。** 名称或描述缺失且 stdin 是 TTY 时，会弹出交互式表单，收集名称（输入时即按 kebab-case 校验）、两个回答（“这个 Skill 做什么”与“Agent 何时应触发这个 Skill”），以及模板。两个回答组合成 `<what>. Use when <when>.`，触发回答以 “use when ” 开头时，组合前会去掉该前缀。无 TTY 时，名称缺失以 `skill name is required (pass it as an argument or use a TTY)` 失败，描述缺失以 `--description is required outside a TTY` 失败。
 
 **拒绝覆盖。** 如果目标路径已作为文件或目录存在，则不写入任何内容，命令失败：`Target <path> already exists as a directory; refusing to overwrite.`
 

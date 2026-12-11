@@ -17,7 +17,7 @@ skill:
       - type: github
 ```
 
-只保留 `bundle` 时，`release` 构建产物后即停止，不上传，这本来也正是 `--snapshot` 的行为。只有 `bundle` 和 `github` 是有效类型；其他任何值都会在配置加载时被拒绝：
+只保留 `bundle` 时，`release` 构建产物后即停止，不上传，这也正是 `--snapshot` 的行为。只有 `bundle` 和 `github` 是有效类型，其他任何值都会在配置加载时被拒绝：
 
 <Terminal title="agore-skill release" tone="error">
   <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github)</TerminalLine>
@@ -49,7 +49,7 @@ gh release create diataxis/v1.2.0 \
   ariaLabel="GitHub 发布器如何选择路径"
   chart={`
 flowchart TD
-    R["release（不带 --snapshot）；lint 门槛 + 打包已完成"] --> Q1{"gh CLI 已安装并认证？"}
+    R["release（不带 --snapshot），lint 门槛 + 打包已完成"] --> Q1{"gh CLI 已安装并认证？"}
     Q1 -- yes --> GH["通过 gh release create 创建 release，附带 dist/ 中的 4 个文件"]
     Q1 -- no --> Q2{"GITHUB_TOKEN 已设置？"}
     Q2 -- yes --> REST["POST /repos/owner/repo/releases，然后将 4 个文件作为资产上传"]
@@ -82,7 +82,7 @@ owner/repo slug 按以下顺序推导：
   run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
 ```
 
-在这种 CI 环境中你也可以省略 `--tag`：当 `GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 已设置时，`release` 会从环境变量中读取 Tag。
+CI 环境中可以省略 `--tag`：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 已设置时，`release` 会从环境变量读取 Tag。
 
 ## 先做一次演练
 

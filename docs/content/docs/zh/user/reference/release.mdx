@@ -40,23 +40,23 @@ flowchart TD
 `}
 />
 
-`release` 是唯一要求 `agore.yaml` 存在的命令；缺失时：`Agore.yaml not found; run agore-skill init before releasing.`
+`release` 是唯一要求 `agore.yaml` 存在的命令，缺失时：`Agore.yaml not found; run agore-skill init before releasing.`
 
 随后解析目标 Skill 与版本：
 
-- **快照模式**（`--snapshot`）：版本固定为 `v0.0.0-snapshot`，Tag 即该字符串。传入 `--skill` 时，只选中唯一匹配的 Skill；不传时，单 Skill 工作区自动选中其唯一的 Skill，多 Skill 工作区则失败：`Release --snapshot requires --skill in a workspace with N skills.`
+- **快照模式**（`--snapshot`）：版本固定为 `v0.0.0-snapshot`，Tag 即该字符串。传入 `--skill` 时，只选中唯一匹配的 Skill，不传时，单 Skill 工作区自动选中其唯一的 Skill，多 Skill 工作区则失败：`Release --snapshot requires --skill in a workspace with N skills.`
 - **Tag 模式**：Tag 按以下顺序解析：
-  1. 显式传入的 `--tag` 旗标；
-  2. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空；
-  3. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个），即使工作树不干净也能解析；
-  4. 指向 `HEAD` 的任意发布 Tag（`<skill>/v*` 或纯 `v*` SemVer），取字典序第一个；
-  5. 兜底的 `git describe --tags --exact-match HEAD`；当 `HEAD` 上没有精确 Tag 时失败：`No exact tag on HEAD (use --tag or --snapshot): ...`
+  1. 显式传入的 `--tag` 旗标。
+  2. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空。
+  3. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个），即使工作树不干净也能解析。
+  4. 指向 `HEAD` 的任意发布 Tag（`<skill>/v*` 或纯 `v*` SemVer），取字典序第一个。
+  5. 兜底的 `git describe --tags --exact-match HEAD`，当 `HEAD` 上没有精确 Tag 时失败：`No exact tag on HEAD (use --tag or --snapshot): ...`
 
   Tag 按[发布格式规则](./release-format.mdx)解析：始终为 `<skill>/vX.Y.Z`，或仅在恰好一个 Skill 时用纯 `vX.Y.Z`。工作树必须干净：`Working tree is not clean; commit or stash changes before releasing <tag>.`
 
 仓库 slug 依次从 `project.repository`、`origin` 远程、`project.name` 解析。
 
-**Lint 关卡。** 打包前，完整 lint 规则集会以配置的 lint 配置对目标 Skill 运行。任何 `Error` 诊断都会中止发布，并给出指明规则 ID 与消息的错误：`Lint gate failed for <skill> (N error(s)): ...`。警告不阻断。
+**Lint 关卡。** 打包前，完整 lint 规则集会按配置的 lint 设置对目标 Skill 运行。任何 `Error` 诊断都会中止发布，并给出指明规则 ID 与消息的错误：`Lint gate failed for <skill> (N error(s)): ...`。警告不阻断。
 
 **打包。** 产物写入 `dist/`（按需创建，传入 `--clean` 时先清空）：
 
@@ -65,7 +65,7 @@ flowchart TD
 - `<skill>_<version>_checksums.txt`（两个归档的 SHA-256）
 - `<skill>_<version>_CHANGELOG.md`
 
-归档布局、排除规则与变更日志内容在[发布格式](./release-format.mdx)中规定；排除的文件集合来自 `inspect` 使用的同一个漏斗。打包永远不会在 Skill 目录内写入。
+归档布局、排除规则与变更日志内容在[发布格式](./release-format.mdx)中规定，排除的文件集合来自 `inspect` 使用的同一个漏斗。打包永远不会在 Skill 目录内写入。
 
 **发布。** 非快照模式且启用 `github` 发布器时，若存在 `gh` CLI 则通过它创建发布，否则使用 `GITHUB_TOKEN` 走 GitHub REST API。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
 

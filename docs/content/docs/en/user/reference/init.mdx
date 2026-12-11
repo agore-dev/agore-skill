@@ -74,11 +74,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
       - name: Install agore-skill
-        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
+        run: brew install agore-dev/tap/agore-skill
       - name: Inspect changed skills
         run: agore-skill inspect --changed
       - name: Lint changed skills
@@ -93,11 +90,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
       - name: Install agore-skill
-        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
+        run: brew install agore-dev/tap/agore-skill
       - name: Release skill
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -105,7 +99,7 @@ jobs:
 ```
 
 Two jobs result: **verify** runs on pull requests and pushes to `main` —
-it installs `agore-skill` via `go install …@latest`, then runs
+it installs `agore-skill` via Homebrew, then runs
 `inspect --changed`, `lint --changed --strict` and `eval`; **release** runs
 on tag pushes (`*/v*` and `v*`) and executes
 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"` with `GITHUB_TOKEN`.

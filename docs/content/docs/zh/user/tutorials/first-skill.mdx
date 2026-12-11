@@ -3,15 +3,15 @@ title: 你的第一个 Skill 全流程
 description: 初始化仓库、脚手架生成一个 Skill、检查它、lint 它，并产出一次快照发布。
 ---
 
-在本教程中，我们将把一个空目录一路带到一个已打包的 Skill 发布。我们只走顺利路径，除了展示出来的 flag 之外不使用任何其他 flag，并且每一步都会让你清楚地看到成功的结果是什么样子。
+本教程把一个空目录一路带到一次已打包的 Skill 发布。只走顺利路径，每一步都展示成功时的输出。
 
 <Callout>
-以下所有命令均来自使用本仓库构建的 `agore-skill` 的真实运行记录。如果你的输出有实质性差异，请停下来，先与上一步的预期结果进行对比，再继续。
+以下所有命令均来自真实运行记录。输出有实质性差异时，先停下来与上一步的预期结果对比，再继续。
 </Callout>
 
 ## 我们的目标
 
-在本教程结束时，你将拥有一个包含以下内容的仓库：
+完成时，仓库包含以下内容：
 
 <FileTree title="demo-repo">
   <FileTree.File name="agore.yaml" note="工作区配置" />
@@ -42,7 +42,7 @@ mkdir demo-repo && cd demo-repo
 git init -b main
 ```
 
-你应该会看到 `Initialized empty Git repository in .../demo-repo/.git/`。这个 git 仓库在后面很重要：`inspect --changed` 和 `release` 会读取 git 状态。
+预期输出 `Initialized empty Git repository in .../demo-repo/.git/`。git 仓库后面会用到：`inspect --changed` 和 `release` 都读取 git 状态。
 
 ## 第 2 步 — 初始化工作区
 
@@ -93,7 +93,7 @@ skill:
       - type: github
 ```
 
-注意 `project.name` 是根据目录名（`demo-repo`）填写的，而 `repository` 保持为空，因为这个仓库还没有 `origin` remote。预算等默认值与零配置默认值一致，所以即使删除这个文件，大多数命令仍然可以工作，只有 `release` 必须要有它。
+注意 `project.name` 按目录名（`demo-repo`）填写，`repository` 为空，因为这个仓库还没有 `origin` remote。预算等默认值与零配置默认值一致，删除这个文件后大多数命令仍能工作，只有 `release` 必须有它。
 
 `init` 还静默地铺好了生命周期的其余部分：
 
@@ -124,11 +124,11 @@ agore-skill create demo-skill -t progressive -d "Use when testing agore-skill li
 
 有三点值得注意：
 
-- Skill 被创建到了 `skills/demo-skill/`，因为 `agore.yaml` 在 `skill.paths` 中列出了 `skills/*`，新 Skill 就脚手架生成到那里。
+- Skill 创建在 `skills/demo-skill/`，因为 `agore.yaml` 的 `skill.paths` 列出了 `skills/*`。
 - 名称必须是 kebab-case（是 `demo-skill`，而不是 `Demo Skill`）。
-- 描述以 "Use when…" 开头，从一开始就满足了 lint 的触发条件规则。
+- 描述以“Use when…”开头，一开始就满足 lint 的触发条件规则。
 
-progressive 模板会生成 `SKILL.md`，外加一个更深层的 `references/guide.md`，由入口文件链接过去。这就是渐进式披露，在[说明](../explanation/progressive-disclosure.mdx)中有详细讲解。
+progressive 模板生成 `SKILL.md`，外加一个更深层的 `references/guide.md`，由入口文件链接过去，这就是渐进式披露（详见[说明](../explanation/progressive-disclosure.mdx)）。
 
 ## 第 4 步 — 检查上下文占用
 
@@ -136,7 +136,7 @@ progressive 模板会生成 `SKILL.md`，外加一个更深层的 `references/gu
 agore-skill inspect
 ```
 
-预期输出（在终端中它是一个彩色面板；这里显示为纯文本）：
+预期输出（终端中是彩色面板，这里显示为纯文本）：
 
 <Terminal title="agore-skill inspect">
   <TerminalLine type="output" noWrap>╭─────────────────────────────────────────────╮</TerminalLine>
@@ -159,9 +159,9 @@ agore-skill inspect
   alt="agore-skill inspect 的终端录屏：一个标题为 demo-skill skills/demo-skill、带有灰色 [unreleased] 徽章的圆角面板，以部分填充的进度条显示 L1 Metadata 为 120 Token 中的 21 个、L2 Body 为 2500 Token 中的 128 个（300 行中的 20 行），然后是 L3 Progressive Disclosure 共 108 Token，附带从 SKILL.md 指向 references/guide.md 的树。"
 />
 
-该面板展示了这个 Skill 在每一层消耗多少上下文：名称加描述（L1）、`SKILL.md` 的正文（L2），以及挂在它后面的所有内容（L3）。没有任何内容被标记为 `[ORPHAN]` 或 `[MISSING]`，模板创建的引用是真实存在且被使用的。
+该面板展示这个 Skill 在每一层消耗的上下文：名称加描述（L1）、`SKILL.md` 的正文（L2），以及挂在它后面的所有内容（L3）。没有任何 `[ORPHAN]` 或 `[MISSING]` 标记，模板创建的引用真实存在且被使用。
 
-标题栏还带有一个从 git 读取的版本徽章：尚无任何 Tag 的仓库会显示一个灰色的 `[unreleased]`，这个刚创建的仓库正是如此。打上第一个 Tag 之后，它会变成绿色的 `[v0.1.0]`；而当 Tag 之后仍有提交时，则显示黄色的 `[v0.1.0 · +N unreleased]`。
+标题栏还带有从 git 读取的版本徽章。没有任何 Tag 的仓库显示灰色的 `[unreleased]`，这个刚创建的仓库正是如此。打上第一个 Tag 后变为绿色的 `[v0.1.0]`，Tag 之后仍有提交时显示黄色的 `[v0.1.0 · +N unreleased]`。
 
 ## 第 5 步 — 对它进行 lint
 
@@ -181,7 +181,7 @@ agore-skill lint --strict
   alt="终端录屏：agore-skill lint --strict 运行并打印一行绿色的 No lint issues found。"
 />
 
-退出码是 `0`。使用 `--strict` 时，即使是警告也会导致命令失败；生成的模板通过了全部十条 lint 规则，所以什么也没有出现。
+退出码是 `0`。使用 `--strict` 时警告也会导致命令失败。生成的模板通过全部十条 lint 规则，所以没有输出任何诊断。
 
 ## 第 6 步 — 做一次快照发布
 
@@ -205,7 +205,7 @@ agore-skill release --skill demo-skill --snapshot --clean
   alt="终端录屏：agore-skill release --skill demo-skill --snapshot --clean 将 Skill 打包为 v0.0.0-snapshot，打印 dist/ 中的 zip、tar.gz、checksums 与 changelog 四个文件，随后 ls dist/ 列出产物。"
 />
 
-如果你愿意，可以看看归档里面有什么：
+可以查看归档里面有什么：
 
 ```bash
 tar -tzf dist/demo-skill_v0.0.0-snapshot.tar.gz
@@ -216,13 +216,13 @@ tar -tzf dist/demo-skill_v0.0.0-snapshot.tar.gz
   <TerminalLine type="output" tone="muted">demo-skill/references/guide.md</TerminalLine>
 </Terminal>
 
-归档的顶层目录是 `demo-skill/`，使用者解压后即得到一个可直接使用的 Skill 文件夹。归档与 `inspect`、`lint` 走同一条文件过滤漏斗：点文件、`dist/`、`agore.yaml`、`.gitignore` 命中的路径、`skill.exclude` 通配符全部跳过。你检查到的，就是你发布的。
+归档的顶层目录是 `demo-skill/`，解压后即得到一个可直接使用的 Skill 文件夹。归档与 `inspect`、`lint` 走同一条文件过滤漏斗，点文件、`dist/`、`agore.yaml`、`.gitignore` 命中的路径与 `skill.exclude` 通配符全部跳过。你检查到的，就是你发布的。
 
 Skill 目录本身没有任何改动：没有版本号被写入 `SKILL.md`，版本只存在于 Tag 和产物文件名中。
 
 ## 你注意到了吗？
 
-- `--snapshot` 在一个**完全没有 git Tag** 的空仓库上也能工作。它是本地试用的模式；真正的发布要求 HEAD 上有一个 Tag，并且工作树是干净的。
+- `--snapshot` 在一个**完全没有 git Tag** 的空仓库上也能工作。它是本地试用模式，真正的发布要求 HEAD 上有一个 Tag，且工作树干净。
 - 每一步都是可逆的：删除 `dist/`、`skills/demo-skill/`、`agore.yaml`、`.gitignore` 和 `.github/`，你就回到了一个空仓库。
 
 ## 接下来去哪里

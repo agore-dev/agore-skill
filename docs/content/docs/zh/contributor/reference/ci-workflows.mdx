@@ -36,11 +36,11 @@ flowchart LR
 Job：
 
 - **go**：在 `ubuntu-latest`、`macos-latest`、`windows-latest` 上的
-  矩阵（`fail-fast: false`）；checkout、带缓存的 mise、`mise run build`、
-  `mise run test`。
+  矩阵（`fail-fast: false`），依次 checkout、带缓存的 mise、
+  `mise run build`、`mise run test`。
 - **quality**：`mise run ci`（build、vet、test、race、覆盖率门槛），并
-  将 `coverage.out` 作为 artifact 上传（保留 14 天）。当 `env.ACT`
-  设置时会跳过上传步骤，act 的 artifact 服务器缺少
+  将 `coverage.out` 作为 artifact 上传（保留 14 天）。设置了 `env.ACT`
+  时会跳过上传步骤，act 的 artifact 服务器缺少
   `upload-artifact@v7` 协议。
 - **lint**：`mise run lint`（golangci-lint、actionlint、shellcheck、
   goreleaser check）。
@@ -53,7 +53,7 @@ Job：
 | 方面      | 值                                                                    |
 | ----------- | -------------------------------------------------------------------------- |
 | 触发条件    | push/PR 到 `main`、每周 cron `24 3 * * 1`、`workflow_dispatch`           |
-| 权限 | `contents: read`；analyze job 另有 `actions/packages: read`、`security-events: write` |
+| 权限 | `contents: read`，analyze job 另有 `actions/packages: read`、`security-events: write` |
 
 `analyze` job 在 **Go** 和 **javascript-typescript**（文档站点）上运行
 矩阵，初始化 CodeQL，为 Go 分支构建 `go build ./...`，
@@ -64,7 +64,7 @@ Job：
 | 方面      | 值                                        |
 | ----------- | ---------------------------------------------- |
 | 触发条件    | PR 到 `main`                                  |
-| 权限 | `contents: read`；该 job 另有 `pull-requests: write` |
+| 权限 | `contents: read`，该 job 另有 `pull-requests: write` |
 
 运行 `actions/dependency-review-action`（`fail-on-severity: high`），并将
 摘要评论到 PR 中。Checkout 使用 `persist-credentials: false`。
@@ -83,7 +83,7 @@ GoReleaser 路径：
 
 - **快照试运行**（使用默认输入 dispatch），`release --snapshot
   --clean --skip=publish,sign`，然后校验 `dist/checksums.txt` 存在
-  并列出 artifact；从不签名或发布。
+  并列出 artifact，从不签名或发布。
 - **发布**（tag push 或显式 false），带签名的 `release --clean`。
 
 Skill 发布 tag（`<skill>/vX.Y.Z`）**不**匹配 `v*` 过滤器，因此两个
@@ -94,10 +94,10 @@ Skill 发布 tag（`<skill>/vX.Y.Z`）**不**匹配 `v*` 过滤器，因此两�
 | 方面      | 值                                                                        |
 | ----------- | ------------------------------------------------------------------------------ |
 | 触发条件    | `branch_protection_rule`、push 到 `main`、每周 cron `40 4 * * 1`、`workflow_dispatch` |
-| 权限 | `read-all`；该 job 另有 `id-token: write`、`security-events: write`           |
+| 权限 | `read-all`，该 job 另有 `id-token: write`、`security-events: write`           |
 
 运行 `ossf/scorecard-action`（`results_file: results.sarif` 与
-`publish_results: false`；仓库是私有的，在变为公开之前必须保持
+`publish_results: false`，仓库是私有的，在变为公开之前必须保持
 不发布）。上传 SARIF artifact（保留 14 天）并将其发布到
 代码扫描。
 

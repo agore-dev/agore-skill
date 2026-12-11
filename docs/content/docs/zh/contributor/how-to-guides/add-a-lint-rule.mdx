@@ -4,7 +4,7 @@ description: 为 internal/lint 扩展一条确定性规则及其表驱动测试�
 ---
 
 你想在 `agore-skill lint` 中新增一条确定性检查。lint 引擎目前固定为十条
-规则；新增规则是一项审慎的产品决策，本页展示的是决策做出之后的机械化
+规则，新增规则是一项审慎的产品决策，本页展示决策做出之后的机械化
 路径。
 
 ## 先定好规则的形态
@@ -18,7 +18,7 @@ description: 为 internal/lint 扩展一条确定性规则及其表驱动测试�
 1. 打开 `internal/lint/rules.go`。规则按固定顺序运行，SPEC-001 …
    SEC-002，当某条规则的 ID 出现在 `skill.lint.ignore` 中时会被跳过。
 2. 把你的检查作为规则表的一部分加入。规则会收到 `*skill.Skill`、
-   `*inspect.Report` 和 `config.LintConfig`（含预算）；只从这些输入推导
+   `*inspect.Report` 和 `config.LintConfig`（含预算），只从这些输入推导
    你需要的东西。
 3. 产生一条 `lint.Diagnostic`，包含规则 ID、严重级别、受影响的文件以及
    按模板格式化的消息。诊断必须是确定性的：相同输入、相同输出，没有
@@ -35,8 +35,8 @@ description: 为 internal/lint 扩展一条确定性规则及其表驱动测试�
 
 然后运行不变量测试：lint 包断言所有三个内嵌脚手架模板都保持
 **0 错误 0 警告**。如果你的规则会在全新的 `agore-skill create` 输出上
-触发，那么要么更新模板，要么重新考虑这条规则，一条绊倒正常路径的
-规则会破坏教程契约。
+触发，要么更新模板，要么重新考虑这条规则：绊倒正常路径的规则会破坏
+教程契约。
 
 ```bash
 mise run test

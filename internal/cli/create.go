@@ -225,7 +225,7 @@ func promptCreateHuh(defaults CreateDefaults) (CreateValues, error) {
 					huh.NewOption("minimal", "minimal"),
 				),
 		),
-	)
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return CreateValues{}, err
 	}

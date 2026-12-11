@@ -44,11 +44,11 @@ Fumadocs 内置组件（`Callout`、`Card`、`Cards`、`Steps`、`Step`、`Tabs`
     },
     'FileTree.Folder': {
       type: '{ name, note?, children }',
-      description: '目录行；子节点向下一层嵌套，并带引导线。',
+      description: '目录行，子节点向下一层嵌套并带引导线。',
     },
     'FileTree.File': {
       type: '{ name, note? }',
-      description: '文件行；图标取自文件扩展名（.md、.yaml、.sh、代码文件）。',
+      description: '文件行，图标取自文件扩展名（.md、.yaml、.sh、代码文件）。',
     },
     note: {
       type: 'ReactNode',
@@ -63,7 +63,7 @@ Fumadocs 内置组件（`Callout`、`Card`、`Cards`、`Steps`、`Step`、`Tabs`
 
 一个终端窗口：红绿灯按钮和可选的标题栏、带 `$` 提示符和复制按钮的
 命令行，以及五种色调的输出行
-（`default`、`success`、`warning`、`error`、`muted`）。输出默认自动换行；
+（`default`、`success`、`warning`、`error`、`muted`）。输出默认自动换行，
 传 `noWrap` 可获得对齐的 ASCII 面板，此时改为横向
 滚动。
 
@@ -93,7 +93,7 @@ Fumadocs 内置组件（`Callout`、`Card`、`Cards`、`Steps`、`Step`、`Tabs`
     },
     'TerminalLine.type': {
       type: "'command' | 'output'",
-      description: '`command` 渲染可复制的 `$` 行；`output` 是结果行（默认）。',
+      description: '`command` 渲染可复制的 `$` 行，`output` 是结果行（默认）。',
     },
     'TerminalLine.tone': {
       type: "'default' | 'success' | 'warning' | 'error' | 'muted'",
@@ -105,7 +105,7 @@ Fumadocs 内置组件（`Callout`、`Card`、`Cards`、`Steps`、`Step`、`Tabs`
     },
     'TerminalLine.prompt': {
       type: 'string',
-      description: '覆盖提示符字符；传 "" 可将其隐藏。',
+      description: '覆盖提示符字符，传 "" 可将其隐藏。',
     },
   }}
 />
@@ -114,14 +114,14 @@ Fumadocs 内置组件（`Callout`、`Card`、`Cards`、`Steps`、`Step`、`Tabs`
 
 ## CommandTabs
 
-以标签页并列展示备选命令，例如 `go install` 与从源码构建、
-`gh` 与 `GITHUB_TOKEN`，构建在 Fumadocs Tabs 之上。标签来自 `items`；
+以标签页并列展示备选命令，例如 `brew install` 与从源码构建、
+`gh` 与 `GITHUB_TOKEN`，构建在 Fumadocs Tabs 之上。标签来自 `items`，
 每个 `Tab`（按索引对应）容纳一个变体，通常是一个 `Terminal`。
 
-<CommandTabs items={['go install', 'Build from source']}>
+<CommandTabs items={['brew install', 'Build from source']}>
   <Tab>
     <Terminal>
-      <TerminalLine type="command">go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest</TerminalLine>
+      <TerminalLine type="command">brew install agore-dev/tap/agore-skill</TerminalLine>
     </Terminal>
   </Tab>
   <Tab>
@@ -145,7 +145,7 @@ Fumadocs 内置组件（`Callout`、`Card`、`Cards`、`Steps`、`Step`、`Tabs`
     },
     children: {
       type: '<Tab>…</Tab>',
-      description: '每个 item 一个 `Tab`；按索引对应 `items`。',
+      description: '每个 item 一个 `Tab`，按索引对应 `items`。',
     },
   }}
 />
@@ -185,7 +185,7 @@ flowchart LR
   }}
 />
 
-准则：标签中不要包含 `<`、`${` 和反引号；避免在节点标签中使用 `\n`；
+准则：标签中不要包含 `<`、`${` 和反引号，避免在节点标签中使用 `\n`，
 优先使用 `flowchart` 而非旧式的 `graph` 关键字。如果图表渲染失败，
 页面仍能构建，错误框会指明语法问题。
 
@@ -196,8 +196,8 @@ flowchart LR
 将由 VHS 从 `docs/vhs/*.tape` 渲染并输出到 `docs/public/demos/` 的终端
 录制嵌入页面。给它 demo 的 `name`（tape 文件名去掉扩展名的部分），
 以及任何图表都需要的 `caption`/`alt`。`format="gif"`（默认）渲染一张
-懒加载的循环图片，文档页面的默认选择；`format="mp4"` 渲染一段静音、自动播放、循环的
-视频，以 GIF 作为封面，用于落地页，那里带宽最敏感。两种输出由
+懒加载的循环图片，是文档页面的默认选择。`format="mp4"` 渲染一段静音、自动播放、循环的
+视频，以 GIF 作为封面，用于带宽最敏感的落地页。两种输出由
 同一条 tape 生成，因此两种格式不会彼此漂移。按设计 demo 保持稀少：
 在录制比 `Terminal`
 文本更能说明问题的地方才嵌入一个（教程、发布操作指南、CLI 参考、
@@ -225,14 +225,14 @@ flowchart LR
     },
     format: {
       type: "'gif' | 'mp4'",
-      description: 'gif（默认）渲染懒加载的循环图片；mp4 渲染以 GIF 为封面的静音自动播放视频。',
+      description: 'gif（默认）渲染懒加载的循环图片，mp4 渲染以 GIF 为封面的静音自动播放视频。',
     },
   }}
 />
 
 准则：每个 demo 都必须能从 `docs/vhs/*.tape` 渲染（参见
-[如何录制 VHS demo](../how-to-guides/record-vhs-demos.mdx)）；`alt`
-要具体描述录制中发生的内容；每页的 demo 总数保持一到两个，
+[如何录制 VHS demo](../how-to-guides/record-vhs-demos.mdx)）。`alt`
+要具体描述录制中发生的内容，每页的 demo 总数保持一到两个，
 使页面体积保持在合理范围。
 
 源码：`docs/components/vhs-demo.tsx`。
@@ -251,7 +251,7 @@ flowchart LR
   </Step>
   <Step>
     其余纯文本或普通代码围栏的内容保持普通
-    Markdown；自定义组件只为 Markdown 无法表达的结构而存在。
+    Markdown，自定义组件只为 Markdown 无法表达的结构而存在。
   </Step>
 </Steps>
 

@@ -53,13 +53,13 @@ git push origin diataxis/v1.2.0
 agore-skill release
 ```
 
-`HEAD` 上有 Tag 时，`release` 会 lint 该 Skill（任何 `Error` 都会中止发布）、把产物构建到 `dist/`，并且，如果启用了 `github` 发布器，创建 GitHub release 并上传产物。
+`HEAD` 上有 Tag 时，`release` 会先 lint 该 Skill（任何 `Error` 都中止发布），再把产物构建到 `dist/`。启用 `github` 发布器时还会创建 GitHub Release 并上传产物。
 
 几个有用的变体：
 
 - `--tag diataxis/v1.2.0`，显式指定 Tag，而不是解析它。
 - 纯 `v1.2.0`（不带 Skill 前缀）仅当工作区恰好只有一个 Skill 时才被接受。
-- 不传 `--tag` 时，Tag 按以下顺序解析：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空（CI 的 Tag 推送）；然后是指向 `HEAD` 的 Tag（`git tag --points-at HEAD`），传了 `--skill` 时优先取 `<skill>/v*` 形式的 Tag；最后回退到 `git describe --tags --exact-match HEAD`。
+- 不传 `--tag` 时，Tag 按顺序解析。先是 CI 的 Tag 推送（`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空），然后是指向 `HEAD` 的 Tag（`git tag --points-at HEAD`，传了 `--skill` 时优先取 `<skill>/v*` 形式），最后回退到 `git describe --tags --exact-match HEAD`。
 - 既没有 Tag 也没有 `--snapshot` 时，命令失败：
   `No exact tag on HEAD (use --tag or --snapshot): ...`
 
@@ -76,9 +76,9 @@ agore-skill release
 
 1. 点文件和点目录（`.git`、`.github`、`.DS_Store` 等）、工作区根目录的 `dist/` 以及 `agore.yaml` 始终被跳过。
 2. 应用 `.gitignore` 规则（同时读取工作区根目录和 Skill 目录下的文件）。
-3. 应用 `skill.exclude` 排除通配符（默认：`evals/**`、`tests/**`、`**/*_test.*`；旧键 `skill.release.exclude` 仍可解析，并与它合并）。
+3. 应用 `skill.exclude` 排除通配符（默认：`evals/**`、`tests/**`、`**/*_test.*`，旧键 `skill.release.exclude` 仍可解析，并与它合并）。
 
-归档时间戳固定为某个日期，相同内容的重复打包逐字节一致。
+归档时间戳固定，相同内容的重复打包逐字节一致。
 
 ## 变更日志
 
@@ -96,17 +96,17 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 ## Changes
 ````
 
-其下列出 `git log <prev-tag>..<curr-tag> -- <skill dir>` 得到的提交，即仅涉及该 Skill 目录的提交。上一个 Tag 是最新的其他 `<skill>/v*` Tag。对快照而言没有 git 区间，因此 changes 一节会显示 `_No changes recorded for this skill._`，安装行使用固定的快照版本（`@v0.0.0-snapshot`）。
+其下列出 `git log <prev-tag>..<curr-tag> -- <skill dir>` 得到的提交，即仅涉及该 Skill 目录的提交。上一个 Tag 是最新的其他 `<skill>/v*` Tag。快照没有 git 区间，changes 一节会显示 `_No changes recorded for this skill._`，安装行使用固定的快照版本（`@v0.0.0-snapshot`）。
 
 ## 发布拒绝启动时
 
 | 消息                                                       | 含义与解决方法                                                      |
 | ------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `Agore.yaml not found; run agore-skill init before releasing.` | `release` 从不在零配置下运行；先运行 `init`。                   |
+| `Agore.yaml not found; run agore-skill init before releasing.` | `release` 从不在零配置下运行，先运行 `init`。                   |
 | `No exact tag on HEAD (use --tag or --snapshot)`              | 先给 `HEAD` 打 Tag、传 `--tag`，或使用 `--snapshot`。                  |
 | `Tag "wrongtag" is not <skill>/vX.Y.Z or vX.Y.Z.`             | Tag 必须以 SemVer 版本号结尾。                                 |
 | `Tag "x/v1.0.0" references unknown skill "x".`                | Skill 前缀必须与某个已发现的 Skill 匹配。                       |
-| `Working tree is not clean; commit or stash changes before releasing x` | 提交或 stash；真实发布要求工作树干净。          |
+| `Working tree is not clean; commit or stash changes before releasing x` | 提交或 stash，真实发布要求工作树干净。          |
 
 ## 相关内容
 

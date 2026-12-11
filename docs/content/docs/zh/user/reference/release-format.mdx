@@ -27,9 +27,9 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 `--tag` 未传入时的 Tag 解析优先级：
 
-1. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空；
-2. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个）；
-3. 指向 `HEAD` 的任意发布 Tag（`<skill>/v*` 或纯 `v*` SemVer），取字典序第一个；
+1. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空。
+2. 传入 `--skill <name>` 时：指向 `HEAD` 的 `<skill>/v*` SemVer Tag（`git tag --points-at HEAD`，取字典序第一个）。
+3. 指向 `HEAD` 的任意发布 Tag（`<skill>/v*` 或纯 `v*` SemVer），取字典序第一个。
 4. 兜底的 `git describe --tags --exact-match HEAD`。
 
 没有“取任意最新 Tag”的兜底：只有指向 `HEAD` 的 Tag 才有效。
@@ -40,7 +40,7 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 ## Lint 关卡
 
-打包之前，会以配置的 lint 配置对目标 Skill 运行 lint。任何 `Error` 严重级别的诊断都会中止发布，并在消息中给出规则 ID。`Warning` 不阻断。
+打包之前，会按配置的 lint 设置对目标 Skill 运行 lint。任何 `Error` 严重级别的诊断都会中止发布，并在消息中给出规则 ID。`Warning` 不阻断。
 
 ## 归档布局
 
@@ -72,7 +72,7 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 | 工作区根目录的 `dist/` 目录          | `dist/`                                  |
 | Skill 根目录的 `agore.yaml`          | `agore.yaml`                             |
 
-随后应用 `.gitignore` 规则，分别从工作区根目录和（若有差异）Skill 目录读取。空白行、`#` 注释行与 `!` 否定行被忽略（否定**不被支持**：`!keep.log` 既不排除也不取消排除）。以 `/` 结尾的规则（`dist/`、`node_modules/`）匹配该目录及其下所有内容，适用于任意深度；不含 `/` 的规则（`*.log`）按基本名称匹配任意深度；含 `/` 的规则（`build/out.txt`，可带前导 `/`）锚定到所在 `.gitignore` 的位置。
+随后应用 `.gitignore` 规则，分别从工作区根目录和（若有差异）Skill 目录读取。空白行、`#` 注释行与 `!` 否定行被忽略（否定**不被支持**：`!keep.log` 既不排除也不取消排除）。以 `/` 结尾的规则（`dist/`、`node_modules/`）匹配该目录及其下所有内容，适用于任意深度。不含 `/` 的规则（`*.log`）按基本名称匹配任意深度。含 `/` 的规则（`build/out.txt`，可带前导 `/`）锚定到所在 `.gitignore` 的位置。
 
 最后应用下面的排除 glob。另见 [inspect](./inspect.mdx)，lint 扫描的是同一文件集合。
 
@@ -83,7 +83,7 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 | 模式    | 匹配                                                            |
 | ------- | ---------------------------------------------------------------- |
 | `*`     | 单一路径段**之内**的任意字符（不含 `/`）。                        |
-| `**`    | **跨路径段**的任意字符；`**/` 可以匹配零个目录。                  |
+| `**`    | **跨路径段**的任意字符，`**/` 可以匹配零个目录。                  |
 | `?`     | 恰好一个非斜杠字符。                                              |
 | `[abc]` / `[!abc]` | 字符类（用 `!` 取反）。                                 |
 
@@ -117,8 +117,8 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
    ```
 
 2. **Changes**：来自 `git log <range> --oneline -- <skill
-   rel-path>` 的提交，即只涉及该 Skill 目录的提交。当前一个 Tag 存在时范围为 `<previous-tag>..<current-tag>`，否则为 `<previous-tag>..HEAD`。前一个 Tag 是最新的其他 `<skill>/v*` Tag（用 `git tag --list "<skill>/v*"`
-   `--sort=-v:refname` 列出）。当没有可读取的 git 历史时，快照模式始终如此，其变更日志覆盖未打 Tag 的工作，则写入 `_No changes recorded for this skill._`
+   rel-path>` 的提交，即只涉及该 Skill 目录的提交。前一个 Tag 存在时范围为 `<previous-tag>..<current-tag>`，否则为 `<previous-tag>..HEAD`。前一个 Tag 是最新的其他 `<skill>/v*` Tag（用 `git tag --list "<skill>/v*"`
+   `--sort=-v:refname` 列出）。没有可读取的 git 历史时（快照模式始终如此），写入 `_No changes recorded for this skill._`
 
 ## 快照语义
 

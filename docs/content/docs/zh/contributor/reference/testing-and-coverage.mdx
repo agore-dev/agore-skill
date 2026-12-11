@@ -57,10 +57,10 @@ mise run cover
 获取总计。低于 **90.0%** 时会失败（可通过 `COVERAGE_MIN` 环境变量修改），
 profile 路径为 `COVERAGE_PROFILE`（默认 `coverage.out`，已被 gitignore）。
 
-当前语句覆盖率总计：运行该脚本即可，它会打印总数并执行门槛检查；作为契约的是门槛本身。
+当前语句覆盖率总计：运行该脚本即可，它会打印总数并执行门槛检查。作为契约的是门槛本身。
 
 在 CI 中，`quality` job 运行同样的门槛，并将 `coverage.out` 作为
-artifact 上传（保留 14 天）；在本地 act 运行中，上传步骤会被跳过
+artifact 上传（保留 14 天）。在本地 act 运行中，上传步骤会被跳过
 （`if: ${{ !env.ACT }}`），因为 act 的 artifact 服务器不支持
 `upload-artifact@v7` 协议。
 

@@ -264,7 +264,7 @@ func promptInitHuh(defaults InitDefaults) (InitValues, error) {
 					return nil
 				}),
 		),
-	)
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return InitValues{}, err
 	}

@@ -3,7 +3,7 @@ title: 如何加固 OpenSSF 安全态势
 description: 使用 Scorecard、CodeQL、Dependabot 和分支保护等控制措施，以及私有仓库的注意事项。
 ---
 
-你想提升仓库的供应链安全态势，或对其发现采取行动。四套机制已经到位；
+你想提升仓库的供应链安全态势，或对其发现采取行动。四套机制已经到位，
 本页讲的是如何驱动每一套。
 
 ## OpenSSF Scorecard
@@ -20,7 +20,7 @@ dispatch 时运行。它会写入 `results.sarif`、作为工件上传，并发�
 [bestpractices.dev](https://www.bestpractices.dev/) 注册项目以关联
 Best Practices 徽章。
 
-要提升分数：查看 Security 标签页中的 SARIF 发现；常见的抓手是钉死版本
+要提升分数：查看 Security 标签页中的 SARIF 发现。常见的抓手是钉死版本
 的 actions（已完成，每个 action 都钉住一个 commit SHA）、出处证明
 （发布已经通过 cosign 完成），以及分支保护。
 
@@ -47,7 +47,7 @@ Best Practices 徽章。
 - **github-actions**（根目录），工作流 action 更新
 
 提交前缀：包用 `chore(deps)`，action 用 `chore(ci)`。让分组以单个 PR
-落地；对主版本更新审查其 release notes。
+落地，对主版本更新审查其 release notes。
 
 ## CI 中的漏洞扫描
 

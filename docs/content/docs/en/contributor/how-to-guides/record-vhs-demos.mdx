@@ -25,20 +25,21 @@ Entering the repository activates everything via `mise`:
 
 All tapes live in `docs/vhs/` and render into `docs/public/demos/`:
 
-| Tape                | What it records                                                          |
-| ------------------- | ------------------------------------------------------------------------ |
-| `workflow.tape`     | Master tape: the full `init → create → inspect → lint → release` flow, cut into one clip per command by `split.py` at `# @segment` markers |
-| `help.tape`         | `agore-skill --help`, then `agore-skill create --help`                    |
-| `create.tape`       | Interactive `agore-skill create` (huh form) and the generated tree        |
-| `lint-release.tape` | `lint --strict`, a snapshot-only release, `dist/` listing and checksums    |
+| Tape                    | What it records                                                          |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `workflow-init.tape`    | `agore-skill init --yes`                                                  |
+| `workflow-create.tape`  | Non-interactive `agore-skill create` (flags only)                         |
+| `workflow-inspect.tape` | `agore-skill inspect` budget panel and disclosure tree                    |
+| `workflow-lint.tape`    | `agore-skill lint --strict` clean pass                                    |
+| `workflow-release.tape` | Snapshot-only `agore-skill release` plus `ls dist/`                       |
+| `help.tape`             | `agore-skill --help`, then `agore-skill create --help`                    |
+| `create.tape`           | Interactive `agore-skill create` (huh form) and the generated tree        |
+| `lint-release.tape`     | `lint --strict`, a snapshot-only release, `dist/` listing and checksums    |
 
-The task never renders `workflow.tape` directly. `split.py` emits one tape
-per `# @segment <name>` marker into `docs/vhs/.generated/` — each hides the
-setup plus all previous commands, so every clip starts at a clean prompt with
-the workspace in the right state — and renders them as
-`workflow-<name>.gif`. Rendering the master by hand
-(`vhs docs/vhs/workflow.tape`) produces `workflow-full.*`, the whole flow in
-one take.
+Each tape is self-contained: its hidden section wipes and rebuilds the shared
+`/tmp/agore-vhs-workflow` workspace up to the state its command needs (bare
+git repo, `init --yes`, a scaffolded demo-skill), so clips can be rendered in
+any order and each starts at a clean prompt.
 
 ## How to render
 
@@ -49,13 +50,11 @@ mise run build
 mise run docs:vhs
 ```
 
-The task runs `docs/vhs/split.py` on `workflow.tape` first (segments render
-as `workflow-<name>.gif`), then loops over the remaining `docs/vhs/*.tape` in
-glob order and runs `vhs` on each. Tapes write GIF into
-`docs/public/demos/`; `create.tape` additionally writes an MP4 because the
-landing page embeds that demo as `<video>`. While the directory holds no
-tapes the task prints a notice and exits 0, so it stays safe in earlier
-phases of a checkout.
+The task loops over `docs/vhs/*.tape` in glob order and runs `vhs` on each.
+Tapes write GIF into `docs/public/demos/`; `create.tape` additionally writes
+an MP4 because the landing page embeds that demo as `<video>`. While the
+directory holds no tapes the task prints a notice and exits 0, so it stays
+safe in earlier phases of a checkout.
 
 ## Conventions every tape follows
 
@@ -63,10 +62,10 @@ Read `docs/vhs/README.md` and the comments at the top of any tape before
 writing a new one; the essentials:
 
 - **Hidden setup, visible demo.** Between `Hide` and `Show` the tape wipes
-  and recreates a deterministic `/tmp/agore-vhs-<name>` workspace, runs
-  `git init -q -b main` and `agore-skill init --yes`, and only then does the
-  recording begin. Nothing printed by a hidden command (including absolute
-  `/Users/...` paths) may appear in a frame.
+  and rebuilds a deterministic `/tmp/agore-vhs-<name>` workspace up to the
+  state its command needs (`git init`, `init --yes`, a scaffolded demo-skill),
+  and only then does the recording begin. Nothing printed by a hidden command
+  (including absolute `/Users/...` paths) may appear in a frame.
 - **PATH pattern.** `export PATH="$PWD/bin:$PATH"` — `$PWD` is the directory
   `vhs` was invoked from, which is why rendering must happen at the
   repository root. Relative `Output` paths also resolve against it.
@@ -74,9 +73,11 @@ writing a new one; the essentials:
   names and paths.
 - **Color settings.** `Env COLORTERM "truecolor"` and
   `Env TERM "xterm-256color"` — without them huh and lipgloss render
-  monochrome, which defeats the point of a demo.
+  monochrome, which defeats the point of a demo. Tapes also clear
+  `NO_COLOR` with `Env NO_COLOR ""`: if the render host exports it,
+  lipgloss falls back to monochrome even on a truecolor terminal.
 - **Theme and sizing.** `Set Theme "Catppuccin Mocha"`, 1280×640 px,
-  `FontSize 18`, `Framerate 24`, `TypingSpeed 50ms`, `CursorBlink false`.
+  `FontSize 18`, `Framerate 24`, `TypingSpeed 25ms`, `CursorBlink false`.
   FontSize 18 is deliberate: 22 wraps the ~108-column help and checksum
   output.
 - **Embedding.** Use the global `<VhsDemo>` component (see

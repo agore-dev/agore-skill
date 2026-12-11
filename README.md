@@ -47,7 +47,11 @@ Two invariants hold everywhere:
 
 ## Installation
 
-The primary path is a source build with [mise](https://mise.jdx.dev), which pins the whole toolchain (Go, golangci-lint, goreleaser, govulncheck, VHS, act):
+```bash
+brew install agore-dev/tap/agore-skill
+```
+
+For development, build from source with [mise](https://mise.jdx.dev), which pins the whole toolchain (Go, golangci-lint, goreleaser, govulncheck, VHS, act):
 
 ```bash
 git clone https://github.com/agore-dev/agore-skill
@@ -57,12 +61,6 @@ mise run build    # produces bin/agore-skill
 export PATH="$PWD/bin:$PATH"
 agore-skill --help
 agore-skill --version   # local builds report "dev"
-```
-
-`go install` will work after the first tagged release (the repository has not published tags yet):
-
-```bash
-go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
 ```
 
 ## Quickstart

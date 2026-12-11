@@ -24,9 +24,9 @@ description: agore-skill init 参考：旗标、行为与错误场景。
 `init` 在工作目录（或 `--config` 指定的路径）写入 `agore.yaml`。它填充探测到的值：
 
 - `project.name`，当前目录的基本名称。
-- `project.repository`，当 origin 远程存在时，取 `git remote get-url origin` 的输出；否则为空字符串。
+- `project.repository`，当 origin 远程存在时，取 `git remote get-url origin` 的输出，否则为空字符串。
 - `workspace.base`，除非修改，始终为 `main`。
-- `skill.paths`，按仓库布局自动探测：存在根目录 `SKILL.md` 且无 `skills/` 目录时为 `["."]`；存在 `skills/` 目录且无根目录 `SKILL.md` 时为 `["skills/*"]`；其余情况保留默认 `[".", "skills/*"]`。
+- `skill.paths`，按仓库布局自动探测：存在根目录 `SKILL.md` 且无 `skills/` 目录时为 `["."]`，存在 `skills/` 目录且无根目录 `SKILL.md` 时为 `["skills/*"]`，其余情况保留默认 `[".", "skills/*"]`。
 
 如果 stdin 是 TTY 且未传入 `--yes`，会弹出交互式表单，收集项目名称（必填）、仓库 URL（可选）和基础分支（必填，预填 `main`）。
 
@@ -61,11 +61,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
       - name: Install agore-skill
-        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
+        run: brew install agore-dev/tap/agore-skill
       - name: Inspect changed skills
         run: agore-skill inspect --changed
       - name: Lint changed skills
@@ -80,18 +77,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
       - name: Install agore-skill
-        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
+        run: brew install agore-dev/tap/agore-skill
       - name: Release skill
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
 ```
 
-即两个任务：**verify** 在 pull request 和推送到 `main` 时运行，通过 `go install …@latest` 安装 `agore-skill`，然后依次运行 `inspect --changed`、`lint --changed --strict` 与 `eval`；**release** 在 Tag 推送（`*/v*` 与 `v*`）时运行，带着 `GITHUB_TOKEN` 执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。
+即两个任务：**verify** 在 pull request 和推送到 `main` 时运行，通过 Homebrew 安装 `agore-skill`，然后依次运行 `inspect --changed`、`lint --changed --strict` 与 `eval`。**release** 在 Tag 推送（`*/v*` 与 `v*`）时运行，带着 `GITHUB_TOKEN` 执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。
 
 ## 错误场景
 
@@ -101,7 +95,7 @@ jobs:
 | 交互式表单被取消                    | `init cancelled: ...`                                          | 1      |
 | 名称为空（表单或旗标路径）          | `project name is required`                                     | 1      |
 
-注意：错误横幅会把文件名首字母大写（`Agore.yaml already exists...`），这是 CLI 错误渲染器的显示格式所致；底层消息为 `agore.yaml already exists (use --force to overwrite)`。
+注意：错误横幅会把文件名首字母大写（`Agore.yaml already exists...`），这是 CLI 错误渲染器的显示格式所致，底层消息为 `agore.yaml already exists (use --force to overwrite)`。
 
 ## 示例
 

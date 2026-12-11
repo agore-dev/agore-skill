@@ -9,7 +9,7 @@ description: 固定版本的工具、文件位置、commit 前缀，以及本仓
 | --------------------- | --------------------------------------------------------------------- |
 | `cmd/agore-skill/`    | 唯一的入口文件                                                  |
 | `internal/`           | 全部 CLI 包（cli、config、workspace、skill、filefilter、inspect、lint、release、ui） |
-| `docs/`               | 文档站点（Fumadocs）；内容位于 `docs/content/docs/{en,zh}/` |
+| `docs/`               | 文档站点（Fumadocs），内容位于 `docs/content/docs/{en,zh}/` |
 | `scripts/`            | `coverage.sh`、`e2e.sh`、`act-image.sh`、`act-ci.sh`、`act-release-dry-run.sh` |
 | `.github/workflows/`  | ci、codeql、dependency-review、release、scorecard                     |
 | `.github/act/`        | 本地 act 环境（镜像、事件 payload、README）                 |
@@ -23,8 +23,8 @@ description: 固定版本的工具、文件位置、commit 前缀，以及本仓
 模块的 `go 1.25.0` 下限（如此选择是为了让 govulncheck 没有可触达的
 stdlib 发现项）、Node 24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint
 1.7.12、shellcheck 0.12.0、goreleaser 2.20.3、govulncheck 1.10.0、act
-0.2.87、VHS 0.12.1。切勿直接从 Homebrew 或 pip 安装项目工具；
-使用 `mise run …`，让固定版本胜出。
+0.2.87、VHS 0.12.1。切勿直接从 Homebrew 或 pip 安装开发工具链（Go、golangci-lint 等），
+改用 `mise run …`，让固定版本胜出。
 
 ## 版本管理
 
@@ -44,7 +44,7 @@ commit。
 
 ## Pull request
 
-- 目标为 `main`；分支保护要求评审和绿色检查。
+- 目标为 `main`，分支保护要求评审和绿色检查。
 - `.github/PULL_REQUEST_TEMPLATE.md` 是要求的表单。
 - CI 必须通过：`go` 矩阵、`quality`（race + 覆盖率 ≥ 90.0%）、
   `lint`、`security` 和 `docs` job。
@@ -53,17 +53,17 @@ commit。
 ## 供应链
 
 - 每个第三方 GitHub Action 都固定到 commit SHA。
-- 发布的 artifact 带校验和；二进制发布以
+- 发布的 artifact 带校验和，二进制发布以
   cosign 签名（无密钥）。
 - `.gitignore` 将 `bin/`、`dist/`、`coverage.out` 与 docs 构建
   缓存挡在仓库树之外。
 
 ## 文档约定
 
-- 内容在发布前对照实现核实；CLI 标识符、旗标、规则 ID 和消息按原样引用。
+- 内容在发布前对照实现核实，CLI 标识符、旗标、规则 ID 和消息按原样引用。
 - `.agents/skills/diataxis` Skill 的 Diátaxis 规则适用于
   `docs/content/docs/` 全部范围。
-- 英文是权威版本；中文是结构镜像。
+- 英文是权威版本，中文是结构镜像。
 - 用户文档与贡献者文档绝不在同一页混合受众。
 
 ## 相关页面
