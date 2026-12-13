@@ -1,6 +1,6 @@
 ---
 title: lint
-description: Reference for agore-skill lint — flags, strictness, exit codes, and JSON/SARIF output.
+description: Reference for agore-skill lint — flags, strictness, automatic fixes, exit codes, and JSON/SARIF output.
 ---
 
 ## Usage
@@ -11,32 +11,30 @@ description: Reference for agore-skill lint — flags, strictness, exit codes, a
 
 ## Flags
 
-| Flag       | Default      | Description                                          |
-| ---------- | ------------ | ---------------------------------------------------- |
-| `--changed`| off          | Only lint skills changed since `workspace.base`, including uncommitted working-tree changes |
-| `--strict` | off          | Treat warnings as failures                           |
-| `--json`   | off          | Print diagnostics as JSON                            |
-| `--sarif`  | off          | Print diagnostics as a SARIF 2.1.0 log (mutually exclusive with `--json`) |
-| `--config` | `agore.yaml` | Global flag: path to the config file                 |
-| `--verbose`| off          | Global flag: verbose diagnostics                     |
+| Flag            | Default      | Description                                          |
+| --------------- | ------------ | ---------------------------------------------------- |
+| `--changed`     | off          | Only lint skills changed since `workspace.base`, including uncommitted working-tree changes |
+| `--strict`      | off          | Treat warnings as failures                           |
+| `--json`        | off          | Print diagnostics as JSON                            |
+| `--sarif`       | off          | Print diagnostics as a SARIF 2.1.0 log (mutually exclusive with `--json`) |
+| `--fix`         | off          | Apply safe fixes, then lint again                    |
+| `--fix-dry-run` | off          | Compute safe fixes and print a unified diff; write nothing |
+| `--config`      | `agore.yaml` | Global flag: path to the config file                 |
+| `--verbose`     | off          | Global flag: verbose diagnostics                     |
+
+`--json` and `--sarif` are mutually exclusive. `--fix` and `--fix-dry-run` are mutually exclusive.
 
 ## Behavior
 
 `lint` runs all ten deterministic rules — in the fixed order SPEC-001,
 SPEC-002, SPEC-003, LAYOUT-001, TRIG-001, CTX-001, CTX-002, CTX-003,
 SEC-001, SEC-002 — against each target skill. Rules listed in
-`skill.lint.ignore` are skipped entirely.
+`skill.lint.ignore` are skipped entirely, and a skipped rule never produces a
+fix.
 
 Strictness combines two sources: the `--strict` flag forces strict mode on;
 otherwise the `skill.lint.strict` value from `agore.yaml` applies (default
 `false`).
-
-Exit code:
-
-- `1` when any diagnostic has severity `Error`, or — in strict mode — when
-  any diagnostic has severity `Warning`. The message is
-  `Lint found blocking diagnostics.`
-- `0` otherwise, including warnings in non-strict mode.
 
 Zero-config: without an `agore.yaml`, the built-in defaults (including the
 default budgets) apply.
@@ -53,6 +51,108 @@ workspace-root `dist/` directory, `agore.yaml` at the skill root,
 not scanned — `SEC-001` never sees them, and binary files (a NUL byte within
 the first 512 bytes) are skipped by `SEC-001` too. Rule-level detail is in
 [Lint rules reference](./lint-rules.mdx).
+
+## Automatic fixes
+
+A rule may attach a candidate repair to its diagnostic. The JSON output always
+shows every fix; fixes are only attached when they are safe to apply by
+default. Today three transforms qualify:
+
+| Rule       | Repair                                                        |
+| ---------- | ------------------------------------------------------------- |
+| `SPEC-001` | Rename the top-level `allowed_tools` key to `allowed-tools`   |
+| `SPEC-002` | Lowercase `name` when the result equals the directory base name |
+| `SEC-002`  | Add execute bits (`0111`) to a script that already has a shebang |
+
+Everything else stays manual: secrets and absolute paths, description edits,
+layout moves, broken references, orphan files, missing shebangs and every
+other unknown frontmatter field.
+
+### `--fix`
+
+1. Lint the selected skills and collect every attached fix.
+2. Validate the `expected` bytes of every edit span against the original file.
+   If any span no longer matches, or two edits overlap, the whole fix plan for
+   the selected skills aborts with exit `1`. The first round is preflighted
+   across all selected skills before any write.
+3. Apply the edits in memory, parse the result again and confirm the rule no
+   longer fires.
+4. Write atomically — same-directory temporary file, `Sync`, `Chmod` to the
+   original mode, `Rename`.
+5. Lint again and repeat, at most three rounds, stopping when a round produces
+   no edits or the file hashes repeat.
+
+The summary (`Fixed N issue(s) in M file(s):`) goes to **stderr**; stdout keeps
+the remaining diagnostics (or the post-fix JSON/SARIF). A second run on an already
+clean tree writes nothing. `--fix` never creates backups, never requires a
+clean git tree and never edits `agore.yaml`.
+
+### `--fix-dry-run`
+
+Computes the same changes but writes nothing. It prints a deterministic
+unified diff with `a/` and `b/` prefixes and paths relative to the workspace
+root, and no timestamps. Permission-only changes appear as git-style lines:
+
+```diff
+diff --git a/skills/demo/scripts/run.sh b/skills/demo/scripts/run.sh
+old mode 100644
+new mode 100755
+```
+
+A read-only or symlinked target is rejected even in a dry run; no diff is
+produced for it. With `--json` or `--sarif`, stdout is the **pre-fix** output,
+and the diff goes to stderr so stdout stays parseable.
+
+### Combining flags
+
+| Combination              | Behavior                                                        |
+| ------------------------ | --------------------------------------------------------------- |
+| `--fix --strict`         | Fix first; exit `1` if any warning remains                      |
+| `--fix --json`           | stdout is the post-fix JSON array; the summary goes to stderr    |
+| `--fix --sarif`          | stdout is the post-fix SARIF log; the summary goes to stderr     |
+| `--fix-dry-run --json`   | stdout is the pre-fix JSON array; the diff goes to stderr        |
+| `--fix-dry-run --sarif`  | stdout is the pre-fix SARIF log; the diff goes to stderr         |
+| `--fix --changed`        | Only the skills selected by `--changed` are linted and fixed     |
+| `--fix` + `ignore`       | Ignored rules produce neither diagnostics nor fixes              |
+| `--fix` + `--config`     | Budgets and ignore lists apply; the config file is never edited  |
+
+## Exit codes
+
+The contract stays `0` / `1`; `2` is not introduced.
+
+| Scenario                                              | `--fix` | `--fix-dry-run` |
+| ----------------------------------------------------- | ------- | --------------- |
+| Everything fixed, nothing blocking remains            | `0`     | `1` (diff)      |
+| Everything fixed, only non-strict warnings remain     | `0`     | `1` (diff)      |
+| Errors remain after fixing                            | `1`     | `1`             |
+| Only warnings remain under `--strict`                 | `1`     | `1`             |
+| Nothing to fix and no blocking diagnostic             | `0`     | `0`             |
+| Nothing to fix but an Error exists                    | `1`     | `1`             |
+| Stale bytes, overlap, read-only/symlink target, I/O failure | `1` | `1`         |
+| No skills discovered                                  | `0`     | `0`             |
+
+A dry-run exits `1` when it prints a diff, which makes it a good CI check for
+"has `--fix` already been run?".
+
+## Safety boundaries
+
+- Only regular files inside the skill directory are written. A symlinked file,
+  a symlinked directory in the path, or a symlinked skill directory is refused.
+- Read-only files (no write bit) are refused rather than replaced.
+- Every edit carries `expected` bytes for its own span. If a span no longer
+  matches, or two edits overlap, the whole selected-skill plan aborts with exit
+  `1`. The first round is preflighted across all selected skills before any
+  write.
+- A file or mode that changed after lint is refused; the file is left untouched.
+- A replacement equal to the original, an empty result, or a result that still
+  fails the same rule is not written.
+- A fix that introduces a lint Error that did not exist before aborts with exit
+  `1`. Fixes already written are not rolled back; the summary on stderr lists
+  what was written.
+- Atomic replacement preserves mode bits, including setuid, setgid and sticky.
+  It does not preserve owner, group, ACLs or extended attributes; that is a
+  known limitation.
+- Fixes never cross a skill boundary and never follow `..` or absolute paths.
 
 ## Rendering
 
@@ -84,8 +184,9 @@ spaces), across all linted skills. Example with two diagnostics:
 ]
 ```
 
-Field definitions: [JSON schemas](./json-schemas.mdx). A clean run
-is `[]`.
+Field definitions, including the optional `line`, `column`, `fixable` and `fix`
+objects: [JSON schemas](./json-schemas.mdx). A clean run is `[]`. Diagnostics
+without a candidate repair keep the historical shape byte for byte.
 
 ## SARIF output
 
@@ -117,14 +218,17 @@ empty `results` array.
 
 ## Interaction with release
 
-The release command runs the same rule engine as a gate before bundling and
-aborts on any `Error` diagnostic. Warnings do not block releases.
+`release` runs the same rule engine as a gate before bundling, never fixes, and
+aborts on any `Error` diagnostic. Warnings do not block releases. When the gate
+sees an error with a safe fix it appends a hint to run
+`agore-skill lint --fix` and commit the result, but it writes no files.
 
 ## Error cases
 
 | Condition                        | Message                                                   | Exit |
 | -------------------------------- | --------------------------------------------------------- | ---- |
 | Blocking diagnostics             | `Lint found blocking diagnostics.`                        | 1    |
+| Pending fixes in a dry run       | `Fix dry-run found pending changes.`                      | 1    |
 | Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
 | `--changed` cannot resolve base  | `cannot compute changed skills from <base>...HEAD: ...`   | 1    |
 | `--json` and `--sarif` together  | `--json and --sarif are mutually exclusive`               | 1    |

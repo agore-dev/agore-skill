@@ -62,6 +62,68 @@ linted skills (not grouped per skill).
 | `skill`    | string | The frontmatter `name` of the offending skill; empty when unparseable.       |
 | `file`     | string | File the diagnostic applies to — usually `SKILL.md`, otherwise the offending relative path. Omitted when empty. |
 | `message`  | string | The human-readable message, formatted from the rule's template.               |
+| `line`     | int    | 1-based line of the candidate repair's anchor. Omitted when unknown.          |
+| `column`   | int    | 1-based column in runes, matching `yaml.Node.Column`. Omitted when unknown.   |
+| `fixable`  | bool   | `true` exactly when `fix` is present. Omitted when false.                     |
+| `fix`      | Fix    | Candidate repair. Omitted when the rule has none.                             |
+
+All four optional fields use `omitempty`, so a diagnostic without a candidate
+repair serializes byte for byte like before.
+
+## Fix
+
+One object per diagnostic that offers a repair. A fix is only attached when it
+is safe to apply by default, so `--json` and `--fix` see the same candidates.
+
+| Field         | Type   | Meaning                                                              |
+| ------------- | ------ | -------------------------------------------------------------------- |
+| `description` | string | Human-readable summary of the repair.                                 |
+| `edits`       | []Edit | Operations, ordered by ascending start byte within each file.         |
+
+## Edit
+
+One operation inside `fix.edits`. Paths are slash separated and relative to the
+skill directory.
+
+| Field         | Type   | Op      | Meaning                                                               |
+| ------------- | ------ | ------- | --------------------------------------------------------------------- |
+| `op`          | string | all     | `"text"` or `"chmod"`. `"rename"` is reserved for a future release.    |
+| `file`        | string | all     | Relative slash path inside the skill directory.                        |
+| `start_byte`  | int    | `text`  | Inclusive byte offset in the original file.                            |
+| `end_byte`    | int    | `text`  | Exclusive byte offset in the original file.                            |
+| `expected`    | string | `text`  | Original bytes in `[start_byte, end_byte)`. A mismatch aborts the file. |
+| `replacement` | string | `text`  | Replacement text.                                                      |
+| `add_mode`    | string | `chmod` | Octal permission bits to add, for example `"0111"`.                    |
+
+Example diagnostic with a fix:
+
+```json
+{
+  "rule_id": "SPEC-002",
+  "severity": "Error",
+  "skill": "MySkill",
+  "file": "SKILL.md",
+  "message": "frontmatter name \"MySkill\" must be kebab-case (1-64 chars) and match directory name \"myskill\"",
+  "line": 2,
+  "column": 7,
+  "fixable": true,
+  "fix": {
+    "description": "Lowercase frontmatter name to \"myskill\"",
+    "edits": [
+      {
+        "op": "text",
+        "file": "SKILL.md",
+        "start_byte": 10,
+        "end_byte": 17,
+        "expected": "MySkill",
+        "replacement": "myskill"
+      }
+    ]
+  }
+}
+```
+
+A chmod edit carries only `op`, `file` and `add_mode`.
 
 Examples and the full rule table: [Lint rules reference](./lint-rules.mdx).
 

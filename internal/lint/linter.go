@@ -4,6 +4,7 @@ package lint
 import (
 	"github.com/agore-dev/agore-skill/internal/config"
 	"github.com/agore-dev/agore-skill/internal/inspect"
+	"github.com/agore-dev/agore-skill/internal/lint/fix"
 	"github.com/agore-dev/agore-skill/internal/skill"
 )
 
@@ -14,12 +15,20 @@ const (
 )
 
 // Diagnostic is one rule violation.
+//
+// Line, Column, Fixable and Fix are optional. They stay absent for rules
+// without a candidate repair, so the historical JSON output is unchanged
+// byte for byte.
 type Diagnostic struct {
-	RuleID   string `json:"rule_id"`
-	Severity string `json:"severity"`
-	Skill    string `json:"skill"`
-	File     string `json:"file,omitempty"`
-	Message  string `json:"message"`
+	RuleID   string   `json:"rule_id"`
+	Severity string   `json:"severity"`
+	Skill    string   `json:"skill"`
+	File     string   `json:"file,omitempty"`
+	Message  string   `json:"message"`
+	Line     int      `json:"line,omitempty"`
+	Column   int      `json:"column,omitempty"`
+	Fixable  bool     `json:"fixable,omitempty"`
+	Fix      *fix.Fix `json:"fix,omitempty"`
 }
 
 // Result groups diagnostics for one skill.
@@ -131,4 +140,16 @@ func (c *ruleContext) diag(ruleID, severity, file, message string) Diagnostic {
 		File:     file,
 		Message:  message,
 	}
+}
+
+// diagWithFix attaches a candidate repair and its source position.
+func (c *ruleContext) diagWithFix(ruleID, severity, file, message string, line, column int, candidate *fix.Fix) Diagnostic {
+	diagnostic := c.diag(ruleID, severity, file, message)
+	diagnostic.Line = line
+	diagnostic.Column = column
+	if candidate != nil {
+		diagnostic.Fixable = true
+		diagnostic.Fix = candidate
+	}
+	return diagnostic
 }

@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -86,15 +87,16 @@ func BuildBundle(opts BuildOptions) (*Bundle, error) {
 		return nil, fmt.Errorf("lint gate: %w", err)
 	}
 	diagnostics := lint.Lint(s, report, opts.LintConfig)
-	var errors []lint.Diagnostic
+	var violations []lint.Diagnostic
 	for _, diagnostic := range diagnostics {
 		if diagnostic.Severity == lint.SeverityError {
-			errors = append(errors, diagnostic)
+			violations = append(violations, diagnostic)
 		}
 	}
-	if len(errors) > 0 {
+	if len(violations) > 0 {
 		var detail strings.Builder
-		for i, diagnostic := range errors {
+		fixable := false
+		for i, diagnostic := range violations {
 			if i > 0 {
 				detail.WriteString("; ")
 			}
@@ -103,8 +105,15 @@ func BuildBundle(opts BuildOptions) (*Bundle, error) {
 				detail.WriteString(" " + diagnostic.File)
 			}
 			detail.WriteString(": " + diagnostic.Message)
+			if diagnostic.Fix != nil {
+				fixable = true
+			}
 		}
-		return nil, fmt.Errorf("lint gate failed for %s (%d error(s)): %s", opts.SkillName, len(errors), detail.String())
+		message := fmt.Sprintf("lint gate failed for %s (%d error(s)): %s", opts.SkillName, len(violations), detail.String())
+		if fixable {
+			message += "; run agore-skill lint --fix and commit the changes"
+		}
+		return nil, errors.New(message)
 	}
 
 	if err := os.MkdirAll(opts.DistDir, 0o755); err != nil {

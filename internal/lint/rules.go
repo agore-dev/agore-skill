@@ -5,9 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/agore-dev/agore-skill/internal/config"
+	"github.com/agore-dev/agore-skill/internal/inspect"
+	"github.com/agore-dev/agore-skill/internal/lint/fix"
 	"github.com/agore-dev/agore-skill/internal/skill"
 )
 
@@ -37,14 +40,63 @@ func ruleSpec001(c *ruleContext) []Diagnostic {
 		}}
 	}
 	if !c.skill.HasFrontmatter {
-		return []Diagnostic{c.diag("SPEC-001", SeverityError, skill.FileName,
+		return []Diagnostic{c.diag("SPEC-001", SeverityError, entryFileName(c.skill),
 			"SKILL.md must start with a valid YAML frontmatter block delimited by ---")}
 	}
 	if len(c.skill.UnknownFields) > 0 {
-		return []Diagnostic{c.diag("SPEC-001", SeverityError, skill.FileName,
-			fmt.Sprintf("unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)", strings.Join(c.skill.UnknownFields, ", ")))}
+		message := fmt.Sprintf("unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)", strings.Join(c.skill.UnknownFields, ", "))
+		candidate, line, column := spec001AliasFix(c.skill)
+		return []Diagnostic{c.diagWithFix("SPEC-001", SeverityError, entryFileName(c.skill), message, line, column, candidate)}
 	}
 	return nil
+}
+
+// spec001AliasFix offers the one unambiguous frontmatter rename: the
+// underscore typo allowed_tools becomes allowed-tools. It requires the target
+// key to be absent, a single unknown field, a byte-accurate plain key token,
+// and a parseable result with no unknown fields left.
+func spec001AliasFix(s *skill.Skill) (*fix.Fix, int, int) {
+	if s == nil || !s.HasFrontmatter || len(s.UnknownFields) != 1 || s.UnknownFields[0] != "allowed_tools" {
+		return nil, 0, 0
+	}
+	raw := rawSkillContent(s)
+	if raw == nil {
+		return nil, 0, 0
+	}
+	frontmatter, err := fix.ParseFrontmatter(raw)
+	if err != nil || frontmatter.Flow() || frontmatter.HasKey("allowed-tools") {
+		return nil, 0, 0
+	}
+	key, _, ok := frontmatter.MappingKey("allowed_tools")
+	if !ok {
+		return nil, 0, 0
+	}
+	start, end, ok := frontmatter.KeySpan(key)
+	if !ok {
+		return nil, 0, 0
+	}
+	expected := string(raw[start:end])
+	if expected != "allowed_tools" {
+		return nil, 0, 0
+	}
+	edit := fix.SpanEdit(entryFileName(s), start, end, expected, "allowed-tools")
+	updated, err := fix.ApplyText(raw, []fix.Edit{edit})
+	if err != nil {
+		return nil, 0, 0
+	}
+	parsed := skill.ParseContent(updated)
+	if !parsed.HasFrontmatter || len(parsed.UnknownFields) != 0 {
+		return nil, 0, 0
+	}
+	if parsed.Frontmatter.Name != s.Frontmatter.Name ||
+		parsed.Frontmatter.Description != s.Frontmatter.Description {
+		return nil, 0, 0
+	}
+	line, column := frontmatter.NodePosition(key)
+	return &fix.Fix{
+		Description: `Rename frontmatter key "allowed_tools" to "allowed-tools"`,
+		Edits:       []fix.Edit{edit},
+	}, line, column
 }
 
 func ruleSpec002(c *ruleContext) []Diagnostic {
@@ -53,11 +105,81 @@ func ruleSpec002(c *ruleContext) []Diagnostic {
 	if c.skill != nil {
 		dirName = filepath.Base(c.skill.Dir)
 	}
-	if name != "" && len(name) <= 64 && kebabCaseRe.MatchString(name) && name == dirName {
+	if spec002Valid(name, dirName) {
 		return nil
 	}
-	return []Diagnostic{c.diag("SPEC-002", SeverityError, skill.FileName,
-		fmt.Sprintf("frontmatter name %q must be kebab-case (1-64 chars) and match directory name %q", name, dirName))}
+	message := fmt.Sprintf("frontmatter name %q must be kebab-case (1-64 chars) and match directory name %q", name, dirName)
+	candidate, line, column := spec002LowercaseFix(c.skill, dirName)
+	return []Diagnostic{c.diagWithFix("SPEC-002", SeverityError, entryFileName(c.skill), message, line, column, candidate)}
+}
+
+func spec002Valid(name, dirName string) bool {
+	return name != "" && len(name) <= 64 && kebabCaseRe.MatchString(name) && name == dirName
+}
+
+// spec002LowercaseFix offers a lowercase rewrite only when it makes the name
+// exactly equal the existing directory basename and still passes the current
+// ASCII kebab-case rule. strings.ToLower is the compatibility-branch extension
+// point: Unicode-aware validation can replace the ASCII rule without changing
+// the safety condition.
+func spec002LowercaseFix(s *skill.Skill, dirName string) (*fix.Fix, int, int) {
+	if s == nil || !s.HasFrontmatter || dirName == "" {
+		return nil, 0, 0
+	}
+	name := s.Frontmatter.Name
+	replacement, ok := nameLowercaseCandidate(name, dirName)
+	if !ok {
+		return nil, 0, 0
+	}
+	raw := rawSkillContent(s)
+	if raw == nil {
+		return nil, 0, 0
+	}
+	frontmatter, err := fix.ParseFrontmatter(raw)
+	if err != nil {
+		return nil, 0, 0
+	}
+	_, value, ok := frontmatter.MappingKey("name")
+	if !ok {
+		return nil, 0, 0
+	}
+	start, end, style, ok := frontmatter.ScalarSpan(value)
+	if !ok {
+		return nil, 0, 0
+	}
+	expected := string(raw[start:end])
+	if expected != name {
+		return nil, 0, 0
+	}
+	edit := fix.SpanEdit(entryFileName(s), start, end, expected, fix.QuoteReplacement(replacement, style))
+	updated, err := fix.ApplyText(raw, []fix.Edit{edit})
+	if err != nil {
+		return nil, 0, 0
+	}
+	parsed := skill.ParseContent(updated)
+	if !parsed.HasFrontmatter || !spec002Valid(parsed.Frontmatter.Name, dirName) {
+		return nil, 0, 0
+	}
+	if parsed.Frontmatter.Description != s.Frontmatter.Description || !sameUnknownFields(parsed.UnknownFields, s.UnknownFields) {
+		return nil, 0, 0
+	}
+	line, column := frontmatter.NodePosition(value)
+	return &fix.Fix{
+		Description: fmt.Sprintf("Lowercase frontmatter name to %q", replacement),
+		Edits:       []fix.Edit{edit},
+	}, line, column
+}
+
+// nameLowercaseCandidate is the single decision point for a name-case fix.
+func nameLowercaseCandidate(name, dirName string) (string, bool) {
+	lower := strings.ToLower(name)
+	if lower == name || lower != dirName {
+		return "", false
+	}
+	if len(lower) > 64 || !kebabCaseRe.MatchString(lower) {
+		return "", false
+	}
+	return lower, true
 }
 
 func ruleSpec003(c *ruleContext) []Diagnostic {
@@ -206,10 +328,66 @@ func ruleSec002(c *ruleContext) []Diagnostic {
 		if file.Executable && file.HasShebang {
 			continue
 		}
-		diagnostics = append(diagnostics, c.diag("SEC-002", SeverityWarning, file.RelPath,
-			fmt.Sprintf("script %q should have executable permissions (+x) and a #! shebang line", file.RelPath)))
+		message := fmt.Sprintf("script %q should have executable permissions (+x) and a #! shebang line", file.RelPath)
+		diagnostics = append(diagnostics, c.diagWithFix("SEC-002", SeverityWarning, file.RelPath, message, 0, 0, sec002ChmodFix(c.skill, file)))
 	}
 	return diagnostics
+}
+
+// sec002ChmodFix adds the execute bits for a script that already has a shebang
+// but lacks +x. A missing shebang is never invented, and Windows has no POSIX
+// execute bits, so both cases yield no candidate.
+func sec002ChmodFix(s *skill.Skill, file inspect.FileStat) *fix.Fix {
+	if runtime.GOOS == "windows" || s == nil || !file.HasShebang || file.Executable {
+		return nil
+	}
+	if _, err := fix.ResolveTarget(s.Dir, file.RelPath); err != nil {
+		return nil
+	}
+	return &fix.Fix{
+		Description: fmt.Sprintf("Add executable permissions to %s", file.RelPath),
+		Edits:       []fix.Edit{fix.ChmodEdit(file.RelPath, 0o111)},
+	}
+}
+
+func rawSkillContent(s *skill.Skill) []byte {
+	if s == nil {
+		return nil
+	}
+	if s.Raw != nil {
+		return s.Raw
+	}
+	path := s.Path
+	if path == "" && s.Dir != "" {
+		path = filepath.Join(s.Dir, skill.FileName)
+	}
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+func entryFileName(s *skill.Skill) string {
+	if s == nil || s.Path == "" {
+		return skill.FileName
+	}
+	return filepath.Base(s.Path)
+}
+
+func sameUnknownFields(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func effectiveBudgets(b config.BudgetConfig) config.BudgetConfig {

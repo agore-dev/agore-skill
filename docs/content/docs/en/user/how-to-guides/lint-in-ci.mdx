@@ -44,6 +44,29 @@ Two details worth pinning down:
 
 The exact failure text is `Lint found blocking diagnostics.`
 
+`--fix-dry-run` keeps the same `0` / `1` contract. It exits `1` when it prints
+a diff, even when every remaining diagnostic is a warning, so the same pipeline
+can check that fixes were applied without writing anything.
+
+## Checking that fixes were applied
+
+Add a dry-run step when you want CI to reject a branch that still needs lint
+fixes:
+
+```bash
+agore-skill lint --changed --fix-dry-run
+```
+
+- Exit `0` means there is nothing to fix and no blocking diagnostic.
+- Exit `1` prints the unified diff and means the branch still has fixable
+  changes, or still has an Error, or has a Warning under `--strict`.
+- Nothing is written. A developer runs `agore-skill lint --changed --fix`
+  locally, reviews `git diff`, and commits the result.
+
+The dry run is deliberately not `--exit-zero`: a pending diff *is* the signal
+you are looking for. Do not combine this check with a second `--fix` step in CI
+unless the pipeline commits the result.
+
 ## Machine-readable output
 
 For tools that want a generic machine-readable form, use the flat JSON
@@ -122,11 +145,13 @@ Diagnose from the rule ID in the table or JSON, then apply the matching fix.
 
 **SPEC-001 — missing or broken frontmatter.** `SKILL.md` must start with
 `---`, contain a YAML block, and close with `---`. Add the delimiters or fix
-the YAML syntax.
+the YAML syntax. The one automatic repair is renaming a top-level
+`allowed_tools` key to `allowed-tools`, which `--fix` performs.
 
 **SPEC-002 — name problems.** The frontmatter `name` must be kebab-case, at
-most 64 chars, and exactly match the skill directory's base name. Rename the
-directory or the field so both read `demo-skill`.
+most 64 chars, and exactly match the skill directory's base name. `--fix`
+lowercases the name only when the result exactly equals the directory name.
+Rename the directory or rewrite the field for every other mismatch.
 
 **SPEC-003 — description problems.** The `description` must be non-empty and
 at most 1024 characters; `compatibility` at most 500. Trim or write the
@@ -160,7 +185,8 @@ and use repo-relative paths.
 
 **SEC-002 — script hygiene (warning).** A file under `scripts/` lacks
 executable permission or a shebang line. Run `chmod +x scripts/run.sh` and
-start the file with `#!/usr/bin/env sh` (or equivalent).
+start the file with `#!/usr/bin/env sh` (or equivalent). `--fix` adds `+x` only
+when a shebang already exists. It never invents a shebang.
 
 ## Related
 

@@ -33,6 +33,22 @@ agore-skill lint --strict --changed
 
 确切的失败文本是 `Lint found blocking diagnostics.`
 
+`--fix-dry-run` 保持同样的 `0` / `1` 契约。打印 diff 时退出 `1`，即使剩余诊断全是警告。这样同一条流水线就能检查修复是否已经应用，同时不写任何文件。
+
+## 检查修复是否已经应用
+
+如果希望 CI 拒绝仍待修复的分支，增加一个 dry-run 步骤：
+
+```bash
+agore-skill lint --changed --fix-dry-run
+```
+
+- 退出 `0` 表示没有可修项，也没有阻断性诊断。
+- 退出 `1` 会打印 unified diff，表示分支仍有可修复改动，或仍有 Error，或在 `--strict` 下仍有 Warning。
+- 不会写入任何文件。开发者在本地运行 `agore-skill lint --changed --fix`，审阅 `git diff`，然后提交结果。
+
+dry-run 刻意不提供 `--exit-zero`：待应用的 diff 正是你要检测的信号。除非流水线会提交结果，不要在 CI 中把该检查与第二个 `--fix` 步骤组合。
+
 ## 机器可读输出
 
 对需要通用机器可读输出的工具，使用扁平 JSON 形式（在 GitHub 上优先使用下文介绍的 SARIF 形式）：
@@ -98,9 +114,9 @@ skill:
 
 根据表格或 JSON 中的规则 ID 定位问题，然后应用对应的修复方法。
 
-**SPEC-001，frontmatter 缺失或损坏。** `SKILL.md` 必须以 `---` 开头、包含一个 YAML 块、并以 `---` 结束。补齐分隔符或修正 YAML 语法。
+**SPEC-001，frontmatter 缺失或损坏。** `SKILL.md` 必须以 `---` 开头、包含一个 YAML 块、并以 `---` 结束。补齐分隔符或修正 YAML 语法。唯一的自动修复是把顶层 `allowed_tools` 键改名为 `allowed-tools`，`--fix` 会执行它。
 
-**SPEC-002，名称问题。** frontmatter 中的 `name` 必须是 kebab-case、不超过 64 个字符，并且与 Skill 目录的基础名称完全一致。重命名目录或字段，使两者都为 `demo-skill`。
+**SPEC-002，名称问题。** frontmatter 中的 `name` 必须是 kebab-case、不超过 64 个字符，并且与 Skill 目录的基础名称完全一致。仅当小写结果精确等于目录名时，`--fix` 才会把 name 转为小写。其余不一致需要重命名目录或改写字段。
 
 **SPEC-003，描述问题。** `description` 必须非空且不超过 1024 个字符，`compatibility` 不超过 500。精简或补写描述。
 
@@ -116,7 +132,7 @@ skill:
 
 **SEC-001，密钥或本地路径（错误）。** 内容命中了硬编码凭据模式（`sk-…`、`ghp_…`、`AKIA…`）或类似 `/Users/you/...` 的本地绝对路径。移除密钥，改为从环境变量加载，并使用相对仓库的路径。
 
-**SEC-002，脚本卫生（警告）。** `scripts/` 下的文件缺少可执行权限或 shebang 行。运行 `chmod +x scripts/run.sh`，并以 `#!/usr/bin/env sh`（或等价物）作为文件开头。
+**SEC-002，脚本卫生（警告）。** `scripts/` 下的文件缺少可执行权限或 shebang 行。运行 `chmod +x scripts/run.sh`，并以 `#!/usr/bin/env sh`（或等价物）作为文件开头。仅当 shebang 已存在时，`--fix` 才会补 `+x`。它不会凭空添加 shebang。
 
 ## 相关内容
 

@@ -54,6 +54,65 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 | `skill`    | string | 违规 Skill 的 frontmatter `name`，无法解析时为空。                              |
 | `file`     | string | 诊断适用的文件，通常是 `SKILL.md`，否则为违规的相对路径。为空时省略。         |
 | `message`  | string | 由规则模板格式化出的人类可读消息。                                              |
+| `line`     | int    | 候选修复锚点的 1 基行号。未知时省略。                                           |
+| `column`   | int    | 按 rune 计数的 1 基列号，与 `yaml.Node.Column` 一致。未知时省略。               |
+| `fixable`  | bool   | 仅当存在 `fix` 时为 `true`。为 false 时省略。                                   |
+| `fix`      | Fix    | 候选修复。规则没有候选时省略。                                                  |
+
+四个可选字段全部使用 `omitempty`，因此没有候选修复的诊断与旧输出逐字节一致。
+
+## Fix
+
+每条提供修复的诊断对应一个对象。只有可默认安全应用的修复才会附带，因此 `--json` 与 `--fix` 看到的是同一批候选。
+
+| 字段          | 类型   | 含义                                                                  |
+| ------------- | ------ | ---------------------------------------------------------------------- |
+| `description` | string | 修复动作的人类可读摘要。                                                |
+| `edits`       | []Edit | 操作列表，同一文件内按起始字节升序。                                    |
+
+## Edit
+
+`fix.edits` 中的一个操作。路径以斜杠分隔，相对于 Skill 目录。
+
+| 字段          | 类型   | op      | 含义                                                                  |
+| ------------- | ------ | ------- | ---------------------------------------------------------------------- |
+| `op`          | string | 全部    | `"text"` 或 `"chmod"`。`"rename"` 预留给未来版本。                      |
+| `file`        | string | 全部    | Skill 目录内的相对斜杠路径。                                            |
+| `start_byte`  | int    | `text`  | 原始文件中包含的起始字节偏移。                                          |
+| `end_byte`    | int    | `text`  | 原始文件中不包含的结束字节偏移。                                        |
+| `expected`    | string | `text`  | `[start_byte, end_byte)` 的原始字节。不匹配时放弃整个文件。             |
+| `replacement` | string | `text`  | 替换文本。                                                              |
+| `add_mode`    | string | `chmod` | 要补上的八进制权限位，例如 `"0111"`。                                   |
+
+含修复的诊断示例：
+
+```json
+{
+  "rule_id": "SPEC-002",
+  "severity": "Error",
+  "skill": "MySkill",
+  "file": "SKILL.md",
+  "message": "frontmatter name \"MySkill\" must be kebab-case (1-64 chars) and match directory name \"myskill\"",
+  "line": 2,
+  "column": 7,
+  "fixable": true,
+  "fix": {
+    "description": "Lowercase frontmatter name to \"myskill\"",
+    "edits": [
+      {
+        "op": "text",
+        "file": "SKILL.md",
+        "start_byte": 10,
+        "end_byte": 17,
+        "expected": "MySkill",
+        "replacement": "myskill"
+      }
+    ]
+  }
+}
+```
+
+chmod edit 只带 `op`、`file` 与 `add_mode`。
 
 示例与完整规则表：[Lint 规则参考](./lint-rules.mdx)。
 

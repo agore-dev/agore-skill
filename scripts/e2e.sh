@@ -76,6 +76,33 @@ echo "e2e: inspect"
 echo "e2e: lint --strict"
 "$bin" lint --strict
 
+echo "e2e: lint --fix-dry-run and --fix"
+fix_dir="$work/skills/fixup-skill"
+mkdir -p "$fix_dir/scripts"
+cat > "$fix_dir/SKILL.md" <<'EOF'
+---
+name: Fixup-Skill
+description: Use when checking automatic lint fixes in the end-to-end flow.
+allowed_tools: bash
+---
+Run [run.sh](scripts/run.sh).
+EOF
+printf '#!/usr/bin/env sh\necho hi\n' > "$fix_dir/scripts/run.sh"
+chmod 644 "$fix_dir/scripts/run.sh"
+
+if "$bin" lint fixup-skill --fix-dry-run >/dev/null 2>&1; then
+  echo "e2e: dry run should report pending changes" >&2
+  exit 1
+fi
+test ! -x "$fix_dir/scripts/run.sh"
+"$bin" lint fixup-skill --fix >/dev/null
+"$bin" lint fixup-skill --strict
+grep -q 'allowed-tools: bash' "$fix_dir/SKILL.md"
+test -x "$fix_dir/scripts/run.sh"
+fixed_hash=$(hash_file "$fix_dir/SKILL.md")
+"$bin" lint fixup-skill --fix >/dev/null
+test "$(hash_file "$fix_dir/SKILL.md")" = "$fixed_hash"
+
 echo "e2e: release --snapshot --clean"
 "$bin" release --skill demo-skill --snapshot --clean
 

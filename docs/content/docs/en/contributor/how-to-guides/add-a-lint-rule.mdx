@@ -27,6 +27,46 @@ security), numbers increment within the prefix.
    the message formatted from its template. Diagnostics must be
    deterministic: same input, same output, no I/O, no time, no randomness.
 
+## Declare a fix (optional)
+
+A diagnostic may carry a candidate repair from `internal/lint/fix`. Attach a
+fix only when it is provably safe: it is exactly what the author intended, or
+it preserves meaning, and the repaired result passes the rule again. If a
+repair needs a human decision, a guess, or invented content, report the
+diagnostic without a fix. There is no second confidence tier and no opt-in
+level: every attached fix is applied by `--fix`.
+
+A text edit is a byte range into the original file plus `expected` bytes for
+the write-time check:
+
+```go
+edit := fix.SpanEdit("SKILL.md", start, end, string(raw[start:end]), replacement)
+candidate := &fix.Fix{
+    Description: "Lowercase frontmatter name to match the directory",
+    Edits:       []fix.Edit{edit},
+}
+```
+
+Rules for a safe fixer:
+
+- Derive spans from `s.Raw`, never from `s.Body` — the parser normalizes line
+  endings and strips a BOM from `Body`.
+- Locate YAML tokens with `fix.ParseFrontmatter` and `yaml.Node`. Node columns
+  count runes, so use the package's byte mapping rather than the column
+  directly.
+- Refuse flow style, quoted keys and multi-line scalars when the raw token
+  cannot be replaced without guessing.
+- Post-check in memory: apply the edit, reparse, and confirm the rule no longer
+  fires before returning the candidate. If the check fails, return no fix.
+- Keep a narrow decision function (for example `nameLowercaseCandidate`) so the
+  rule remains readable and testable.
+- For chmod fixes, provide `add_mode` and require a regular, non-symlinked file
+  inside the skill directory. Never invent a shebang or cross a skill boundary.
+
+Test a fix with: the positive case, applying the edit and re-linting clean, a
+second pass producing no fix, the risky shapes producing no fix, and CRLF,
+BOM and quote preservation where relevant.
+
 ## Test the rule
 
 `internal/lint/rules_test.go` is table-driven. Add cases for:

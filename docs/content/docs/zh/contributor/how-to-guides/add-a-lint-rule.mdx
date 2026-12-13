@@ -24,6 +24,31 @@ description: 为 internal/lint 扩展一条确定性规则及其表驱动测试�
    按模板格式化的消息。诊断必须是确定性的：相同输入、相同输出，没有
    I/O，没有时间，没有随机性。
 
+## 声明修复（可选）
+
+诊断可以附带来自 `internal/lint/fix` 的候选修复。只有确定安全时才附带：修复必须是作者明确意图，或精确保持语义，并且修复后的结果能再次通过该规则。如果修复需要人工判断、需要猜测、或需要发明内容，就只报告诊断，不附带修复。这里没有第二个置信度层级，也没有额外开关：附带上的修复都会被 `--fix` 应用。
+
+text edit 是原始文件中的字节区间，加上写入时校验用的 `expected` 字节：
+
+```go
+edit := fix.SpanEdit("SKILL.md", start, end, string(raw[start:end]), replacement)
+candidate := &fix.Fix{
+    Description: "Lowercase frontmatter name to match the directory",
+    Edits:       []fix.Edit{edit},
+}
+```
+
+安全修复器的要求：
+
+- 偏移量从 `s.Raw` 推导，绝不用 `s.Body`。解析器会归一化行尾，并从 `Body` 去掉 BOM。
+- 用 `fix.ParseFrontmatter` 与 `yaml.Node` 定位 YAML token。Node 的列号按 rune 计数，必须使用包内的字节映射，不能直接当字节偏移。
+- 无法在不猜测的前提下替换原始 token 时，拒绝 flow 风格、带引号的键与多行标量。
+- 写前在内存中后置检查：应用 edit，重新解析，确认规则不再触发，再返回候选。检查失败就不提供修复。
+- 把窄判断写成独立函数（例如 `nameLowercaseCandidate`），让规则保持可读、可测试。
+- chmod 修复要提供 `add_mode`，并要求目标是 Skill 目录内的常规文件，且不是符号链接。不要凭空添加 shebang，也不要跨 Skill。
+
+测试修复至少覆盖：正向用例，应用后重新 lint 干净，第二次运行不再产生修复，风险形态不产生修复，以及在相关场景下保留 CRLF、BOM 与引号。
+
 ## 测试规则
 
 `internal/lint/rules_test.go` 是表驱动的。为以下情形添加用例：

@@ -21,10 +21,12 @@ import (
 var ErrLintFailed = errors.New("lint found blocking diagnostics")
 
 type lintOptions struct {
-	Changed bool
-	Strict  bool
-	JSON    bool
-	SARIF   bool
+	Changed   bool
+	Strict    bool
+	JSON      bool
+	SARIF     bool
+	Fix       bool
+	FixDryRun bool
 }
 
 func newLintCmd(app *App) *cobra.Command {
@@ -41,6 +43,9 @@ func newLintCmd(app *App) *cobra.Command {
 	cmd.Flags().BoolVar(&opts.Strict, "strict", false, "treat warnings as failures")
 	cmd.Flags().BoolVar(&opts.JSON, "json", false, "print diagnostics as JSON")
 	cmd.Flags().BoolVar(&opts.SARIF, "sarif", false, "print diagnostics as a SARIF 2.1.0 log (for github/codeql-action/upload-sarif)")
+	cmd.Flags().BoolVar(&opts.Fix, "fix", false, "apply safe fixes, then lint again")
+	cmd.Flags().BoolVar(&opts.FixDryRun, "fix-dry-run", false, "compute safe fixes and print a unified diff without writing")
+	cmd.MarkFlagsMutuallyExclusive("fix", "fix-dry-run")
 	return cmd
 }
 
@@ -90,6 +95,9 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 	diagnostics := make([]lint.Diagnostic, 0)
 	skillDirs := make(map[string]string)
 	exclude := cfg.Skill.EffectiveExclude()
+	if opts.Fix || opts.FixDryRun {
+		return runLintFix(app, opts, root, targets, cfg, exclude)
+	}
 	for _, target := range targets {
 		found := lintTargetWithExclude(root, target, cfg.Skill.Lint, exclude)
 		for _, diagnostic := range found {
@@ -139,6 +147,11 @@ func lintTarget(root string, target workspace.Target, lintConfig config.LintConf
 }
 
 func lintTargetWithExclude(root string, target workspace.Target, lintConfig config.LintConfig, exclude []string) []lint.Diagnostic {
+	_, _, diagnostics := loadLintTarget(root, target, lintConfig, exclude)
+	return diagnostics
+}
+
+func loadLintTarget(root string, target workspace.Target, lintConfig config.LintConfig, exclude []string) (*skill.Skill, *inspect.Report, []lint.Diagnostic) {
 	s, err := skill.Load(target.Dir)
 	report := &inspect.Report{
 		SkillName:   target.Name,
@@ -158,5 +171,5 @@ func lintTargetWithExclude(root string, target workspace.Target, lintConfig conf
 		}
 	}
 	s.RelPath = target.RelPath
-	return lint.Lint(s, report, lintConfig)
+	return s, report, lint.Lint(s, report, lintConfig)
 }

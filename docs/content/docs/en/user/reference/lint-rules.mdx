@@ -8,6 +8,23 @@ Lint runs ten rules per skill, always in this order. Severity values are
 skipped. Messages below are the exact templates with placeholders in `%`
 style (as the implementation formats them).
 
+## Automatic fixes
+
+Each diagnostic can carry a candidate `fix`. A fix is only attached when it is
+safe to apply by default, so `--fix` applies every attached repair and
+`--fix-dry-run` shows what would change. The current surface is deliberately
+small:
+
+| Rule       | Auto-fix | Repair                                                       |
+| ---------- | -------- | ------------------------------------------------------------ |
+| `SPEC-001` | partial  | Rename top-level `allowed_tools` to `allowed-tools`         |
+| `SPEC-002` | partial  | Lowercase `name` when it then equals the directory base name |
+| `SEC-002`  | partial  | Add `0111` to a script that already has a shebang            |
+| all others | none     | Manual repair only                                           |
+
+The tables below mark the per-rule boundaries. Everything not listed as a
+repair stays manual on purpose.
+
 ## Rules
 
 ### SPEC-001 — valid frontmatter (Error)
@@ -27,6 +44,14 @@ SKILL.md must start with a valid YAML frontmatter block delimited by ---
 unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)
 ```
 
+**Automatic fix.** Partial: when `allowed_tools` is the
+only unknown top-level field and no `allowed-tools` key exists, the key token is
+renamed in place. Comments, quotes, indentation, CRLF and BOM stay untouched.
+The fix is skipped for flow-style mappings, quoted or tagged keys, duplicate
+keys, other unknown fields, or any case where the original bytes cannot be
+located exactly. Missing or unparseable frontmatter, and unknown fields other
+than `allowed_tools`, are never repaired.
+
 ### SPEC-002 — name validity (Error)
 
 **Triggers when** the frontmatter `name` is empty, longer than 64
@@ -37,6 +62,16 @@ skill directory's base name.
 frontmatter name "%s" must be kebab-case (1-64 chars) and match directory name "%s"
 ```
 
+**Automatic fix.** Partial: `name` is lowercased with `strings.ToLower`, and a
+fix is offered only when the result exactly equals the existing directory base
+name and still matches the current ASCII kebab-case rule
+`^[a-z0-9]+(-[a-z0-9]+)*$`. Most Unicode input is rejected by that rule; a
+Unicode uppercase that lowercases to ASCII (for example the Kelvin sign) is
+accepted. The scalar's quotes are preserved. Leading or trailing whitespace, leading or consecutive
+hyphens, non-ASCII lowercase, a different directory name, an empty name, and
+names over 64 characters are **not** repaired. Directory renames are never
+performed.
+
 ### SPEC-003 — description bounds (Error)
 
 **Triggers when** `description` is empty after trimming whitespace, longer
@@ -45,6 +80,9 @@ than 1024 characters, or `compatibility` is longer than 500 characters.
 ```
 description must be 1-1024 chars (got %d); compatibility must be <= 500 chars
 ```
+
+**Automatic fix.** None. Empty or oversized text needs the author's intent;
+truncation would drop meaning.
 
 ### LAYOUT-001 — discoverable depth (Error)
 
@@ -55,6 +93,9 @@ is neither `.` (the root itself) nor exactly two segments
 ```
 skill directory "%s" is nested too deeply for skills.sh discovery (use root or skills/<name>)
 ```
+
+**Automatic fix.** None. Moving a directory changes workspace paths, release
+tags and install paths, and the destination is ambiguous.
 
 ### TRIG-001 — trigger description (Warning)
 
@@ -67,6 +108,9 @@ skill directory "%s" is nested too deeply for skills.sh discovery (use root or s
 description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
 ```
 
+**Automatic fix.** None. A synthetic prefix is a placeholder, not a real
+trigger description.
+
 ### CTX-001 — context budget (Warning)
 
 **Triggers when** any of: L1 tokens exceed
@@ -77,6 +121,9 @@ fall back to the defaults (120 / 2500 / 300).
 ```
 context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
 ```
+
+**Automatic fix.** None. Compressing content or moving it between disclosure
+levels is a content decision, and budget numbers come from configuration.
 
 ### CTX-002 — dead reference (Error)
 
@@ -96,6 +143,9 @@ resolving relative links inside the skill — so a missing multi-hop target
 referenced file "%s" does not exist in skill directory
 ```
 
+**Automatic fix.** None in P0. The diagnostic has no source file or line for
+the link, so a rewrite or deletion would be guesswork.
+
 ### CTX-003 — disclosure orphan (Warning)
 
 **Triggers per orphan**: a file under `references/` or `scripts/` (only
@@ -107,6 +157,9 @@ an orphan.
 ```
 file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
 ```
+
+**Automatic fix.** None. Linking a file needs a location and a title; deleting
+it is destructive.
 
 ### SEC-001 — secrets and local paths (Error)
 
@@ -123,6 +176,10 @@ matches within one file report once.
 potential hardcoded secret or local absolute path detected in %s: %s
 ```
 
+**Automatic fix.** None. A leaked secret must be rotated, not just edited, and
+absolute-path rewrites need token boundaries and containment checks. Both stay
+manual.
+
 ### SEC-002 — script hygiene (Warning)
 
 **Triggers per script file** under `scripts/` that lacks executable
@@ -132,20 +189,26 @@ permission (mode bits `0111`) **or** lacks a `#!` shebang on its first line.
 script "%s" should have executable permissions (+x) and a #! shebang line
 ```
 
+**Automatic fix.** Partial: when a regular, non-symlinked
+file under `scripts/` already has a `#!` first line but lacks execute bits, the
+fix adds `0111` while preserving the other mode bits. A missing shebang is
+never guessed from the extension, and Windows has no POSIX execute bits, so
+neither case offers a fix. Read-only files are refused at write time.
+
 ## Summary table
 
-| Rule ID    | Severity | Trigger (condensed)                                    |
-| ---------- | -------- | ------------------------------------------------------- |
-| `SPEC-001` | Error    | Missing/invalid frontmatter, or unknown top-level frontmatter fields |
-| `SPEC-002` | Error    | Bad or mismatched `name`                                |
-| `SPEC-003` | Error    | Empty/oversized description or compatibility            |
-| `LAYOUT-001`| Error   | Depth beyond root or one parent level                   |
-| `TRIG-001` | Warning  | Short description without trigger wording               |
-| `CTX-001`  | Warning  | L1/L2 token or line budget exceeded                     |
-| `CTX-002`  | Error    | Referenced file missing, directly or via the `references/*.md` graph |
-| `CTX-003`  | Warning  | Unreachable file in `references/` or `scripts/`         |
-| `SEC-001`  | Error    | Credential or local absolute path pattern (text files only) |
-| `SEC-002`  | Warning  | Script without `+x` or shebang                          |
+| Rule ID    | Severity | Trigger (condensed)                                    | Auto-fix |
+| ---------- | -------- | ------------------------------------------------------- | -------- |
+| `SPEC-001` | Error    | Missing/invalid frontmatter, or unknown top-level frontmatter fields | `allowed_tools` → `allowed-tools` only |
+| `SPEC-002` | Error    | Bad or mismatched `name`                                | ASCII lowercase to the directory name only |
+| `SPEC-003` | Error    | Empty/oversized description or compatibility            | none |
+| `LAYOUT-001`| Error   | Depth beyond root or one parent level                   | none |
+| `TRIG-001` | Warning  | Short description without trigger wording               | none |
+| `CTX-001`  | Warning  | L1/L2 token or line budget exceeded                     | none |
+| `CTX-002`  | Error    | Referenced file missing, directly or via the `references/*.md` graph | none |
+| `CTX-003`  | Warning  | Unreachable file in `references/` or `scripts/`         | none |
+| `SEC-001`  | Error    | Credential or local absolute path pattern (text files only) | none |
+| `SEC-002`  | Warning  | Script without `+x` or shebang                          | `+x` only when a shebang exists |
 
 Fix instructions per rule live in
 [How to enforce lint in CI](../how-to-guides/lint-in-ci.mdx). How to add a
