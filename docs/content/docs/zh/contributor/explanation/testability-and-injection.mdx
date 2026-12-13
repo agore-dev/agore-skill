@@ -12,8 +12,8 @@ description: 为什么每个副作用都是 App 上的一个字段，以及这�
 | 字段                | 代理的对象                                        |
 | ----------------- | --------------------------------------------------- |
 | `Out`, `ErrOut`   | stdout / stderr 写入器（测试中被捕获）               |
-| `Getenv`          | 环境变量读取（`GITHUB_TOKEN`）                       |
-| `LookPath`        | `PATH` 查找（`agore-eval`、`gh`）                    |
+| `Getenv`          | 环境变量读取（`GITHUB_TOKEN`、`CLAWHUB_TOKEN`）      |
+| `LookPath`        | `PATH` 查找（`agore-eval`）                            |
 | `RunCommand`      | 进程执行（eval 透传）                                |
 | `ChangedFiles`    | `git diff --name-only <base>...HEAD` 与 `git status --porcelain` 合并 |
 | `DescribeTag`     | 先 `git tag --points-at HEAD`，再 `git describe --tags --exact-match HEAD` |

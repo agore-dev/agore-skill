@@ -17,7 +17,7 @@ the global `--config` flag). Loading rules:
   `skill` one sub-domain; other sub-domains (for example a future `eval:`)
   are ignored without error. The same applies to unknown nested keys.
 - The only constrained value is the publisher `type`, which must be
-  `bundle` or `github`.
+  `bundle`, `github` or `clawhub`.
 
 ## Full example
 
@@ -53,6 +53,9 @@ skill:
     publishers:
       - type: bundle
       - type: github
+      # Opt in to the ClawHub registry (requires the clawhub CLI):
+      # - type: clawhub
+      #   slug: my-skill   # optional registry slug override
 ```
 
 ## Field reference
@@ -112,7 +115,7 @@ its default.
 | Field        | Type     | Default                                        | Meaning                                        |
 | ------------ | -------- | ----------------------------------------------- | ---------------------------------------------- |
 | `exclude`    | []string | nil (legacy alias of `skill.exclude`)           | **Legacy.** Globs matched against skill-relative paths to skip files when bundling. When `skill.exclude` is absent, this list is promoted to `skill.exclude` at load time; when both are set, both lists apply (merged, deduped). New configurations should use `skill.exclude`. |
-| `publishers` | []object | `[{type: bundle}, {type: github}]`              | Ordered publisher list. Only `bundle` and `github` are valid; anything else fails config loading with `unsupported publisher type "<t>" (allowed: bundle, github)`. |
+| `publishers` | []object | `[{type: bundle}, {type: github}]`              | Ordered publisher list. Valid types are `bundle`, `github` and `clawhub`; anything else fails config loading with `unsupported publisher type "<t>" (allowed: bundle, github, clawhub)`. Each entry accepts an optional `slug` key, honored only by the `clawhub` publisher as the registry skill slug (sent as the payload `slug` field). Both upload publishers are pure HTTPS: `github` uses the GitHub REST API with `GITHUB_TOKEN`, and the opt-in `clawhub` publisher uses the ClawHub HTTP API with `CLAWHUB_TOKEN` (direct publishes capped at 4MB). |
 
 **Migration note.** Move your exclusion list from `skill.release.exclude` to
 `skill.exclude`. Leaving it in the old place still works — the value is

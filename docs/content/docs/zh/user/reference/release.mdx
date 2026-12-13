@@ -36,7 +36,8 @@ flowchart TD
     SUM --> PUB
     LOG --> PUB
     PUB -- bundle --> ART["归档产物即交付物"]
-    PUB -- github --> GH["GitHub Release + 4 个资产：gh CLI 或 GITHUB_TOKEN"]
+    PUB -- github --> GH["GitHub Release + 4 个资产：使用 GITHUB_TOKEN 的 REST API"]
+    PUB -- clawhub --> CH["ClawHub 注册表：使用 CLAWHUB_TOKEN 的 HTTP API"]
 `}
 />
 
@@ -67,7 +68,9 @@ flowchart TD
 
 归档布局、排除规则与变更日志内容在[发布格式](./release-format.mdx)中规定，排除的文件集合来自 `inspect` 使用的同一个漏斗。打包永远不会在 Skill 目录内写入。
 
-**发布。** 非快照模式且启用 `github` 发布器时，若存在 `gh` CLI 则通过它创建发布，否则使用 `GITHUB_TOKEN` 走 GitHub REST API。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
+**发布。** 非快照模式且启用 `github` 发布器时，通过 GitHub REST API 使用 `GITHUB_TOKEN` 创建发布，并将四个产物作为 Release 资产上传。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
+
+启用 `clawhub` 发布器时（需显式开启，见 [agore.yaml 参考](./config.mdx#skillrelease)），打包 zip 会被解压缩到临时目录，并以 `multipart/form-data` POST 到 `https://clawhub.ai/api/v1/skills`，发布到 ClawHub 注册表（OpenClaw 生态的公共 Skill 注册表），认证使用 `CLAWHUB_TOKEN` 环境变量。注册表对直接 multipart 发布设有 4MB 上限，超过上限时发布会以可操作的错误失败。版本号取发布 Tag 去掉开头的 `v`，发布器条目的可选 `slug` 键用于覆盖注册表中的 Skill slug（作为 payload 的 `slug` 字段发送），打包生成的变更日志会作为版本说明转发。该步骤独立于 `github` 发布器并在其后运行，快照模式下从不执行。两个上传发布器都是纯 HTTPS，不依赖任何外部 CLI。
 
 ## 输出
 
@@ -93,7 +96,9 @@ flowchart TD
 | 多 Skill 工作区使用纯 Tag          | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | 1 |
 | 工作树不干净（Tag 模式）           | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
 | Lint 关卡失败                      | `Lint gate failed for <skill> (N error(s)): ...`                     | 1      |
-| 既无 `gh` 也无 `GITHUB_TOKEN`      | `github publisher: gh CLI not found and GITHUB_TOKEN is not set`     | 1      |
+| 未设置 `GITHUB_TOKEN`              | `github publisher: GITHUB_TOKEN is not set`                        | 1      |
+| 未设置 `CLAWHUB_TOKEN`             | `clawhub publisher: CLAWHUB_TOKEN is not set`                      | 1      |
+| 打包超过 4MB API 上限              | `clawhub publisher: bundle is N bytes, over the 4MB direct-publish limit` | 1 |
 
 ## 示例
 

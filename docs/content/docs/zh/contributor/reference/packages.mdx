@@ -78,7 +78,9 @@ description: 每个内部包负责什么，逐文件说明。
 | -------------------- | -------------------------------------------------------------------------------------------- |
 | `tag.go`             | `ParseReleaseTag`、`IsSemver`、`PreviousTag`、`ChangelogCommits`、`RepoSlug`。                |
 | `bundle.go`          | `BuildBundle`、经 `filefilter` 漏斗的文件收集（`MatchExclude` 委托给 `filefilter.MatchAny`）、zip/tar.gz 写入器、校验和、变更日志写入。 |
-| `github.go`          | GitHub 发布器（优先 `gh` CLI，否则使用带 `GITHUB_TOKEN` 的 REST API）。               |
+| `github.go`          | GitHub 发布器（带 `GITHUB_TOKEN` 的 GitHub REST API）。                          |
+| `clawhub.go`         | ClawHub 发布器（带 `CLAWHUB_TOKEN` 的注册表 HTTP API，直接发布上限 4MB）。        |
+| `api.go`             | 共享的 API 错误呈现（HTTP 状态、纯文本响应体、429 时的 `Retry-After`）。          |
 | `*_test.go`, `*_more_test.go` | Tag 解析、排除规则匹配、归档内容、发布器行为。               |
 
 ## internal/ui

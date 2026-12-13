@@ -36,7 +36,8 @@ flowchart TD
     SUM --> PUB
     LOG --> PUB
     PUB -- bundle --> ART["artifacts are the deliverable"]
-    PUB -- github --> GH["GitHub release + 4 assets: gh CLI or GITHUB_TOKEN"]
+    PUB -- github --> GH["GitHub release + 4 assets: REST API with GITHUB_TOKEN"]
+    PUB -- clawhub --> CH["ClawHub registry: HTTP API with CLAWHUB_TOKEN"]
 `}
 />
 
@@ -90,9 +91,24 @@ same funnel `inspect` uses. Bundling never writes inside the skill
 directory.
 
 **Publishing.** In non-snapshot mode with the `github` publisher enabled,
-the release is created via the `gh` CLI when present, otherwise via the
-GitHub REST API with `GITHUB_TOKEN`. Snapshot mode never publishes. See
+the release is created through the GitHub REST API with `GITHUB_TOKEN` and
+the four artifacts are uploaded as release assets. Snapshot mode never
+publishes. See
 [How to publish to GitHub](../how-to-guides/publish-to-github.mdx).
+
+With the `clawhub` publisher enabled (opt-in, see
+[agore.yaml reference](./config.mdx#skillrelease)), the bundle zip is
+extracted to a temporary directory and published to the ClawHub registry
+(the public OpenClaw skill registry) as a `multipart/form-data` POST to
+`https://clawhub.ai/api/v1/skills`, authenticated with the `CLAWHUB_TOKEN`
+environment variable. Direct multipart publishes are capped at 4MB by the
+registry; the release fails with an actionable error past the cap. The
+version is the release tag without its leading `v`, an optional `slug` key
+on the publisher entry overrides the registry skill slug (sent as the
+payload `slug` field), and the bundle changelog is forwarded as the
+version notes. The step runs independently of the `github` publisher and
+after it, and never in snapshot mode. Both publishers are pure HTTPS; no
+external CLI is required.
 
 ## Output
 
@@ -118,7 +134,9 @@ Success prints the bundle line and the four artifact paths:
 | Plain tag with multiple skills     | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | 1 |
 | Dirty working tree (tag mode)      | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
 | Lint gate failure                  | `Lint gate failed for <skill> (N error(s)): ...`                   | 1    |
-| No `gh` and no `GITHUB_TOKEN`      | `github publisher: gh CLI not found and GITHUB_TOKEN is not set`  | 1    |
+| No `GITHUB_TOKEN`                  | `github publisher: GITHUB_TOKEN is not set`                       | 1    |
+| No `CLAWHUB_TOKEN`                 | `clawhub publisher: CLAWHUB_TOKEN is not set`                     | 1    |
+| Bundle over the 4MB API cap        | `clawhub publisher: bundle is N bytes, over the 4MB direct-publish limit` | 1 |
 
 ## Examples
 

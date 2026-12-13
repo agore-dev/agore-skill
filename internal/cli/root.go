@@ -43,7 +43,8 @@ type App struct {
 	PromptInit   func(InitDefaults) (InitValues, error)
 	PromptCreate func(CreateDefaults) (CreateValues, error)
 
-	PublishGitHub func(ctx context.Context, req release.GitHubRequest) error
+	PublishGitHub  func(ctx context.Context, req release.GitHubRequest) error
+	PublishClawhub func(ctx context.Context, req release.ClawhubRequest) error
 }
 
 // NewApp returns an App connected to the real process environment.

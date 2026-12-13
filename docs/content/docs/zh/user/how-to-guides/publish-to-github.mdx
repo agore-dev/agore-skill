@@ -1,9 +1,9 @@
 ---
 title: 如何发布到 GitHub
-description: 配置 GitHub 发布器，并理解 gh CLI 与 GITHUB_TOKEN 两条回退路径。
+description: 配置 GitHub 发布器及其 GITHUB_TOKEN 认证方式。
 ---
 
-你已经有一份就绪的打包产物，希望 release 出现在 GitHub 上。本页介绍配置和两条发布路径，它绝不会替你执行发布。
+你已经有一份就绪的打包产物，希望 release 出现在 GitHub 上。本页介绍配置和发布路径，它绝不会替你执行发布。
 
 ## 启用发布器
 
@@ -17,49 +17,32 @@ skill:
       - type: github
 ```
 
-只保留 `bundle` 时，`release` 构建产物后即停止，不上传，这也正是 `--snapshot` 的行为。只有 `bundle` 和 `github` 是有效类型，其他任何值都会在配置加载时被拒绝：
+只保留 `bundle` 时，`release` 构建产物后即停止，不上传，这也正是 `--snapshot` 的行为。有效类型为 `bundle`、`github` 和 `clawhub`，其他任何值都会在配置加载时被拒绝：
 
 <Terminal title="agore-skill release" tone="error">
-  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github)</TerminalLine>
+  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github, clawhub)</TerminalLine>
 </Terminal>
 
-## 两条发布路径
+## 发布路径
 
-`release`（不带 `--snapshot`）按以下顺序尝试各条路径：
-
-**1. `gh` CLI，当它已安装且已认证时。** 所运行的命令等价于：
-
-```bash
-gh release create diataxis/v1.2.0 \
-  dist/diataxis_v1.2.0.zip \
-  dist/diataxis_v1.2.0.tar.gz \
-  dist/diataxis_v1.2.0_checksums.txt \
-  dist/diataxis_v1.2.0_CHANGELOG.md \
-  --title "diataxis v1.2.0" \
-  --notes-file dist/diataxis_v1.2.0_CHANGELOG.md
-```
-
-**2. 使用 Token 的 GitHub REST API。** 如果找不到 `gh`，发布器会使用 `GITHUB_TOKEN` 环境变量在 `POST /repos/<owner>/<repo>/releases` 处创建 release，随后将四个文件逐一作为 release 资产上传。如果 `gh` 和 `GITHUB_TOKEN` 都不存在，运行会失败：
+`release`（不带 `--snapshot`）通过 GitHub REST API 以纯 HTTPS 发布：使用 `GITHUB_TOKEN` 环境变量作为 Bearer Token 在 `POST /repos/<owner>/<repo>/releases` 处创建 release，随后将四个文件逐一作为 release 资产上传。整个过程不依赖任何外部 CLI。未设置 `GITHUB_TOKEN` 时，运行会失败：
 
 <Terminal title="agore-skill release" tone="error">
-  <TerminalLine type="output" tone="error">github publisher: gh CLI not found and GITHUB_TOKEN is not set</TerminalLine>
+  <TerminalLine type="output" tone="error">github publisher: GITHUB_TOKEN is not set</TerminalLine>
 </Terminal>
 
 <Mermaid
-  ariaLabel="GitHub 发布器如何选择路径"
+  ariaLabel="GitHub 发布器如何认证"
   chart={`
 flowchart TD
-    R["release（不带 --snapshot），lint 门槛 + 打包已完成"] --> Q1{"gh CLI 已安装并认证？"}
-    Q1 -- yes --> GH["通过 gh release create 创建 release，附带 dist/ 中的 4 个文件"]
-    Q1 -- no --> Q2{"GITHUB_TOKEN 已设置？"}
+    R["release（不带 --snapshot），lint 门槛 + 打包已完成"] --> Q2{"GITHUB_TOKEN 已设置？"}
     Q2 -- yes --> REST["POST /repos/owner/repo/releases，然后将 4 个文件作为资产上传"]
-    Q2 -- no --> FAIL["失败：未找到 gh CLI 且未设置 GITHUB_TOKEN"]
-    GH --> DONE["release 在 GitHub 上可见"]
-    REST --> DONE
+    Q2 -- no --> FAIL["失败：未设置 GITHUB_TOKEN"]
+    REST --> DONE["release 在 GitHub 上可见"]
 `}
 />
 
-两条路径上传的都是 `dist/` 中相同的四个文件。
+上传的是 `dist/` 中的四个文件，全部成为 release 资产。
 
 ## 哪个仓库接收 release
 

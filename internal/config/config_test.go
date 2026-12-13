@@ -154,6 +154,22 @@ func TestLoadErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("clawhub publisher with slug", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "agore.yaml")
+		content := "skill:\n  release:\n    publishers:\n      - type: clawhub\n        slug: acme-skill\n"
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		publishers := cfg.Skill.Release.Publishers
+		if len(publishers) != 1 || publishers[0].Type != PublisherClawhub || publishers[0].Slug != "acme-skill" {
+			t.Errorf("publishers = %#v", publishers)
+		}
+	})
+
 	t.Run("directory path", func(t *testing.T) {
 		path := t.TempDir()
 		if _, err := Load(path); err == nil {
