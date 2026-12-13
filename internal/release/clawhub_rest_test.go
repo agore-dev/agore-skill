@@ -82,8 +82,6 @@ func clawhubStubServer(t *testing.T, status int, body string, headers map[string
 	return server, captured
 }
 
-func noClawhubLookPath(string) (string, error) { return "", errors.New("no clawhub") }
-
 func TestClawhubPublisherRESTPublish(t *testing.T) {
 	server, captured := clawhubStubServer(t, http.StatusOK, `{"ok":true,"skillId":"sk1","versionId":"v1"}`, nil)
 	zipPath := writeBundleZip(t, map[string]string{
@@ -95,14 +93,9 @@ func TestClawhubPublisherRESTPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	publisher := &ClawhubPublisher{
-		LookPath: noClawhubLookPath,
-		Client:   server.Client(),
-		APIBase:  server.URL,
-		Token:    "clh_test",
-		RunClawhub: func(context.Context, []string, io.Writer, io.Writer) error {
-			t.Error("RunClawhub must not run when the CLI is missing")
-			return nil
-		},
+		Client:  server.Client(),
+		APIBase: server.URL,
+		Token:   "clh_test",
 	}
 	req := ClawhubRequest{ZipPath: zipPath, Version: "v1.2.0", ChangelogPath: changelog}
 	if err := publisher.Publish(context.Background(), req); err != nil {
@@ -140,10 +133,9 @@ func TestClawhubPublisherRESTSlugOverride(t *testing.T) {
 	server, captured := clawhubStubServer(t, http.StatusOK, `{"ok":true}`, nil)
 	zipPath := writeBundleZip(t, map[string]string{"demo-skill/SKILL.md": "x"})
 	publisher := &ClawhubPublisher{
-		LookPath: noClawhubLookPath,
-		Client:   server.Client(),
-		APIBase:  server.URL,
-		Token:    "clh_test",
+		Client:  server.Client(),
+		APIBase: server.URL,
+		Token:   "clh_test",
 	}
 	req := ClawhubRequest{ZipPath: zipPath, Version: "v2.0.0", Slug: "acme-skill"}
 	if err := publisher.Publish(context.Background(), req); err != nil {
@@ -160,7 +152,7 @@ func TestClawhubPublisherRESTErrors(t *testing.T) {
 
 	t.Run("401 invalid token surfaces server text", func(t *testing.T) {
 		server, _ := clawhubStubServer(t, http.StatusUnauthorized, "Invalid or expired token; run clawhub login", nil)
-		p := &ClawhubPublisher{LookPath: noClawhubLookPath, Client: server.Client(), APIBase: server.URL, Token: "bad"}
+		p := &ClawhubPublisher{Client: server.Client(), APIBase: server.URL, Token: "bad"}
 		err := p.Publish(context.Background(), req)
 		if err == nil || !strings.Contains(err.Error(), "401") || !strings.Contains(err.Error(), "Invalid or expired token") {
 			t.Fatalf("error = %v", err)
@@ -169,7 +161,7 @@ func TestClawhubPublisherRESTErrors(t *testing.T) {
 
 	t.Run("409 version conflict", func(t *testing.T) {
 		server, _ := clawhubStubServer(t, http.StatusConflict, "Version 1.0.0 is already published", nil)
-		p := &ClawhubPublisher{LookPath: noClawhubLookPath, Client: server.Client(), APIBase: server.URL, Token: "t"}
+		p := &ClawhubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 		err := p.Publish(context.Background(), req)
 		if err == nil || !strings.Contains(err.Error(), "409") || !strings.Contains(err.Error(), "already published") {
 			t.Fatalf("error = %v", err)
@@ -178,7 +170,7 @@ func TestClawhubPublisherRESTErrors(t *testing.T) {
 
 	t.Run("429 rate limit surfaces Retry-After", func(t *testing.T) {
 		server, _ := clawhubStubServer(t, http.StatusTooManyRequests, "Rate limit exceeded", map[string]string{"Retry-After": "17"})
-		p := &ClawhubPublisher{LookPath: noClawhubLookPath, Client: server.Client(), APIBase: server.URL, Token: "t"}
+		p := &ClawhubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 		err := p.Publish(context.Background(), req)
 		if err == nil || !strings.Contains(err.Error(), "retry after 17s") || !strings.Contains(err.Error(), "Rate limit exceeded") {
 			t.Fatalf("error = %v", err)
@@ -187,10 +179,9 @@ func TestClawhubPublisherRESTErrors(t *testing.T) {
 
 	t.Run("transport error", func(t *testing.T) {
 		p := &ClawhubPublisher{
-			LookPath: noClawhubLookPath,
-			Client:   &http.Client{Transport: failingTransport{}},
-			APIBase:  "http://example.invalid",
-			Token:    "t",
+			Client:  &http.Client{Transport: failingTransport{}},
+			APIBase: "http://example.invalid",
+			Token:   "t",
 		}
 		err := p.Publish(context.Background(), req)
 		if err == nil || !strings.Contains(err.Error(), "transport failed") {
@@ -205,33 +196,10 @@ func TestClawhubPublisherRESTPayloadTooLarge(t *testing.T) {
 		"demo-skill/SKILL.md":       "x",
 		"demo-skill/assets/big.bin": strings.Repeat("0", maxClawhubMultipartBytes),
 	})
-	p := &ClawhubPublisher{LookPath: noClawhubLookPath, Client: server.Client(), APIBase: server.URL, Token: "t"}
+	p := &ClawhubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 	err := p.Publish(context.Background(), ClawhubRequest{ZipPath: zipPath, Version: "v1.0.0"})
-	if err == nil || !strings.Contains(err.Error(), "4MB direct-publish limit") || !strings.Contains(err.Error(), "npm i -g clawhub") {
+	if err == nil || !strings.Contains(err.Error(), "4MB direct-publish limit") {
 		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestClawhubPublisherPrefersCLIOverREST(t *testing.T) {
-	zipPath := writeBundleZip(t, map[string]string{"demo-skill/SKILL.md": "x"})
-	called := false
-	publisher := &ClawhubPublisher{
-		LookPath: clawhubLookPathFound,
-		// A failing transport proves the REST path stays untouched when the
-		// CLI is present, even with a token configured.
-		Client:  &http.Client{Transport: failingTransport{}},
-		APIBase: "http://example.invalid",
-		Token:   "clh_test",
-		RunClawhub: func(context.Context, []string, io.Writer, io.Writer) error {
-			called = true
-			return nil
-		},
-	}
-	if err := publisher.Publish(context.Background(), ClawhubRequest{ZipPath: zipPath, Version: "v1.0.0"}); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-	if !called {
-		t.Fatal("CLI path was not used")
 	}
 }
 
@@ -246,5 +214,12 @@ func TestClawhubDisplayName(t *testing.T) {
 		if got := clawhubDisplayName(slug); got != want {
 			t.Errorf("clawhubDisplayName(%q) = %q, want %q", slug, got, want)
 		}
+	}
+}
+
+func TestNewClawhubPublisher(t *testing.T) {
+	p := NewClawhubPublisher("token", io.Discard, io.Discard)
+	if p == nil || p.Client == nil || p.APIBase == "" || p.Token != "token" {
+		t.Fatalf("publisher = %#v", p)
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -19,8 +18,6 @@ import (
 )
 
 // maxClawhubMultipartBytes is the ClawHub direct multipart publish limit.
-// Larger skills must go through the clawhub CLI, which uses the registry's
-// upload-URL flow instead.
 const maxClawhubMultipartBytes = 4 << 20
 
 // ClawhubRequest is a bundle to publish to the ClawHub registry.
@@ -38,30 +35,20 @@ type ClawhubRequest struct {
 	ChangelogPath string
 }
 
-// ClawhubPublisher publishes a skill bundle to the ClawHub registry. It
-// prefers the external clawhub CLI (npm package clawhub) and falls back to a
-// direct multipart POST against the registry HTTP API with a bearer token.
-// Both paths are injectable for tests.
+// ClawhubPublisher publishes a skill bundle to the ClawHub registry through
+// the registry HTTP API with a bearer token. The HTTP boundary is injectable
+// for tests.
 type ClawhubPublisher struct {
-	LookPath   func(string) (string, error)
-	RunClawhub func(ctx context.Context, args []string, stdout, stderr io.Writer) error
-	Client     *http.Client
-	APIBase    string
-	Token      string
-	Stdout     io.Writer
-	Stderr     io.Writer
+	Client  *http.Client
+	APIBase string
+	Token   string
+	Stdout  io.Writer
+	Stderr  io.Writer
 }
 
 // NewClawhubPublisher returns a publisher configured for real use.
 func NewClawhubPublisher(token string, stdout, stderr io.Writer) *ClawhubPublisher {
 	return &ClawhubPublisher{
-		LookPath: exec.LookPath,
-		RunClawhub: func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-			cmd := exec.CommandContext(ctx, "clawhub", args...)
-			cmd.Stdout = stdout
-			cmd.Stderr = stderr
-			return cmd.Run()
-		},
 		Client:  http.DefaultClient,
 		APIBase: "https://clawhub.ai",
 		Token:   token,
@@ -70,8 +57,8 @@ func NewClawhubPublisher(token string, stdout, stderr io.Writer) *ClawhubPublish
 	}
 }
 
-// Publish extracts the bundle zip into a temporary directory and publishes it
-// with the clawhub CLI when available, otherwise with the registry HTTP API.
+// Publish extracts the bundle zip into a temporary directory and posts it to
+// the registry as a multipart publish request.
 func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) error {
 	if strings.TrimSpace(req.ZipPath) == "" {
 		return fmt.Errorf("clawhub publisher: bundle zip path is required")
@@ -79,26 +66,8 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 	if strings.TrimSpace(req.Version) == "" {
 		return fmt.Errorf("clawhub publisher: version is required")
 	}
-	lookPath := p.LookPath
-	if lookPath == nil {
-		lookPath = exec.LookPath
-	}
-	runClawhub := p.RunClawhub
-	if runClawhub == nil {
-		runClawhub = func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-			cmd := exec.CommandContext(ctx, "clawhub", args...)
-			cmd.Stdout = stdout
-			cmd.Stderr = stderr
-			return cmd.Run()
-		}
-	}
-	stdout := p.Stdout
-	if stdout == nil {
-		stdout = io.Discard
-	}
-	stderr := p.Stderr
-	if stderr == nil {
-		stderr = io.Discard
+	if strings.TrimSpace(p.Token) == "" {
+		return fmt.Errorf("clawhub publisher: CLAWHUB_TOKEN is not set")
 	}
 
 	changelog := ""
@@ -121,24 +90,6 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 		return fmt.Errorf("clawhub publisher: extract %s: %w", req.ZipPath, err)
 	}
 	version := strings.TrimPrefix(req.Version, "v")
-
-	if _, err := lookPath("clawhub"); err == nil {
-		args := []string{"skill", "publish", skillDir, "--version", version}
-		if slug := strings.TrimSpace(req.Slug); slug != "" {
-			args = append(args, "--slug", slug)
-		}
-		if changelog != "" {
-			args = append(args, "--changelog", changelog)
-		}
-		if err := runClawhub(ctx, args, stdout, stderr); err != nil {
-			return fmt.Errorf("clawhub skill publish %s: %w", version, err)
-		}
-		return nil
-	}
-
-	if p.Token == "" {
-		return fmt.Errorf("clawhub publisher: clawhub CLI not found and CLAWHUB_TOKEN is not set; install the CLI with `npm i -g clawhub` (requires Node.js 22+) and run `clawhub login`, or set CLAWHUB_TOKEN")
-	}
 	return p.publishREST(ctx, req, skillDir, version, changelog)
 }
 
@@ -179,7 +130,7 @@ func (p *ClawhubPublisher) publishREST(ctx context.Context, req ClawhubRequest, 
 		total += file.Size
 	}
 	if total > maxClawhubMultipartBytes {
-		return fmt.Errorf("clawhub publisher: bundle is %d bytes, over the 4MB direct-publish limit; install the clawhub CLI with `npm i -g clawhub` to publish larger skills through the upload-URL flow", total)
+		return fmt.Errorf("clawhub publisher: bundle is %d bytes, over the 4MB direct-publish limit", total)
 	}
 
 	var body bytes.Buffer
@@ -215,13 +166,7 @@ func (p *ClawhubPublisher) publishREST(ctx context.Context, req ClawhubRequest, 
 	defer func() { _ = resp.Body.Close() }()
 	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		detail := strings.TrimSpace(string(responseBody))
-		if resp.StatusCode == http.StatusTooManyRequests {
-			if retryAfter := strings.TrimSpace(resp.Header.Get("Retry-After")); retryAfter != "" {
-				return fmt.Errorf("clawhub publisher: publish skill: rate limited, retry after %ss: %s", retryAfter, detail)
-			}
-		}
-		return fmt.Errorf("clawhub publisher: publish skill: %s: %s", resp.Status, detail)
+		return apiError("clawhub publisher: publish skill", resp, responseBody)
 	}
 	return nil
 }

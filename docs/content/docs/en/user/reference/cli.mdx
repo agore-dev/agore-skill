@@ -112,6 +112,6 @@ all other failures print an `ERROR` banner with the reason.
 ## Environment
 
 The CLI reads no configuration from environment variables except through the
-GitHub publisher, which checks `GITHUB_TOKEN` when the `gh` CLI is absent.
+upload publishers, which read `GITHUB_TOKEN` and `CLAWHUB_TOKEN`.
 All git interactions (tags, diffs, remotes, working-tree state) go through
 the `git` binary found on `PATH`.

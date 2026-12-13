@@ -78,7 +78,9 @@ Domain packages never import `cli`.
 | -------------------- | -------------------------------------------------------------------------------------------- |
 | `tag.go`             | `ParseReleaseTag`, `IsSemver`, `PreviousTag`, `ChangelogCommits`, `RepoSlug`.                |
 | `bundle.go`          | `BuildBundle`, file collection through the `filefilter` funnel (`MatchExclude` delegates to `filefilter.MatchAny`), zip/tar.gz writers, checksums, changelog writing. |
-| `github.go`          | The GitHub publisher (gh CLI first, REST API with `GITHUB_TOKEN` as fallback).               |
+| `github.go`          | The GitHub publisher (GitHub REST API with `GITHUB_TOKEN`).                          |
+| `clawhub.go`         | The ClawHub publisher (registry HTTP API with `CLAWHUB_TOKEN`, 4MB direct-publish cap). |
+| `api.go`             | Shared API error surfacing (HTTP status, plain-text body, `Retry-After` on 429).   |
 | `*_test.go`, `*_more_test.go` | Tag parsing, exclusion matching, archive contents, publisher behavior.               |
 
 ## internal/ui

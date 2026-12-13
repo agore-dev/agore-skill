@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -24,28 +23,19 @@ type GitHubRequest struct {
 	Files      []string
 }
 
-// GitHubPublisher uploads a release with the gh CLI when available, otherwise
-// with the GitHub REST API and a token. Both paths are injectable for tests.
+// GitHubPublisher uploads a release through the GitHub REST API with a
+// bearer token. The HTTP boundary is injectable for tests.
 type GitHubPublisher struct {
-	LookPath func(string) (string, error)
-	RunGh    func(ctx context.Context, args []string, stdout, stderr io.Writer) error
-	Client   *http.Client
-	APIBase  string
-	Token    string
-	Stdout   io.Writer
-	Stderr   io.Writer
+	Client  *http.Client
+	APIBase string
+	Token   string
+	Stdout  io.Writer
+	Stderr  io.Writer
 }
 
 // NewGitHubPublisher returns a publisher configured for real use.
 func NewGitHubPublisher(token string, stdout, stderr io.Writer) *GitHubPublisher {
 	return &GitHubPublisher{
-		LookPath: exec.LookPath,
-		RunGh: func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-			cmd := exec.CommandContext(ctx, "gh", args...)
-			cmd.Stdout = stdout
-			cmd.Stderr = stderr
-			return cmd.Run()
-		},
 		Client:  http.DefaultClient,
 		APIBase: "https://api.github.com",
 		Token:   token,
@@ -62,40 +52,8 @@ func (p *GitHubPublisher) Publish(ctx context.Context, req GitHubRequest) error 
 	if req.Tag == "" {
 		return fmt.Errorf("github publisher: tag is required")
 	}
-	lookPath := p.LookPath
-	if lookPath == nil {
-		lookPath = exec.LookPath
-	}
-	runGh := p.RunGh
-	if runGh == nil {
-		runGh = func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-			cmd := exec.CommandContext(ctx, "gh", args...)
-			cmd.Stdout = stdout
-			cmd.Stderr = stderr
-			return cmd.Run()
-		}
-	}
-	stdout := p.Stdout
-	if stdout == nil {
-		stdout = io.Discard
-	}
-	stderr := p.Stderr
-	if stderr == nil {
-		stderr = io.Discard
-	}
-
-	if _, err := lookPath("gh"); err == nil {
-		args := []string{"release", "create", req.Tag}
-		args = append(args, req.Files...)
-		args = append(args, "--title", req.Title, "--notes-file", req.NotesFile)
-		if err := runGh(ctx, args, stdout, stderr); err != nil {
-			return fmt.Errorf("gh release create %s: %w", req.Tag, err)
-		}
-		return nil
-	}
-
-	if p.Token == "" {
-		return fmt.Errorf("github publisher: gh CLI not found and GITHUB_TOKEN is not set")
+	if strings.TrimSpace(p.Token) == "" {
+		return fmt.Errorf("github publisher: GITHUB_TOKEN is not set")
 	}
 	return p.publishREST(ctx, req)
 }
@@ -139,7 +97,7 @@ func (p *GitHubPublisher) publishREST(ctx context.Context, req GitHubRequest) er
 	defer func() { _ = resp.Body.Close() }()
 	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return fmt.Errorf("create GitHub release: %s: %s", resp.Status, strings.TrimSpace(string(responseBody)))
+		return apiError("create GitHub release", resp, responseBody)
 	}
 	var created releaseResponse
 	if err := json.Unmarshal(responseBody, &created); err != nil {
@@ -198,7 +156,7 @@ func (p *GitHubPublisher) uploadAsset(ctx context.Context, client *http.Client, 
 	defer func() { _ = resp.Body.Close() }()
 	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return fmt.Errorf("upload asset %s: %s: %s", file, resp.Status, strings.TrimSpace(string(responseBody)))
+		return apiError(fmt.Sprintf("upload asset %s", file), resp, responseBody)
 	}
 	return nil
 }

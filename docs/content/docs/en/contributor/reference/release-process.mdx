@@ -32,9 +32,8 @@ For each skill, `agore-skill release`:
    commits),
 4. publishes via the configured **publishers**:
    - **bundle** — the default: artifacts are the deliverable, no upload.
-   - **github** — creates a GitHub Release and uploads the four files,
-     through the `gh` CLI when available, else the REST API with
-     `GITHUB_TOKEN`.
+   - **github** — creates a GitHub Release and uploads the four files
+     through the GitHub REST API with `GITHUB_TOKEN`.
 
 `--snapshot` runs steps 1–3 with the fixed version `v0.0.0-snapshot`,
 requires no git state, and never publishes.

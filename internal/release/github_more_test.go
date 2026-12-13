@@ -3,12 +3,10 @@ package release
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -19,8 +17,6 @@ func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("transport failed")
 }
 
-func noGhLookPath(string) (string, error) { return "", errors.New("no gh") }
-
 func writeNotes(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "notes.md")
@@ -30,44 +26,10 @@ func writeNotes(t *testing.T) string {
 	return path
 }
 
-func TestPublishLookPathFallback(t *testing.T) {
-	dir := t.TempDir()
-	// exec.LookPath on Windows only resolves executable extensions, so the stub
-	// must be gh.exe there.
-	ghName := "gh"
-	if runtime.GOOS == "windows" {
-		ghName = "gh.exe"
-	}
-	gh := filepath.Join(dir, ghName)
-	if err := os.WriteFile(gh, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir)
-
-	called := false
-	publisher := &GitHubPublisher{
-		RunGh: func(context.Context, []string, io.Writer, io.Writer) error {
-			called = true
-			return nil
-		},
-	}
-	if err := publisher.Publish(context.Background(), GitHubRequest{
-		Repository: "owner/repo",
-		Tag:        "demo/v1.0.0",
-		NotesFile:  writeNotes(t),
-	}); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-	if !called {
-		t.Fatal("injected RunGh was not called")
-	}
-}
-
 func TestPublishRESTErrorsBeforeUpload(t *testing.T) {
 	publisher := &GitHubPublisher{
-		LookPath: noGhLookPath,
-		Token:    "token",
-		APIBase:  "://bad",
+		Token:   "token",
+		APIBase: "://bad",
 	}
 	err := publisher.Publish(context.Background(), GitHubRequest{
 		Repository: "owner/repo",
@@ -79,10 +41,9 @@ func TestPublishRESTErrorsBeforeUpload(t *testing.T) {
 	}
 
 	publisher = &GitHubPublisher{
-		LookPath: noGhLookPath,
-		Token:    "token",
-		APIBase:  "http://example.invalid",
-		Client:   &http.Client{Transport: failingTransport{}},
+		Token:   "token",
+		APIBase: "http://example.invalid",
+		Client:  &http.Client{Transport: failingTransport{}},
 	}
 	err = publisher.Publish(context.Background(), GitHubRequest{
 		Repository: "owner/repo",
@@ -105,9 +66,8 @@ func TestPublishRESTUsesDefaultClient(t *testing.T) {
 	defer server.Close()
 
 	publisher := &GitHubPublisher{
-		LookPath: noGhLookPath,
-		Token:    "token",
-		APIBase:  server.URL,
+		Token:   "token",
+		APIBase: server.URL,
 		// Client nil exercises http.DefaultClient.
 	}
 	if err := publisher.Publish(context.Background(), GitHubRequest{

@@ -101,4 +101,4 @@ lint 阻断通过错误消息 `Lint found blocking diagnostics.` 表达，其他
 
 ## 环境
 
-除 GitHub 发布器外，CLI 不从环境变量读取任何配置。`gh` CLI 缺失时，GitHub 发布器会检查 `GITHUB_TOKEN`。所有 git 交互（Tag、diff、远程、工作树状态）都通过 `PATH` 上找到的 `git` 二进制完成。
+除上传发布器读取的 `GITHUB_TOKEN` 与 `CLAWHUB_TOKEN` 外，CLI 不从环境变量读取任何配置。所有 git 交互（Tag、diff、远程、工作树状态）都通过 `PATH` 上找到的 `git` 二进制完成。

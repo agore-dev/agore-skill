@@ -15,8 +15,8 @@ CLI's hard parts are its edges — the terminal, the filesystem, the network
 | Field             | Stands in for                                     |
 | ----------------- | --------------------------------------------------- |
 | `Out`, `ErrOut`   | stdout / stderr writers (captured in tests)         |
-| `Getenv`          | environment lookups (`GITHUB_TOKEN`)                |
-| `LookPath`        | `PATH` searches (`agore-eval`, `gh`)                |
+| `Getenv`          | environment lookups (`GITHUB_TOKEN`, `CLAWHUB_TOKEN`) |
+| `LookPath`        | `PATH` searches (`agore-eval`)                          |
 | `RunCommand`      | process execution (the eval passthrough)            |
 | `ChangedFiles`    | `git diff --name-only <base>...HEAD` merged with `git status --porcelain` |
 | `DescribeTag`     | `git tag --points-at HEAD` first, then `git describe --tags --exact-match HEAD` |

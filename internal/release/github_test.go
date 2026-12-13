@@ -3,7 +3,6 @@ package release
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,49 +13,6 @@ import (
 	"testing"
 )
 
-func TestGitHubPublisherUsesGhWhenAvailable(t *testing.T) {
-	var gotArgs []string
-	publisher := &GitHubPublisher{
-		LookPath: func(name string) (string, error) {
-			if name != "gh" {
-				t.Errorf("LookPath(%q)", name)
-			}
-			return "/usr/bin/gh", nil
-		},
-		RunGh: func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-			gotArgs = append([]string(nil), args...)
-			return nil
-		},
-	}
-	req := GitHubRequest{
-		Repository: "owner/repo",
-		Tag:        "demo-skill/v1.2.0",
-		Title:      "demo-skill v1.2.0",
-		NotesFile:  "/tmp/notes.md",
-		Files:      []string{"/tmp/a.zip", "/tmp/a.tar.gz"},
-	}
-	if err := publisher.Publish(context.Background(), req); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-	want := []string{"release", "create", "demo-skill/v1.2.0", "/tmp/a.zip", "/tmp/a.tar.gz", "--title", "demo-skill v1.2.0", "--notes-file", "/tmp/notes.md"}
-	if strings.Join(gotArgs, " ") != strings.Join(want, " ") {
-		t.Errorf("args = %#v, want %#v", gotArgs, want)
-	}
-}
-
-func TestGitHubPublisherGhFailure(t *testing.T) {
-	publisher := &GitHubPublisher{
-		LookPath: func(string) (string, error) { return "/usr/bin/gh", nil },
-		RunGh: func(context.Context, []string, io.Writer, io.Writer) error {
-			return errors.New("boom")
-		},
-	}
-	err := publisher.Publish(context.Background(), GitHubRequest{Repository: "owner/repo", Tag: "v1.0.0"})
-	if err == nil || !strings.Contains(err.Error(), "gh release create") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
 func TestGitHubPublisherValidation(t *testing.T) {
 	publisher := &GitHubPublisher{}
 	if err := publisher.Publish(context.Background(), GitHubRequest{Tag: "v1.0.0"}); err == nil {
@@ -66,10 +22,8 @@ func TestGitHubPublisherValidation(t *testing.T) {
 		t.Fatal("expected tag error")
 	}
 
-	noGhNoToken := &GitHubPublisher{
-		LookPath: func(string) (string, error) { return "", errors.New("not found") },
-	}
-	err := noGhNoToken.Publish(context.Background(), GitHubRequest{Repository: "owner/repo", Tag: "v1.0.0"})
+	noToken := &GitHubPublisher{}
+	err := noToken.Publish(context.Background(), GitHubRequest{Repository: "owner/repo", Tag: "v1.0.0"})
 	if err == nil || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
 		t.Fatalf("error = %v", err)
 	}
@@ -132,10 +86,9 @@ func TestGitHubPublisherREST(t *testing.T) {
 	defer server.Close()
 
 	publisher := &GitHubPublisher{
-		LookPath: func(string) (string, error) { return "", errors.New("no gh") },
-		Client:   server.Client(),
-		APIBase:  server.URL,
-		Token:    "token-123",
+		Client:  server.Client(),
+		APIBase: server.URL,
+		Token:   "token-123",
 	}
 	req := GitHubRequest{
 		Repository: "owner/repo",
@@ -180,10 +133,9 @@ func TestGitHubPublisherRESTErrors(t *testing.T) {
 		NotesFile:  notes,
 		Files:      []string{file},
 	}
-	noGh := func(string) (string, error) { return "", errors.New("no gh") }
 
 	t.Run("missing notes", func(t *testing.T) {
-		p := &GitHubPublisher{LookPath: noGh, APIBase: "http://example.invalid", Token: "t"}
+		p := &GitHubPublisher{APIBase: "http://example.invalid", Token: "t"}
 		req := baseReq
 		req.NotesFile = filepath.Join(dir, "absent.md")
 		if err := p.Publish(context.Background(), req); err == nil {
@@ -197,7 +149,7 @@ func TestGitHubPublisherRESTErrors(t *testing.T) {
 			_, _ = w.Write([]byte(`{"message":"bad"}`))
 		}))
 		defer server.Close()
-		p := &GitHubPublisher{LookPath: noGh, Client: server.Client(), APIBase: server.URL, Token: "t"}
+		p := &GitHubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 		err := p.Publish(context.Background(), baseReq)
 		if err == nil || !strings.Contains(err.Error(), "422") {
 			t.Fatalf("error = %v", err)
@@ -210,7 +162,7 @@ func TestGitHubPublisherRESTErrors(t *testing.T) {
 			_, _ = w.Write([]byte("not-json"))
 		}))
 		defer server.Close()
-		p := &GitHubPublisher{LookPath: noGh, Client: server.Client(), APIBase: server.URL, Token: "t"}
+		p := &GitHubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 		if err := p.Publish(context.Background(), baseReq); err == nil {
 			t.Fatal("expected decode error")
 		}
@@ -222,7 +174,7 @@ func TestGitHubPublisherRESTErrors(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": 1})
 		}))
 		defer server.Close()
-		p := &GitHubPublisher{LookPath: noGh, Client: server.Client(), APIBase: server.URL, Token: "t"}
+		p := &GitHubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 		if err := p.Publish(context.Background(), baseReq); err == nil {
 			t.Fatal("expected upload url error")
 		}
@@ -242,7 +194,7 @@ func TestGitHubPublisherRESTErrors(t *testing.T) {
 			_, _ = w.Write([]byte("upload failed"))
 		}))
 		defer server.Close()
-		p := &GitHubPublisher{LookPath: noGh, Client: server.Client(), APIBase: server.URL, Token: "t"}
+		p := &GitHubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
 		err := p.Publish(context.Background(), baseReq)
 		if err == nil || !strings.Contains(err.Error(), "500") {
 			t.Fatalf("error = %v", err)
@@ -260,16 +212,7 @@ func TestGitHubPublisherUploadMissingAsset(t *testing.T) {
 
 func TestNewGitHubPublisher(t *testing.T) {
 	p := NewGitHubPublisher("token", io.Discard, io.Discard)
-	if p == nil || p.LookPath == nil || p.RunGh == nil || p.Client == nil || p.APIBase == "" || p.Token != "token" {
+	if p == nil || p.Client == nil || p.APIBase == "" || p.Token != "token" {
 		t.Fatalf("publisher = %#v", p)
 	}
-}
-
-func TestNewGitHubPublisherClosures(t *testing.T) {
-	p := NewGitHubPublisher("token", io.Discard, io.Discard)
-	if _, err := p.LookPath("definitely-not-a-real-binary"); err == nil {
-		t.Error("expected LookPath error")
-	}
-	// This only runs the local gh binary with --version; it performs no API call.
-	_ = p.RunGh(context.Background(), []string{"--version"}, io.Discard, io.Discard)
 }
