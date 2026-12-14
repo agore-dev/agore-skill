@@ -1,6 +1,7 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { uiTranslations } from 'fumadocs-ui/i18n';
-import { BrandLogo, BrandSymbol } from '@/components/brand-logo';
+import { BrandLogo } from '@/components/brand-logo';
+import { AgoreMark } from '@/components/ui/agore-mark';
 import { gitConfig } from './shared';
 import { i18n } from './i18n';
 
@@ -82,8 +83,9 @@ export const translations = i18n
   });
 
 /**
- * Ecosystem menu shared by nav and footer. Each project carries its unique
- * accent: hub keeps the dual colors, skill is mint, eval is periwinkle.
+ * Ecosystem menu shared by nav and footer. Every entry uses the standard
+ * Agore mark; projects are told apart by name and description, with each
+ * site's accent living in its own theme, not in the symbol.
  */
 function ecosystemItems(locale: string) {
   const zh = locale === 'zh';
@@ -91,24 +93,21 @@ function ecosystemItems(locale: string) {
     {
       text: 'agore.dev',
       url: 'https://agore.dev',
-      strokes: ['#68E0B4', '#8A8FF0'] as [string, string],
       description: zh ? '生态门户与博客' : 'Ecosystem hub and blog',
     },
     {
       text: 'agore-skill',
       url: 'https://skill.agore.dev',
-      strokes: ['#68E0B4', '#68E0B4'] as [string, string],
       description: zh ? 'Skill 生产端 CLI' : 'The skill production-side CLI',
     },
     {
       text: 'agore-eval',
       url: 'https://eval.agore.dev',
-      strokes: ['#8A8FF0', '#8A8FF0'] as [string, string],
       description: zh ? '无侵入 Agent 评测框架' : 'Non-intrusive agent evaluation',
     },
   ];
   return projects.map((p) => ({
-    icon: <BrandSymbol className="size-5" strokes={p.strokes} />,
+    icon: <AgoreMark className="size-5" />,
     text: p.text,
     description: p.description,
     url: p.url,
