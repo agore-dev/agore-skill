@@ -1,0 +1,222 @@
+---
+title: Lint 规则
+description: agore-skill 全部 10 条静态检查规则的严重级别、精确触发条件、报错模板与自动修复边界。
+---
+
+`agore-skill lint` 按固定顺序对每个 Skill 运行 10 条确定性规则。规则级别分为 `Error` 与 `Warning`；出现在 `skill.lint.ignore` 中的规则会被跳过，也不会生成自动修复。下文代码块展示的是源码中的精确格式化模板。
+
+## 规则总览
+
+| 规则 ID | 级别 | 触发条件摘要 | 自动修复 |
+| --- | --- | --- | --- |
+| [`SPEC-001`](#spec-001) | Error | 入口文件缺失、frontmatter 无效，或存在未知顶层字段 | 仅修复 `allowed_tools` → `allowed-tools` |
+| [`SPEC-002`](#spec-002) | Error | `name` 格式非法或与目录名不一致 | 仅规范化并小写化后等于 NFKC 目录名时修复 |
+| [`SPEC-003`](#spec-003) | Error | `description` 为空 / 超长，或 `compatibility` 超长 | 无 |
+| [`LAYOUT-001`](#layout-001) | Error | 目录嵌套超过根级或一层父目录 | 无 |
+| [`TRIG-001`](#trig-001) | Warning | 描述过短或缺少触发条件措辞 | 无 |
+| [`CTX-001`](#ctx-001) | Warning | L1 / L2 Token 或正文行数超出预算 | 无 |
+| [`CTX-002`](#ctx-002) | Error | 直接或经由 `references/*.md` 链式引用的文件不存在 | 无 |
+| [`CTX-003`](#ctx-003) | Warning | `references/` 或 `scripts/` 中存在不可达的孤立文件 | 无 |
+| [`SEC-001`](#sec-001) | Error | 文本文件中出现硬编码密钥或本机绝对路径 | 无 |
+| [`SEC-002`](#sec-002) | Warning | `scripts/` 下脚本缺少 `+x` 权限或 `#!` shebang | 仅对已有 shebang 的脚本补 `+x` |
+
+只有 provably safe（确定安全且不改变作者意图）的修改才会附带自动修复，运行 `agore-skill lint --fix` 时自动应用，运行 `--fix-dry-run` 时预览 diff。其余规则必须人工处理。
+
+## 规则详情
+
+### SPEC-001
+
+**级别**：Error（合规 frontmatter 检查）
+
+入口文件为 `SKILL.md`；当目录中仅存在小写拼写时，接受 `skill.md`（两者同时存在时 `SKILL.md` 优先）。
+
+**触发条件**：Skill 目录既没有 `SKILL.md` 也没有 `skill.md`、入口文件不以 `---\n` 开头、缺少闭合 `---` 行、YAML 解析失败，**或**包含允许集合之外的顶层键。允许的顶层键仅限：`name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata`。常见笔误是把 `allowed-tools` 写成下划线形式的 `allowed_tools`。多个未知键按字母排序后用逗号拼接报告，报错消息中会使用实际读取的入口文件名。
+
+当入口文件缺失或 frontmatter 无法解析时，该 Skill 仅报告 `SPEC-001`；由于字段无法读取，后续字段级规则不会级联运行。
+
+```text
+%s not found in skill directory "%s"
+```
+
+```text
+%s must start with a valid YAML frontmatter block delimited by ---
+```
+
+```text
+unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)
+```
+
+**自动修复**：部分支持。当且仅当 `allowed_tools` 是唯一未知顶层键且不存在 `allowed-tools` 时，原地重命名键名，完整保留注释、引号、缩进、CRLF 与 BOM。对于流式映射（flow-style）、带引号或标签的键、重复键、其他未知字段，或无法精确定位原始字节的情况，均不自动修复。
+
+---
+
+### SPEC-002
+
+**级别**：Error（名称合法性与目录一致性）
+
+**触发条件**：frontmatter 中的 `name` 去除首尾空白后为空、经 NFKC 归一化后超过 64 个字符、不符合 Unicode 小写规则、以 `-` 开头或结尾、包含连续连字符 `--`、含 Unicode 字母 / 数字与 `-` 之外的字符，或经 NFKC 归一化后与 Skill 所在目录的基础名不一致。
+
+长度按 Unicode 码点（而非字节）计数，因此 64 个中日韩字符是合法的。NFKC 归一化确保预组合与分解写法（例如 `café`）等价，同时在比对前归一化全角目录名。
+
+```text
+frontmatter name is required
+```
+
+```text
+frontmatter name "%s" must be at most 64 characters (got %d)
+```
+
+```text
+frontmatter name "%s" must be lowercase
+```
+
+```text
+frontmatter name "%s" must not start or end with a hyphen
+```
+
+```text
+frontmatter name "%s" must not contain consecutive hyphens
+```
+
+```text
+frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
+```
+
+```text
+frontmatter name "%s" must match directory name "%s"
+```
+
+**自动修复**：部分支持。对去除首尾空白并经 NFKC 归一化后的 `name` 执行 `strings.ToLower`；只有当结果发生变化且满足全部 `SPEC-002` 校验（包括与 NFKC 归一化后的目录名一致）时才提供修复。ASCII 与 Unicode 名称均可修复（含 Kelvin 符号、全角字母等经 NFKC 归一化的情况），保留原标量引号，且会在内存中重新解析确认后置条件、不改动其他字段。前导 / 尾随 / 连续连字符、下划线或其他非法字符、目录名不匹配、空名、超过 64 码点的名称均不自动修复，也永不重命名目录。
+
+---
+
+### SPEC-003
+
+**级别**：Error（描述与兼容性字段长度）
+
+**触发条件**：去除首尾空白后的 `description` 为空、原始值超过 1024 个字符，或 `compatibility` 超过 500 个字符。两者上限均按 Unicode 码点（而非字节）计数；去除首尾空白仅用于判空，长度按原值独立校验。
+
+```text
+description must not be empty
+```
+
+```text
+description must be at most 1024 characters (got %d)
+```
+
+```text
+compatibility must be at most 500 characters (got %d)
+```
+
+**自动修复**：无。自动截断会破坏语义，需要作者自行重写或精简。
+
+---
+
+### LAYOUT-001
+
+**级别**：Error（可发现目录层级）
+
+**触发条件**：Skill 相对工作区根目录的路径既不是 `.`（根目录本身），也不是恰好两段路径（`<parent>/<skill-name>`），即嵌套超过一层。
+
+```text
+skill directory "%s" is nested too deeply for skills.sh discovery (use root or skills/<name>)
+```
+
+**自动修复**：无。移动目录会影响工作区路径、发布 Tag 与安装路径，不能自动猜测目标位置。
+
+---
+
+### TRIG-001
+
+**级别**：Warning（触发条件描述）
+
+**触发条件**：去除首尾空白后的 `description` 少于 40 字符，**或**其小写形式不包含以下任一子串：`use when`、`use this`、`trigger`、`when the user`、`when working`、`applies when`、`for `（含尾随空格），以及中文触发词 `适用于`、`当`。
+
+```text
+description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
+```
+
+**自动修复**：无。拼接占位前缀无法替代真实的触发场景说明。
+
+---
+
+### CTX-001
+
+**级别**：Warning（上下文预算超标）
+
+**触发条件**：以下任一项超限时触发：L1 Token 超过 `skill.lint.budgets.description_max_tokens`（默认 `120`）；L2 Token 超过 `body_max_tokens`（默认 `2500`）；L2 行数超过 `body_max_lines`（默认 `300`）。配置值小于等于 0 时自动回落默认值。
+
+```text
+context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
+```
+
+**自动修复**：无。精简内容、拆层到 `references/` 或调整预算上限属于业务决策。
+
+---
+
+### CTX-002
+
+**级别**：Error（失效引用）
+
+**触发条件**：按条报告。从 `SKILL.md` 可达的相对路径在 Skill 目录中不存在。引用提取覆盖 Markdown 链接以及显式提及的 `references/`、`scripts/`、`assets/` 路径（排除外部 URL、锚点和跳出 Skill 目录的路径）。解析兼容可选 `./` 前缀（如 `./references/guide.md`），并自动剥离句尾标点（如 `Read references/guide.md.` 或 ``Run `./scripts/run.sh`.``）。
+
+可达性检查是传递的：从 `SKILL.md` 出发，按广度优先遍历 `references/*.md` 内的相对链接（防环）。因此多跳缺失（`SKILL.md` → `references/a.md` → `references/b.md`）同样触发 `CTX-002`。
+
+```text
+referenced file "%s" does not exist in skill directory
+```
+
+**自动修复**：无。
+
+---
+
+### CTX-003
+
+**级别**：Warning（渐进式披露孤立文件）
+
+**触发条件**：按条报告。`references/` 或 `scripts/` 目录下的文件（`assets/` 下的文件豁免）无法从 `SKILL.md` 直接或经由 `references/*.md` 链式到达。只要被任意可达参考文档引用，就不属于孤立文件。
+
+```text
+file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
+```
+
+**自动修复**：无。插入引用需要上下文与标题，直接删除则具有破坏性。
+
+---
+
+### SEC-001
+
+**级别**：Error（硬编码密钥与本机绝对路径）
+
+**触发条件**：按匹配项报告。扫描 `SKILL.md` 以及所有存在的文本附属文件，匹配以下正则：
+
+```regex
+(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)
+```
+
+涵盖 OpenAI 风格 `sk-` 密钥、GitHub 个人访问令牌（`ghp_`）、AWS Access Key ID（`AKIA`），以及 `/Users/`、`/home/`、`C:\Users\` 等本机绝对路径。二进制文件（前 512 字节含 NUL 字节）以及被文件过滤管道跳过的文件不参与扫描。同一文件中的重复匹配仅报告一次。
+
+```text
+potential hardcoded secret or local absolute path detected in %s: %s
+```
+
+**自动修复**：无。泄露密钥必须人工轮换撤销，绝对路径改写也需要语义确认。
+
+---
+
+### SEC-002
+
+**级别**：Warning（脚本安全检查）
+
+**触发条件**：按文件报告。`scripts/` 下的文件缺少可执行权限位（`0111`）**或**首行不是 `#!` shebang。
+
+```text
+script "%s" should have executable permissions (+x) and a #! shebang line
+```
+
+**自动修复**：部分支持。当 `scripts/` 下常规非符号链接文件已具备 `#!` 首行但缺少执行位时，自动添加 `0111` 并保留原有其他权限位。绝不根据后缀猜测补写 shebang；Windows 无 POSIX 执行位，也不提供该修复；只读文件在写入阶段会被拒绝。
+
+## 相关阅读
+
+- CI 接入与常见失败修复手册：[上下文预算、Lint 与 CI 门禁](../guides/lint-and-budgets.mdx)
+- 如何为项目新增 Lint 规则：[扩展 CLI 命令与 Lint 规则](../contributing/extending.mdx)

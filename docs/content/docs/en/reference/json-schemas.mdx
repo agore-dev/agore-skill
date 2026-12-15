@@ -1,0 +1,117 @@
+---
+title: JSON & SARIF
+description: Field-by-field reference for inspect --json, lint --json (including Fix/Edit objects), lint --sarif, and the offline token estimator.
+---
+
+`agore-skill` emits three machine-readable formats: `inspect --json`, `lint --json`, and `lint --sarif`. Keys below match the exact serialized JSON field names.
+
+## `inspect --json` (`[]inspect.Report`)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `skill_name` | `string` | Frontmatter `name`, or directory base name if empty. |
+| `skill_dir` | `string` | Skill path relative to workspace root (`.` for a root skill). |
+| `l1_tokens` | `int` | Estimated tokens of trimmed `name + " " + description`. |
+| `l2_tokens` | `int` | Estimated tokens of the `SKILL.md` body. |
+| `l2_lines` | `int` | Line count of the `SKILL.md` body (trailing newline excluded). |
+| `l3_total_tokens` | `int` | Sum of token estimates over **all** scanned text files (binary files contribute `0`). |
+| `latest_version` | `string` | Newest `<skill>/v*` SemVer tag without prefix (e.g. `v1.2.0`; root skill also falls back to `v*`). Omitted if none. |
+| `unreleased_commits` | `int` | Commits since `latest_version` touching the skill directory. Omitted when `0` or no tag. |
+| `files` | `[]FileStat` | All scanned regular files plus synthetic entries for broken references. |
+| `broken_refs` | `[]string` | Sorted list of missing referenced relative paths. |
+| `orphan_files` | `[]string` | Sorted list of unreachable files under `references/` or `scripts/`. |
+
+### `FileStat`
+
+Sorted by `rel_path`. Includes regular files filtered through [the file funnel](./release-format.mdx#the-file-funnel) (excluding `SKILL.md` itself):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `rel_path` | `string` | Slash-separated path relative to the skill directory. |
+| `category` | `string` | `"references"`, `"scripts"`, `"assets"`, or `"other"`. |
+| `tokens` | `int` | Token estimate (`0` for broken refs and binary files). |
+| `lines` | `int` | Line count (`0` for broken refs and binary files). |
+| `bytes` | `int64` | Byte size (`0` for broken refs). |
+| `referenced` | `bool` | Reachable from `SKILL.md` directly or transitively via `references/*.md`. |
+| `exists` | `bool` | `false` marks a broken reference. |
+| `executable` | `bool` | True when any execute bit (`mode & 0111`) is set. |
+| `has_shebang` | `bool` | True when content begins with `#!`. |
+| `binary` | `bool` | True when a NUL byte (`0x00`) appears in the first 512 bytes. Omitted when false. |
+
+## `lint --json` (`[]lint.Diagnostic`)
+
+Emits a **flat JSON array** across all linted skills (`[]` when clean):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `rule_id` | `string` | Rule ID (`SPEC-001` … `SEC-002`). |
+| `severity` | `string` | `"Error"` or `"Warning"`. |
+| `skill` | `string` | Skill frontmatter `name` (empty when unparseable). |
+| `file` | `string` | Offending file (`SKILL.md` or relative path). Omitted when empty. |
+| `message` | `string` | Formatted rule message. |
+| `line` | `int` | 1-based anchor line for a candidate fix. Omitted when unknown. |
+| `column` | `int` | 1-based rune column matching `yaml.Node.Column`. Omitted when unknown. |
+| `fixable` | `bool` | `true` iff `fix` is present. Omitted when false. |
+| `fix` | `Fix` | Candidate safe repair. Omitted when none. |
+
+### `Fix` and `Edit`
+
+`Fix` fields: `description` (`string`) and `edits` (`[]Edit`, sorted by ascending `start_byte` per file).
+
+| Field | Type | Op | Meaning |
+| --- | --- | --- | --- |
+| `op` | `string` | all | `"text"` or `"chmod"` (`"rename"` reserved). |
+| `file` | `string` | all | Relative slash path inside the skill directory. |
+| `start_byte` | `int` | `text` | Inclusive byte offset in the original file. |
+| `end_byte` | `int` | `text` | Exclusive byte offset in the original file. |
+| `expected` | `string` | `text` | Original bytes in `[start_byte, end_byte)`; mismatch aborts. |
+| `replacement` | `string` | `text` | Replacement text. |
+| `add_mode` | `string` | `chmod` | Octal permission bits to add (e.g. `"0111"`). |
+
+Example diagnostic with a fix:
+
+```json
+{
+  "rule_id": "SPEC-002",
+  "severity": "Error",
+  "skill": "MySkill",
+  "file": "SKILL.md",
+  "message": "frontmatter name \"MySkill\" must be lowercase",
+  "line": 2,
+  "column": 7,
+  "fixable": true,
+  "fix": {
+    "description": "Lowercase frontmatter name to \"myskill\"",
+    "edits": [
+      {
+        "op": "text",
+        "file": "SKILL.md",
+        "start_byte": 10,
+        "end_byte": 17,
+        "expected": "MySkill",
+        "replacement": "myskill"
+      }
+    ]
+  }
+}
+```
+
+A `chmod` edit carries only `op`, `file`, and `add_mode`.
+
+## `lint --sarif` (SARIF 2.1.0)
+
+Emits a 2-space-indented [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log (mutually exclusive with `--json`):
+
+- Single `run` with `tool.driver.name = "agore-skill"` declaring all ten rules (`id`, `name`, `shortDescription`, and `helpUri` linking to [Lint Rules Reference](./lint-rules.mdx)).
+- Each diagnostic maps to one `result`: `ruleId`, `level` (`"error"` / `"warning"`), `message.text` (prefixed with `[<skill>] ` when known), and `locations[0].physicalLocation.artifactLocation.uri` as the workspace-root-relative forward-slash path (omitted if file is empty).
+- Clean runs emit an empty `results` array; exit codes remain unchanged.
+
+## Offline token estimator
+
+Both `inspect` and `CTX-001` use `EstimateTokens`:
+
+- ASCII bytes count as ¼ token each, rounded up: `(asciiBytes + 3) / 4`.
+- Non-ASCII runes (including CJK) count as `1.5` tokens each.
+- Non-empty text never estimates below `1`.
+
+No network, tokenizer model, or dictionary is required — identical input yields identical numbers on every machine.

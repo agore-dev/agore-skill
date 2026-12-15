@@ -1,0 +1,175 @@
+---
+title: JSON 与 SARIF
+description: inspect --json、lint --json（含自动修复对象）与 lint --sarif 的完整字段参考与离线 Token 估算算法。
+---
+
+`agore-skill` 提供三种面向自动化与 CI 工具的结构化输出：`inspect --json`、`lint --json` 与 `lint --sarif`。下文键名均与实际序列化输出严格一致。
+
+## `inspect --json` 报告结构
+
+输出为缩进 2 空格的 JSON 数组（`[]inspect.Report`），每个 Skill 对应一个对象：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `skill_name` | `string` | frontmatter 中的 `name`；为空时回落为目录名。 |
+| `skill_dir` | `string` | Skill 相对工作区根目录的路径（根 Skill 为 `.`）。 |
+| `l1_tokens` | `int` | `name + " " + description`（去除首尾空白）的估算 Token 数。 |
+| `l2_tokens` | `int` | `SKILL.md` 正文（frontmatter 之后）的估算 Token 数。 |
+| `l2_lines` | `int` | `SKILL.md` 正文行数（尾随换行符不额外计行）。 |
+| `l3_total_tokens` | `int` | **所有**已扫描文本附属文件的 Token 总和（不限于被引用的文件）；二进制文件不计入。 |
+| `latest_version` | `string` | 该 Skill 最新的 `<skill>/v*` SemVer Tag 去掉前缀后的版本（如 `v1.2.0`）；根 Skill 同时兼容 `v*`。无 Tag 时省略。 |
+| `unreleased_commits` | `int` | 自 `latest_version` 以来触及该 Skill 目录的提交数（`git log <tag>..HEAD -- <skill-rel-path>`）。为 0 或无 Tag 时省略。 |
+| `files` | `[]FileStat` | 全部已扫描的附属文件，外加每条失效引用对应的合成条目。 |
+| `broken_refs` | `[]string` | 被引用但不存在的相对路径列表（已排序）。 |
+| `orphan_files` | `[]string` | `references/` 或 `scripts/` 下从 `SKILL.md` 不可达的孤立文件列表（已排序）。 |
+
+### `FileStat` 元素字段
+
+`files` 数组按 `rel_path` 排序，只包含常规文件，不包含 `SKILL.md` 本身，并遵循 [文件过滤管道](./release-format.mdx#文件过滤管道)：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `rel_path` | `string` | 相对 Skill 目录的正斜杠路径。 |
+| `category` | `string` | 顶层目录为 `"references"`、`"scripts"` 或 `"assets"` 时取对应名称，否则为 `"other"`。失效引用同样按路径推导分类。 |
+| `tokens` | `int` | 估算 Token 数（失效引用和二进制文件均为 `0`）。 |
+| `lines` | `int` | 文件行数（失效引用和二进制文件均为 `0`）。 |
+| `bytes` | `int64` | 文件字节大小（失效引用为 `0`）。 |
+| `referenced` | `bool` | 是否能从 `SKILL.md` 直接或经由 `references/*.md` 链式到达。 |
+| `exists` | `bool` | `false` 表示该条目是一条失效引用（被提及但文件不存在）。 |
+| `executable` | `bool` | 文件权限包含任意执行位（`mode & 0111`）时为 `true`。 |
+| `has_shebang` | `bool` | 文件内容以 `#!` 开头时为 `true`。 |
+| `binary` | `bool` | 前 512 字节包含 NUL 字节（`0x00`）时为 `true`；为 `false` 时省略。 |
+
+示例输出：
+
+```json
+[
+  {
+    "skill_name": "demo-skill",
+    "skill_dir": "skills/demo-skill",
+    "l1_tokens": 18,
+    "l2_tokens": 20,
+    "l2_lines": 4,
+    "l3_total_tokens": 29,
+    "latest_version": "v0.1.0",
+    "unreleased_commits": 1,
+    "files": [
+      {
+        "rel_path": "assets/logo.png",
+        "category": "assets",
+        "tokens": 0,
+        "lines": 0,
+        "bytes": 17,
+        "referenced": false,
+        "exists": true,
+        "executable": false,
+        "has_shebang": false,
+        "binary": true
+      },
+      {
+        "rel_path": "references/guide.md",
+        "category": "references",
+        "tokens": 16,
+        "lines": 4,
+        "bytes": 64,
+        "referenced": true,
+        "exists": true,
+        "executable": false,
+        "has_shebang": false
+      }
+    ],
+    "broken_refs": [],
+    "orphan_files": []
+  }
+]
+```
+
+## `lint --json` 诊断结构
+
+输出为跨所有被检 Skill 的**扁平 JSON 数组**（无问题时为 `[]`）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `rule_id` | `string` | 10 条规则 ID 之一（`SPEC-001` 到 `SEC-002`）。 |
+| `severity` | `string` | `"Error"` 或 `"Warning"`。 |
+| `skill` | `string` | 对应 Skill 的 frontmatter `name`；无法解析时为空字符串。 |
+| `file` | `string` | 触发规则的文件（通常为 `SKILL.md` 或对应相对路径）；为空时省略。 |
+| `message` | `string` | 按规则模板格式化后的可读诊断信息。 |
+| `line` | `int` | 候选修复锚点所在行号（从 1 开始）；未知时省略。 |
+| `column` | `int` | 候选修复锚点所在列号（从 1 开始，按 Unicode 字符数计，对齐 `yaml.Node.Column`）；未知时省略。 |
+| `fixable` | `bool` | 当且仅当存在 `fix` 时为 `true`；为 `false` 时省略。 |
+| `fix` | `Fix` | 候选自动修复对象；无自动修复时省略。 |
+
+上述最后四个可选字段均使用 `omitempty`，因此不带自动修复的诊断与历史 JSON 结构保持字节级兼容。
+
+### `Fix` 与 `Edit` 对象
+
+`Fix` 描述一条安全自动修复：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `description` | `string` | 修复动作的可读摘要。 |
+| `edits` | `[]Edit` | 原子编辑列表，同一文件内按 `start_byte` 升序排列。 |
+
+`Edit` 表示单个编辑操作（路径为相对 Skill 目录的正斜杠路径）：
+
+| 字段 | 类型 | 适用 `op` | 说明 |
+| --- | --- | --- | --- |
+| `op` | `string` | 全部 | `"text"` 或 `"chmod"`（`"rename"` 保留给未来版本）。 |
+| `file` | `string` | 全部 | Skill 目录内的相对正斜杠路径。 |
+| `start_byte` | `int` | `text` | 原文件中的起始字节偏移（含）。 |
+| `end_byte` | `int` | `text` | 原文件中的结束字节偏移（不含）。 |
+| `expected` | `string` | `text` | `[start_byte, end_byte)` 区间预期原字节；写入前不匹配则中止。 |
+| `replacement` | `string` | `text` | 替换后的新文本。 |
+| `add_mode` | `string` | `chmod` | 要追加的八进制权限位，例如 `"0111"`。 |
+
+带自动修复的诊断示例：
+
+```json
+{
+  "rule_id": "SPEC-002",
+  "severity": "Error",
+  "skill": "MySkill",
+  "file": "SKILL.md",
+  "message": "frontmatter name \"MySkill\" must be lowercase",
+  "line": 2,
+  "column": 7,
+  "fixable": true,
+  "fix": {
+    "description": "Lowercase frontmatter name to \"myskill\"",
+    "edits": [
+      {
+        "op": "text",
+        "file": "SKILL.md",
+        "start_byte": 10,
+        "end_byte": 17,
+        "expected": "MySkill",
+        "replacement": "myskill"
+      }
+    ]
+  }
+}
+```
+
+`chmod` 类型的编辑只包含 `op`、`file` 和 `add_mode` 三个字段。
+
+## `lint --sarif` 日志结构
+
+`--sarif` 输出缩进 2 空格的 [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) 日志（与 `--json` 互斥）：
+
+- 包含单个 `run`，`tool.driver.name` 为 `agore-skill`，并声明全部 10 条规则的 `id`、`name`、`shortDescription` 与指向 [10 条 Lint 规则一览](./lint-rules.mdx) 的 `helpUri`。
+- 每条诊断映射为一个 `result`：
+  - `ruleId` 对应规则 ID；`level` 将 `Error` 映射为 `"error"`、`Warning` 映射为 `"warning"`。
+  - `message.text` 在已知 Skill 名称时以 `[<skill>] ` 作为前缀。
+  - `locations[0].physicalLocation.artifactLocation.uri` 为相对工作区根目录的正斜杠路径（Skill 目录拼上诊断文件）；无关联文件时省略 `locations`。
+- 无问题时输出空 `results` 数组。退出码语义与普通 Lint 完全一致，便于搭配 `github/codeql-action/upload-sarif`（`if: always()`）使用。
+
+## 离线 Token 估算算法
+
+`inspect` 与 `CTX-001` 共用同一个纯算术离线估算函数 `EstimateTokens`：
+
+- ASCII 字节按每 4 字节 1 Token 向上取整：`(asciiBytes + 3) / 4`。
+- 每个非 ASCII 字符（含中文等 CJK 字符）按 `1.5` Token 计算。
+- 非空文本估算结果不低于 `1`。
+
+无需联网、无需下载词表或分词模型，同一段文本在任意机器上耗时微秒级且结果恒定。

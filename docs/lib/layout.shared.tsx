@@ -1,7 +1,7 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { uiTranslations } from 'fumadocs-ui/i18n';
 import { BrandLogo } from '@/components/brand-logo';
-import { AgoreMark } from '@/components/ui/agore-mark';
+import { AgoreIcon } from '@/components/ui/agore-mark';
 import { gitConfig } from './shared';
 import { i18n } from './i18n';
 
@@ -93,12 +93,12 @@ function ecosystemItems(locale: string) {
     {
       text: 'agore.dev',
       url: 'https://agore.dev',
-      description: zh ? '生态门户与博客' : 'Ecosystem hub and blog',
+      description: zh ? 'Agore 官网与博客' : 'Agore home and blog',
     },
     {
       text: 'agore-skill',
       url: 'https://skill.agore.dev',
-      description: zh ? 'Skill 生产端 CLI' : 'The skill production-side CLI',
+      description: zh ? 'Agent Skill 命令行工具' : 'Agent Skill lifecycle CLI',
     },
     {
       text: 'agore-eval',
@@ -107,7 +107,7 @@ function ecosystemItems(locale: string) {
     },
   ];
   return projects.map((p) => ({
-    icon: <AgoreMark className="size-5" />,
+    icon: <AgoreIcon className="size-5" />,
     text: p.text,
     description: p.description,
     url: p.url,
@@ -124,13 +124,18 @@ export function baseOptions(locale: string): BaseLayoutProps {
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
     links: [
       {
-        text: locale === 'zh' ? '用户文档' : 'User docs',
-        url: `/${locale}/docs/user`,
+        text: locale === 'zh' ? '快速开始' : 'Quickstart',
+        url: `/${locale}/docs/quickstart`,
         active: 'nested-url',
       },
       {
-        text: locale === 'zh' ? '贡献者文档' : 'Contributor docs',
-        url: `/${locale}/docs/contributor`,
+        text: locale === 'zh' ? '文档' : 'Docs',
+        url: `/${locale}/docs`,
+        active: 'url',
+      },
+      {
+        text: locale === 'zh' ? 'CLI 参考' : 'CLI Reference',
+        url: `/${locale}/docs/reference/cli`,
         active: 'nested-url',
       },
       {

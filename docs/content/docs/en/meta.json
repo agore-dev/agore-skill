@@ -1,0 +1,16 @@
+{
+  "title": "Docs",
+  "root": false,
+  "pages": [
+    "---Get Started---",
+    "index",
+    "quickstart",
+    "---Guides---",
+    "...guides",
+    "---Reference---",
+    "...reference",
+    "---Concepts---",
+    "...concepts",
+    "contributing"
+  ]
+}

@@ -2,11 +2,6 @@
 
 [English](README.md) · 简体中文
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/agore-skill-dark.svg">
-  <img alt="Agore SKILL" src="docs/public/brand/agore-skill-light.svg" width="640">
-</picture>
-
 # Agore SKILL
 
 [![CI](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
@@ -16,7 +11,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://img.shields.io/badge/OpenSSF%20Scorecard-pending-yellow)](https://scorecard.dev/viewer/?uri=github.com/agore-dev/agore-skill)
 [![OpenSSF Best Practices](https://img.shields.io/badge/OpenSSF%20Best%20Practices-ready-brightgreen)](OPENSSF.md)
-[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](docs/README.md)
+[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](https://skill.agore.dev)
 
 `agore-skill` 是面向 [Agent Skills](https://agentskills.io) 的生产端 SDLC CLI。它负责初始化仓库、脚手架生成新的 Skill、展示每个 Skill 的上下文占用、强制执行确定性 lint 规则，并通过独立的 Git Tag 发布 Skill。它与 `npx skills`（skills.sh）等负责安装 Skill 的消费端工具严格正交；本 CLI 负责构建与发布 Skill。
 
@@ -29,7 +24,7 @@
 
 ## 演示
 
-![agore-skill inspect：L1/L2/L3 上下文占用面板](docs/public/demos/inspect.gif)
+![agore-skill inspect：L1/L2/L3 上下文占用面板](docs/public/demos/workflow-inspect.gif)
 
 *`agore-skill inspect` 展示每个 Skill 的 L1 元数据预算、L2 正文预算，以及带逐文件 Token 计数的 L3 渐进式披露树。*
 
@@ -106,6 +101,10 @@ skill:
   paths:
     - .
     - skills/*
+  exclude:
+    - evals/**
+    - tests/**
+    - '**/*_test.*'
   lint:
     strict: false
     ignore: []
@@ -114,10 +113,6 @@ skill:
       body_max_tokens: 2500
       body_max_lines: 300
   release:
-    exclude:
-      - evals/**
-      - tests/**
-      - '**/*_test.*'
     publishers:
       - type: bundle
       - type: github
@@ -150,7 +145,6 @@ skill:
 - **CLI 发布**由 [GoReleaser](https://goreleaser.com)（`.goreleaser.yaml`）在 `v*` Tag 上发布，并使用 [cosign](https://github.com/sigstore/cosign) 签名（`.github/workflows/release.yml`）。手动 workflow dispatch 默认为快照 dry run，从不发布或签名。
 - **Skill 发布**使用独立的 `<skill>/vX.Y.Z` Tag 命名空间，从不触发 CLI release workflow；`release` 命令负责对它们执行 lint、打包与（可选的）发布。
 - **快照模式**（`release --snapshot`，或 GoReleaser 快照）在本地生成产物，不带任何 Tag 或上传。
-- **尚未执行过真实发布**；流水线已为第一个 Tag 就绪。
 
 ## 文档
 

@@ -1,0 +1,71 @@
+---
+title: 上下文与发现
+description: 理解 L1/L2/L3 三层上下文预算模型、离线 Token 估算取舍，以及一套 skill.paths 如何同时覆盖单仓与 Monorepo。
+---
+
+`agore-skill` 的两项核心抽象围绕日常开发最容易失控的两个问题展开：Agent 上下文窗口不断膨胀，以及单 Skill 仓与多 Skill Monorepo 的目录管理割裂。
+
+## L1 / L2 / L3 渐进式上下文披露
+
+Agent 加载一个 Skill 时的上下文开销并不是一次性全部支付的，而是分层发生的：
+
+<Mermaid
+  ariaLabel="L1、L2、L3 三层上下文披露模型与预算"
+  chart={`
+flowchart TB
+    AGENT["Agent 枚举可用 Skill"] --> L1["L1 元数据：name + description，默认预算 120 tokens"]
+    L1 -- "触发命中后加载" --> L2["L2 正文：SKILL.md 主体，默认预算 2500 tokens / 300 行"]
+    L2 -- "需要深入细节时按需读取" --> L3["L3 扩展资料：references/、scripts/、assets/，检查死链与孤立文件"]
+    L1 -. "超限时触发 Warning" .-> CTX["Lint CTX-001"]
+    L2 -. "超限时触发 Warning" .-> CTX
+`}
+/>
+
+- **L1（元数据）**：frontmatter 中的 `name` 与 `description`。只要 Agent 枚举可用 Skill 列表，这部分就会**始终**占据上下文，因此默认预算最严格：`120` tokens。
+- **L2（正文）**：`SKILL.md` 中 frontmatter 之后的 Markdown 主体。只有 Skill 被触发时才会加载，默认预算为 `2500` tokens 且不超过 `300` 行。
+- **L3（按需扩展资料）**：挂在 `references/`、`scripts/` 与 `assets/` 下的详细文档、脚本与素材。只有当 Agent 或脚本显式读取时才消耗上下文。内置的 `progressive` 与 `scripted` 模板正是按此模式组织：入口保持简洁，长篇细节下沉到 `references/guide.md`。
+
+### 为什么预算是 Warning 而不是硬性 Error
+
+`CTX-001` 默认级别是 `Warning`。超预算意味着上下文偏贵，并不代表 Skill 逻辑损坏。团队可以在 `agore.yaml` 里按需调整阈值，并通过 `--strict` 决定是否在 CI 拦截。工具真正拒绝的是“毫无察觉地任由 L1 无限膨胀”。
+
+### 为什么用离线算术估算 Token
+
+`inspect` 与 `CTX-001` 采用同一套离线纯算术估算（ASCII 每 4 字节 1 Token 向上取整，非 ASCII 字符每个 `1.5` Token，非空最小为 `1`）。它不依赖外部模型或词表下载，在任何机器上耗时微秒级且结果恒定。尽管与具体模型的真实分词器会有偏差，但作为“这次修改让描述膨胀了一倍”的稳定相对标尺，确定性与零依赖远比追求某个模型的精确分词更有价值。
+
+### 传递可达性、失效引用与孤立文件
+
+分析 L3 时，工具会从 `SKILL.md` 提取所有 Markdown 链接及显式提及的 `references/`、`scripts/`、`assets/` 路径（兼容 `./` 前缀与句尾标点），再以广度优先沿 `references/*.md` 内部的相对链接向后遍历（自动防环）：
+
+- **失效引用（`CTX-002`，Error）**：可达路径指向的文件不存在，Agent 读取时会直接撞墙，因此一律作为错误拦截。
+- **孤立文件（`CTX-003`，Warning）**：`references/` 或 `scripts/` 中存在无法从 `SKILL.md` 直接或间接到达的文件，意味着它们永远不会被渐进式披露。`assets/` 下的静态资源豁免此检查。
+
+## 零配置发现：为什么没有 `mode` 字段
+
+许多多包管理工具会要求你在配置文件里声明 `mode: single` 或 `mode: monorepo`。`agore-skill` 取消了这个概念，只保留一个相对路径 Glob 列表：
+
+```yaml
+# agore.yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+```
+
+判定规则只有一条：**匹配任意模式的目录，只要直接包含 `SKILL.md` 或 `skill.md`（同时存在时 `SKILL.md` 优先），就是一个 Skill**。
+
+- 单 Skill 仓库把 `SKILL.md` 放在根目录，`.` 自动命中。
+- Monorepo 把各个 Skill 放在 `skills/<name>/`，`skills/*` 自动命中。
+- 仓库甚至可以同时拥有根目录 Skill 和 `skills/*` 下的子 Skill（根目录 Skill 固定排在第一位）。
+
+默认发现会自动跳过不含入口文件的目录，因此 `skills/*` 匹配到无关子目录时不会报错；但如果你显式将缺少入口文件的目录传给 `lint`，仍会触发 `SPEC-001`。
+
+默认路径 `[".", "skills/*"]` 与消费端工具（skills.sh）的自动发现深度完全对齐，`LAYOUT-001` 则从 Lint 侧守住同一条边界（禁止嵌套超过一层）。
+
+在代码内部，发现引擎始终返回统一的目标切片，无论结果是 1 个还是 20 个。因此 `inspect`、`lint` 在整仓与单目标下逻辑完全一致，`release` 也只需约束每次恰好操作 1 个目标。除 `release` 外，其余命令在没有 `agore.yaml` 时都会直接使用上述内置默认值运行。
+
+## 相关阅读
+
+- 读取上下文面板与配置 CI 门禁：[上下文预算、Lint 与 CI 门禁](../guides/lint-and-budgets.mdx)
+- 单仓与 Monorepo 实操配置：[接入已有仓库与 Monorepo](../guides/existing-repo.mdx)
+- 全部配置项说明：[agore.yaml 配置参考](../reference/config.mdx)

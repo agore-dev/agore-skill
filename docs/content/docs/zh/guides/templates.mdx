@@ -1,0 +1,90 @@
+---
+title: Skill 模板
+description: 选择 minimal、progressive 或 scripted 模板，控制生成位置，并在无 TTY 环境下自动化创建 Skill。
+---
+
+`agore-skill create` 内置了三套模板，生成的 Skill 目录自带合规 frontmatter，开箱即可通过 `agore-skill lint` 全部 10 条检查（0 Error、0 Warning）。
+
+## 选择合适的模板
+
+三套模板的区别在于内容分层深度：
+
+| 模板 | 生成文件 | 适用场景 |
+| --- | --- | --- |
+| `minimal` | `SKILL.md` | 规则简短，一屏内就能讲清，不需要额外参考文档。 |
+| `progressive`（默认） | `SKILL.md`、`references/guide.md` | 入口保持精简，详细手册与示例下沉到 `references/` 按需加载。 |
+| `scripted` | `SKILL.md`、`references/guide.md`、`scripts/run.sh` | 除了说明文档外，还需要随 Skill 分发可执行脚本。 |
+
+`scripted` 模板生成的 `scripts/run.sh` 默认带有 `#!/usr/bin/env sh` shebang 与 `0755` 可执行权限，天然符合 `SEC-002` 脚本安全检查规范。
+
+## 创建 Skill 与目录放置规则
+
+```bash
+agore-skill create my-skill -t progressive -d "Use when the agent needs to review pull requests against team conventions."
+```
+
+输出示例：
+
+<Terminal title="agore-skill create my-skill -t progressive -d ...">
+  <TerminalLine type="output" tone="success">✓ Created skills/my-skill (progressive)</TerminalLine>
+  <TerminalLine type="output" tone="success">  SKILL.md</TerminalLine>
+  <TerminalLine type="output" tone="success">  references/guide.md</TerminalLine>
+</Terminal>
+
+**放置位置**由配置决定，而不是硬编码在命令里：
+
+- 当 `agore.yaml`（或默认值）中的 `skill.paths` 包含 `skills/*` 时，默认生成到 `skills/<name>`。
+- 否则生成到当前目录下的 `./<name>`。
+
+需要放到其他父目录时，用 `--dir` 覆盖（相对路径基于当前工作目录，也支持绝对路径）：
+
+```bash
+agore-skill create my-skill -t minimal -d "Use when answering billing questions." --dir agents
+```
+
+这会创建 `agents/my-skill/` 并自动补建不存在的父目录。如果目标路径已经存在同名文件或目录，命令会直接中止（退出码 `1`），绝不覆盖已有内容。
+
+## 交互式与非交互式用法
+
+在交互终端（TTY）中省略名称或描述时，`create` 会启动交互表单，依次询问：
+
+1. Skill 名称（实时校验 kebab-case 格式：`^[a-z0-9]+(-[a-z0-9]+)*$`，最长 64 字符）。
+2. 这个 Skill 做什么。
+3. Agent 应该在什么时机触发它。
+4. 使用哪套模板。
+
+表单会把第 2、3 项自动拼接为 `<做什么>. Use when <触发时机>.`（若触发时机自带 `"use when "` 前缀会自动去重），因此交互创建的 Skill 默认即可通过 `TRIG-001`。
+
+<VhsDemo
+  name="create"
+  caption="交互式表单录制：依次填写名称、描述、触发条件并选择模板。"
+  alt="终端录屏：运行 agore-skill create 打开交互式表单，依次输入 Skill Name、What does this skill do?、When should the agent trigger this skill? 并选择 Template，提交后打印绿色的 Created skills/demo-skill (progressive) 与文件列表。"
+/>
+
+在 CI 或管道等无 TTY 环境中，必须通过位置参数传入名称，并通过 `-d` / `--description` 传入描述：
+
+```bash
+agore-skill create my-skill -d "Use when answering billing questions."
+```
+
+缺少 `--description` 时会直接报错：
+
+<Terminal title="agore-skill create" tone="error">
+  <TerminalLine type="output" tone="error">ERROR</TerminalLine>
+  <TerminalLine type="output" tone="error">--description is required outside a TTY.</TerminalLine>
+</Terminal>
+
+## 常见报错排查
+
+| 报错信息 | 原因与解决方法 |
+| --- | --- |
+| `Skill name "X" must be kebab-case (1-64 chars, e.g. demo-skill).` | 名称不符合 kebab-case（只允许小写字母、数字和单连字符），修改名称即可。 |
+| `Target .../skills/my-skill already exists as a directory; refusing to overwrite.` | 目标目录或文件已存在，换一个名称或先手动删除旧目录。 |
+| `Unknown template "bogus" (allowed: minimal, progressive, scripted).` | `-t` 模板名拼写错误，仅支持 `minimal`、`progressive`、`scripted`。 |
+| `Create cancelled: huh: could not open a new TTY ...` | 当前不在交互终端，请显式传入名称和 `-d` 描述选项。 |
+
+## 相关阅读
+
+- `create` 完整参数表与校验规则：[CLI 命令参考](../reference/cli.mdx#create)
+- 为什么把详细文档放进 `references/`：[渐进式上下文披露与零配置发现](../concepts/context-and-discovery.mdx)
+- 全部 10 条 Lint 规则说明：[10 条 Lint 规则一览](../reference/lint-rules.mdx)

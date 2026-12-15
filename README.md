@@ -2,11 +2,6 @@
 
 [English](README.md) · [简体中文](README.zh.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/agore-skill-dark.svg">
-  <img alt="Agore SKILL" src="docs/public/brand/agore-skill-light.svg" width="640">
-</picture>
-
 # Agore SKILL
 
 [![CI](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
@@ -16,7 +11,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://img.shields.io/badge/OpenSSF%20Scorecard-pending-yellow)](https://scorecard.dev/viewer/?uri=github.com/agore-dev/agore-skill)
 [![OpenSSF Best Practices](https://img.shields.io/badge/OpenSSF%20Best%20Practices-ready-brightgreen)](OPENSSF.md)
-[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](docs/README.md)
+[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](https://skill.agore.dev)
 
 `agore-skill` is a production-side SDLC CLI for [Agent Skills](https://agentskills.io). It initializes a repository, scaffolds new skills, shows how much context each skill costs, enforces deterministic lint rules, and releases skills with independent git tags. It is strictly orthogonal to consumption tools such as `npx skills` (skills.sh), which install skills; this CLI builds and ships them.
 
@@ -29,7 +24,7 @@ Two invariants hold everywhere:
 
 ## Demo
 
-![agore-skill inspect: L1/L2/L3 context footprint panel](docs/public/demos/inspect.gif)
+![agore-skill inspect: L1/L2/L3 context footprint panel](docs/public/demos/workflow-inspect.gif)
 
 *`agore-skill inspect` shows each skill's L1 metadata budget, L2 body budget and the L3 progressive-disclosure tree with per-file token counts.*
 
@@ -106,6 +101,10 @@ skill:
   paths:
     - .
     - skills/*
+  exclude:
+    - evals/**
+    - tests/**
+    - '**/*_test.*'
   lint:
     strict: false
     ignore: []
@@ -114,10 +113,6 @@ skill:
       body_max_tokens: 2500
       body_max_lines: 300
   release:
-    exclude:
-      - evals/**
-      - tests/**
-      - '**/*_test.*'
     publishers:
       - type: bundle
       - type: github
@@ -150,7 +145,6 @@ Current state: test coverage is **93.0%** with a **90.0%** gate (`scripts/covera
 - **CLI releases** are published on `v*` tags by [GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`) and signed with [cosign](https://github.com/sigstore/cosign) (`.github/workflows/release.yml`). Manual workflow dispatch defaults to a snapshot dry run that never publishes or signs.
 - **Skill releases** use the independent `<skill>/vX.Y.Z` tag namespace and never trigger the CLI release workflow; the `release` command lints, bundles and (optionally) publishes them.
 - **Snapshot mode** (`release --snapshot`, or a GoReleaser snapshot) produces artifacts locally without any tag or upload.
-- **No real release has been performed yet**; the pipeline is in place for the first tag.
 
 ## Documentation
 

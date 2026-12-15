@@ -1,0 +1,130 @@
+---
+title: Dev setup
+description: Install the pinned mise toolchain, run unit/race/coverage/e2e tests and local act CI, and open your first pull request.
+---
+
+Set up a complete local development environment using the pinned `mise.toml` toolchain, run the full offline quality gate, and land your first pull request.
+
+## Prerequisites & setup
+
+Install [mise](https://mise.run):
+
+```bash
+curl https://mise.run | sh
+```
+
+`mise.toml` pins the entire toolchain (Go 1.26.11, Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint 1.7.12, shellcheck 0.12.0, GoReleaser 2.20.3, govulncheck 1.10.0, act 0.2.87, VHS 0.12.1). Docker is needed only if you run CI workflows locally via `act`.
+
+Download dependencies and build the CLI:
+
+```bash
+mise run setup
+mise run build
+./bin/agore-skill --help
+```
+
+`mise run build` compiles with `-trimpath` into gitignored `bin/agore-skill`.
+
+## Test layers & 90.0% coverage gate
+
+Tests live beside the code in every package using table-driven cases:
+
+| Layer | Command | What it covers |
+| --- | --- | --- |
+| Unit & race tests | `mise run test` / `mise run test:race` | Fast, deterministic package tests and race detection (`go test -race ./...`) |
+| Command tests | `mise run test` (`internal/cli/cli_test.go`) | Drives every Cobra command in-process against a fake `App` (no TTY, no network) |
+| Coverage gate | `mise run cover` | Runs `scripts/coverage.sh` (`-covermode=atomic`), failing below **90.0%** total statement coverage (`COVERAGE_MIN` / `COVERAGE_PROFILE`) |
+| End-to-end | `mise run e2e` | Runs `scripts/e2e.sh` with a freshly compiled binary inside a temp directory |
+
+A cross-package invariant in `internal/lint/rules_test.go` asserts that all three embedded scaffold templates (`minimal`, `progressive`, `scripted`) lint with **0 errors and 0 warnings**.
+
+### What `scripts/e2e.sh` verifies
+
+`mise run e2e` (or `sh scripts/e2e.sh`) runs 11 stages in an isolated temp directory:
+
+1. Compiles `./cmd/agore-skill` with `-trimpath`.
+2. Runs `agore-skill --help`.
+3. Runs `init --yes` (creating `agore.yaml`, `.gitignore`, and the workflow).
+4. Scaffolds `skills/demo-skill` with `create -t progressive`.
+5. Runs `inspect` without crashing.
+6. Verifies `lint --strict` exits `0`.
+7. Runs `release --snapshot --clean` to produce all four artifacts.
+8. Verifies `demo-skill/SKILL.md` and `demo-skill/references/guide.md` exist in both `.tar.gz` and `.zip`.
+9. Verifies `sha256sum -c` (`shasum -a 256 -c` on macOS).
+10. Verifies `SKILL.md` hash is identical before and after release.
+11. Confirms `dist/` never leaks into the repository.
+
+### Full local gate
+
+```bash
+mise run vet        # go vet ./...
+mise run lint       # golangci-lint, actionlint, shellcheck, goreleaser check
+mise run security   # govulncheck ./...
+mise run ci         # build + vet + test + test:race + cover
+mise run check      # ci + lint + security + docs:build + e2e
+```
+
+## Run real GitHub workflows locally with `act`
+
+Requires Docker; makes no GitHub writes and needs no secrets:
+
+```bash
+mise run ci:act                        # Go (ubuntu leg), quality, lint, security
+ACT_INCLUDE_DOCS=1 mise run ci:act     # also run the docs job
+mise run release:act-dry-run           # release workflow as a GoReleaser snapshot
+```
+
+<Mermaid
+  ariaLabel="The local act flow"
+  chart={`
+flowchart TB
+    IMG["scripts/act-image.sh builds agore-skill/act-runner:local from .github/act/Dockerfile — node 24 + build-essential, native arch, never pushed"] --> RUN["act reads .actrc: ubuntu-latest maps to the local image, pull disabled, rm always"]
+    RUN --> PAYLOAD{"which workflow?"}
+    PAYLOAD -- "ci.json (workflow_dispatch)" --> CI["Go job reduced to the ubuntu leg, then quality, lint, security"]
+    PAYLOAD -- "release-dry-run.json (dry_run true)" --> REL["GoReleaser snapshot: no release, no publish, no cosign, no OIDC"]
+    CI --> OPTIN["docs job runs only with ACT_INCLUDE_DOCS=1"]
+    CI --> ART["coverage upload skipped when env.ACT is set"]
+    REL --> CONT["artifacts stay inside the container, listed in the job log"]
+`}
+/>
+
+Files involved: `.actrc`, `.github/act/{Dockerfile,ci.json,release-dry-run.json}`, and `scripts/act-{image,ci,release-dry-run}.sh`. Key caveats: Go jobs pass `GOFLAGS=-buildvcs=false` because act's copy mode omits `.git` (`lint` uses `--bind` for `goreleaser check`), coverage upload is guarded with `if: ${{ !env.ACT }}`, and macOS/Windows matrix legs remain GitHub-only.
+
+## Land your first pull request
+
+<Callout>
+Never commit directly to `main`; branch protection requires a pull request. Do not create release tags (`vX.Y.Z` or `<skill>/vX.Y.Z`) during feature development.
+</Callout>
+
+<Steps>
+  <Step>
+    ### Create a feature branch
+
+    ```bash
+    git checkout -b fix/your-change
+    ```
+  </Step>
+  <Step>
+    ### Implement and add table-driven tests
+
+    Keep one concern per package (see [Architecture & Offline Determinism](./architecture.mdx)), never import `internal/cli` from domain packages, and keep total statement coverage at or above 90.0%.
+  </Step>
+  <Step>
+    ### Pass the full local gate
+
+    ```bash
+    mise run check
+    ```
+  </Step>
+  <Step>
+    ### Commit and open a PR
+
+    Use GoReleaser changelog prefixes (`feat:`, `fix:`, `docs:`, `test:`, `chore:` — `docs:`, `test:`, and `chore:` are filtered out of the CLI changelog), push your branch, and fill out `.github/PULL_REQUEST_TEMPLATE.md` against `main`.
+  </Step>
+</Steps>
+
+## Related
+
+- Codebase layout and injection model: [Architecture & Offline Determinism](./architecture.mdx)
+- Adding CLI commands or lint rules: [Extending Commands & Lint Rules](./extending.mdx)
+- Full `mise` task table, docs maintenance, and releases: [Maintainers Guide](./maintainers.mdx)

@@ -1,0 +1,115 @@
+---
+title: Architecture
+description: Repository structure, the nine internal packages, App dependency injection, and why agore-skill is offline-first and deterministic.
+---
+
+`agore-skill` has one entry point (`cmd/agore-skill/main.go`) and nine strictly layered `internal/` packages. All side effects sit behind `cli.App`, keeping domain packages pure, offline-first, and reproducible.
+
+## Repository & package layout
+
+<FileTree title="agore-skill">
+  <FileTree.Folder name="cmd/agore-skill" note="entry point: fang.Execute over the command tree">
+    <FileTree.File name="main.go" />
+    <FileTree.File name="main_test.go" />
+  </FileTree.Folder>
+  <FileTree.Folder name="internal" note="nine packages of the CLI">
+    <FileTree.Folder name="cli" note="six cobra commands + App dependency surface" />
+    <FileTree.Folder name="config" note="agore.yaml model, defaults, loader, validation" />
+    <FileTree.Folder name="workspace" note="skill discovery and git change filtering" />
+    <FileTree.Folder name="skill" note="SKILL.md parser + embedded scaffold templates" />
+    <FileTree.Folder name="filefilter" note="shared file funnel: dotfiles, dist/, .gitignore, skill.exclude" />
+    <FileTree.Folder name="inspect" note="token estimation, L1/L2/L3 analysis, reachability, version badge" />
+    <FileTree.Folder name="lint" note="ten deterministic rules, Diagnostic, and safe auto-fix" />
+    <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub & ClawHub publishers" />
+    <FileTree.Folder name="ui" note="lipgloss theme and terminal renderers" />
+  </FileTree.Folder>
+  <FileTree.Folder name="docs" note="Fumadocs documentation site" />
+  <FileTree.Folder name="scripts" note="coverage, e2e and act helper scripts" />
+  <FileTree.Folder name=".github" note="workflows, act environment, dependabot, templates" />
+  <FileTree.File name="mise.toml" note="pinned toolchain and task definitions" />
+  <FileTree.File name=".goreleaser.yaml" note="CLI binary release config" />
+</FileTree>
+
+## Dependency direction & data flow
+
+Dependencies flow strictly one way: `cli` orchestrates the domain packages and `ui`; no domain package imports `cli` or `ui`. `filefilter` is a leaf imported by both `inspect` and `release`, guaranteeing that what you inspect is what you publish.
+
+<Mermaid
+  ariaLabel="Package dependency graph"
+  chart={`
+flowchart TD
+    MAIN["cmd/agore-skill"] --> CLI["cli"]
+    CLI --> CONFIG["config"]
+    CLI --> WORKSPACE["workspace"]
+    CLI --> SKILL["skill"]
+    CLI --> INSPECT["inspect"]
+    CLI --> LINT["lint"]
+    CLI --> RELEASE["release"]
+    CLI --> UI["ui"]
+    WORKSPACE --> CONFIG
+    RELEASE --> SKILL
+    RELEASE --> LINT
+    RELEASE --> FILEFILTER["filefilter"]
+    INSPECT --> SKILL
+    INSPECT --> FILEFILTER
+    LINT --> SKILL
+    NOTE["dependency direction is one-way: domain packages never import cli or ui"] -.-> CLI
+    NOTE -.-> UI
+`}
+/>
+
+Tracing `agore-skill inspect --changed`:
+
+1. **Dispatch (`internal/cli`)**: Cobra parses flags; any returned error is rendered as an `ERROR` banner via `charmbracelet/fang` with exit code `1`.
+2. **Config (`internal/config`)**: loads `agore.yaml` or built-in defaults, tolerating unknown top-level domains and merging legacy `skill.release.exclude`.
+3. **Discovery (`internal/workspace`)**: expands `skill.paths` to directories directly containing `SKILL.md` (root first, then sorted), and filters `--changed` via `App.ChangedFiles` (`git diff --name-only <base>...HEAD` + `git status --porcelain`).
+4. **Parsing (`internal/skill`)**: splits frontmatter/body, extracts local references (`./` prefixes and trailing punctuation handled), and records unknown top-level frontmatter fields for `SPEC-001`.
+5. **Analysis (`internal/inspect` + `internal/filefilter`)**: filters files through the shared funnel, runs offline token estimation, performs cycle-safe BFS across `references/*.md`, detects binary files (NUL byte in first 512 bytes), and reads latest tag / unreleased commits.
+6. **Rendering (`internal/ui`)**: prints lipgloss panels or raw `--json`.
+
+## Package responsibilities
+
+| Package | Key files & ownership |
+| --- | --- |
+| `cmd/agore-skill` | `main.go` (builds `App`, executes via fang), `main_test.go` |
+| `internal/cli` | `root.go` (`App`, `NewRootCmdWithApp`, git/target helpers), `init.go`, `create.go`, `inspect.go`, `lint.go`, `eval.go`, `release.go`, `cli_test.go` |
+| `internal/config` | `config.go` (`Config` model, default filling, loader, publisher validation), `config_test.go` |
+| `internal/workspace` | `discover.go` (`Discover`, `Target`, deterministic ordering, `ChangedFiles`), `discover_test.go` |
+| `internal/skill` | `parser.go` (`Skill`, `Frontmatter`, reference extraction), `templates.go` + `templates/{minimal,progressive,scripted}/` (`go:embed` + `text/template` with safe `yaml` helper) |
+| `internal/filefilter` | `filefilter.go` (shared funnel: dotfiles / `dist/` / `agore.yaml` → `.gitignore` → exclude globs) |
+| `internal/inspect` | `analyzer.go` (`EstimateTokens`, `Analyze`/`AnalyzeWithOptions`, `Report`, `FileStat`, BFS reachability, binary detection, version badges) |
+| `internal/lint` | `linter.go` (`Diagnostic`, ordered engine), `rules.go` (ten rules & exact templates), `fix/` (byte-span and chmod repairs) |
+| `internal/release` | `tag.go` (`ParseReleaseTag`, `IsSemver`, `PreviousTag`, `ChangelogCommits`, `RepoSlug`), `bundle.go` (`BuildBundle`, zip/tar.gz/checksums/changelog), `github.go`, `clawhub.go`, `api.go` |
+| `internal/ui` | `theme.go` (lipgloss palette), `render.go` (`RenderReports`, `RenderLint`, `RenderEvalHint`) |
+
+## Testability & dependency injection (`cli.App`)
+
+Every effectful boundary is a field on `App` in `internal/cli/root.go`:
+
+| `App` field | Real effect replaced |
+| --- | --- |
+| `Out`, `ErrOut` | stdout / stderr writers |
+| `Getenv` | environment lookups (`GITHUB_TOKEN`, `CLAWHUB_TOKEN`) |
+| `LookPath` | `PATH` searches (`agore-eval`) |
+| `RunCommand` | child process execution (`eval`) |
+| `ChangedFiles` | `git diff --name-only <base>...HEAD` + `git status --porcelain` |
+| `DescribeTag` | `git tag --points-at HEAD` + `git describe --tags --exact-match HEAD` |
+| `WorkingTreeClean` | `git status --porcelain` |
+| `RemoteURL` | `git remote get-url origin` |
+| `PromptInit`, `PromptCreate` | `huh` interactive forms |
+| `PublishGitHub` | GitHub REST publisher |
+
+`NewApp()` wires real implementations; `cli_test.go` injects fakes to run full command suites hermetically in milliseconds without a TTY, network, or git fixtures.
+
+## Deterministic & offline-first design
+
+- **Embedded templates**: compiled into the binary with `go:embed`; `create` never touches the network.
+- **Pure-arithmetic token estimation**: ASCII at ¼ token, non-ASCII runes at `1.5`, trading exact tokenizer fidelity for zero dependencies and identical numbers everywhere.
+- **Stable discovery & pinned archive timestamps**: sorted skill lists and `1980-01-01 00:00:00 UTC` timestamps with preserved file modes yield byte-identical bundles and checksums.
+- **Fixed rule set**: ten pure built-in rules rather than dynamic plugins ensure lint output depends solely on the skill directory and config.
+- **Single network seam**: only non-snapshot `release` with upload publishers (`github`, `clawhub`) makes HTTPS requests.
+
+## Related
+
+- Extending commands and lint rules: [Extending Commands & Lint Rules](./extending.mdx)
+- Local test suite and coverage gate: [Local Dev, Testing & First Contribution](./dev-setup.mdx)

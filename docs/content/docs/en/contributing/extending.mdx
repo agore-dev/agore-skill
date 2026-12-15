@@ -1,0 +1,72 @@
+---
+title: Extending
+description: Implement a deterministic lint rule with optional safe auto-fix, or wire a new Cobra command into cli.App.
+---
+
+`agore-skill` keeps a deliberately tight surface of six core commands and ten lint rules. Adding either is a product decision first; once agreed, follow these implementation steps.
+
+## Add a lint rule
+
+### 1. Choose the ID and contract
+
+Use the existing prefixes (`SPEC-*`, `LAYOUT-*`, `TRIG-*`, `CTX-*`, `SEC-*`) with incrementing numbers, and pin down the severity (`Error` or `Warning`), exact trigger logic, and `%`-formatted message template.
+
+### 2. Implement in `internal/lint/rules.go`
+
+1. Rules run in fixed order (`SPEC-001` … `SEC-002`) and are skipped when listed in `skill.lint.ignore`.
+2. Derive diagnostics solely from `*skill.Skill`, `*inspect.Report`, and `config.LintConfig` — no extra I/O, timestamps, or randomness.
+3. Emit `lint.Diagnostic` with the rule ID, severity, affected file, and formatted message.
+
+### 3. Attach a safe auto-fix (optional)
+
+Attach a candidate repair from `internal/lint/fix` **only** when it is provably safe (preserves author intent and clears the rule on re-parse). There is no second confidence tier: every attached fix is applied by `--fix`.
+
+```go
+edit := fix.SpanEdit("SKILL.md", start, end, string(raw[start:end]), replacement)
+candidate := &fix.Fix{
+    Description: "Lowercase frontmatter name to match the directory",
+    Edits:       []fix.Edit{edit},
+}
+```
+
+Requirements for safe fixers:
+
+- Compute spans against `s.Raw`, never `s.Body` (which normalizes line endings and strips BOMs).
+- Locate YAML tokens via `fix.ParseFrontmatter` and `yaml.Node`, converting rune-based `yaml.Node.Column` using the package's byte helpers.
+- Skip flow-style mappings, quoted keys, and ambiguous multi-line scalars.
+- Post-check in memory: apply the edit, re-parse, and verify the rule clears before returning the candidate.
+- For `chmod` fixes, provide `add_mode` on regular, non-symlinked files inside the skill directory; never invent a shebang.
+- Keep decision logic in a narrow helper (e.g. `nameLowercaseCandidate`).
+
+### 4. Test & preserve template invariants
+
+In `internal/lint/rules_test.go`, add table-driven cases for: positive trigger, negative boundary, byte-exact message matching, `skill.lint.ignore`, and (if fixable) re-lint clean, idempotent second pass, risky-shape rejection, and CRLF/BOM/quote preservation. Confirm all three embedded templates stay at **0 errors and 0 warnings**:
+
+```bash
+mise run test
+mise run cover
+```
+
+### 5. Sync docs and run the gate
+
+Update [Lint Rules Reference](../reference/lint-rules.mdx) and [Lint, Budgets & CI Gates](../guides/lint-and-budgets.mdx) in both locales, then run `mise run check`.
+
+---
+
+## Add a CLI command
+
+### 1. Wire into `cli.App`
+
+1. Create `internal/cli/<name>.go` returning `*cobra.Command` from a builder taking `*App`.
+2. Register it in `NewRootCmdWithApp` in `internal/cli/root.go`.
+3. Route all side effects (`app.workdir()`, `app.configPath(cmd)`, `app.lookPath`, git helpers, writers) through `App` — never call `os.Getenv` or `exec.Command` directly.
+4. Return errors directly so `charmbracelet/fang` renders the `ERROR` banner and exits `1`.
+5. Keep commands zero-config (working without `agore.yaml`) unless policy strictly requires a config file.
+
+### 2. Add hermetic command tests
+
+In `internal/cli/cli_test.go`, test against a fake `App`: happy path, every error case with exact message matching, and error return paths.
+
+### 3. Sync docs, landing page, and demos
+
+Update [CLI Reference](../reference/cli.mdx) (both locales), `docs/app/[lang]/(home)/page.tsx`, and re-render VHS demos if help/output changed (see [Maintainers Guide](./maintainers.mdx#docs-site--vhs-demos)), then run `mise run check`.

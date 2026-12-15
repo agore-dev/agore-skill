@@ -1,0 +1,150 @@
+---
+title: Existing repos
+description: Add agore.yaml to an existing repository, configure multi-skill discovery, and run changed-only checks in monorepos.
+---
+
+Whether you are onboarding an existing single-skill repo or managing dozens of skills in one monorepo, `agore-skill` uses a single `skill.paths` model with no `mode` switch.
+
+## Initialize an existing repository
+
+From the repository root:
+
+```bash
+agore-skill init --yes
+```
+
+`init` writes `agore.yaml` next to your existing files using detected values:
+
+- **`project.name`**: current directory's base name.
+- **`project.repository`**: output of `git remote get-url origin` (empty if no `origin` remote exists).
+- **`workspace.base`**: defaults to `main`.
+- **`skill.paths`**: `["."]` if a root `SKILL.md` exists without `skills/`; `["skills/*"]` if `skills/` exists without a root `SKILL.md`; otherwise `[".", "skills/*"]`.
+
+`init` also ensures `.gitignore` contains `dist/` (creating it with `dist/` and `.DS_Store` when missing) and generates `.github/workflows/agore-skill.yml` (preserved silently if it already exists; pass `--no-ci` to skip). Without `--yes` in a TTY, an interactive form lets you edit the detected values; outside a TTY, pass `--yes` or the command exits `1`.
+
+### If `agore.yaml` already exists
+
+`init` refuses to overwrite an existing config and exits `1`:
+
+<Terminal title="agore-skill init" tone="error">
+  <TerminalLine type="output" tone="error">ERROR</TerminalLine>
+  <TerminalLine type="output" tone="error">Agore.yaml already exists (use --force to overwrite).</TerminalLine>
+</Terminal>
+
+Pass `--force` to regenerate `agore.yaml` and the generated workflow with fresh defaults (copy out any custom budgets, excludes, or publishers first):
+
+```bash
+agore-skill init --yes --force
+```
+
+### Use a different base branch
+
+If your trunk branch is not `main`, set `workspace.base` in `agore.yaml`:
+
+```yaml
+# agore.yaml
+workspace:
+  base: trunk
+```
+
+## Monorepo discovery
+
+Even without an `agore.yaml`, `agore-skill` scans two patterns:
+
+```yaml
+# agore.yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+```
+
+Any matching directory that **directly contains a `SKILL.md` or `skill.md`** (`SKILL.md` wins when both exist) is discovered as a skill:
+
+<FileTree title="repo">
+  <FileTree.File name="SKILL.md" note="the root itself is a skill (RelPath '.')" />
+  <FileTree.Folder name="skills">
+    <FileTree.Folder name="alpha" note="skills/alpha">
+      <FileTree.File name="SKILL.md" />
+    </FileTree.Folder>
+    <FileTree.Folder name="beta" note="skills/beta">
+      <FileTree.File name="SKILL.md" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+</FileTree>
+
+Key behaviors:
+
+- Only a direct entry-file child (`SKILL.md` or `skill.md`) counts; unmatched globs (such as an empty `skills/` directory) are not errors.
+- When the root itself is a skill, it always sorts first, followed by remaining skills in alphabetical order by relative path.
+
+<Mermaid
+  ariaLabel="Skill discovery and changed-only filtering"
+  chart={`
+flowchart TD
+    subgraph paths["skill.paths — no mode field"]
+        P1["pattern: ."]
+        P2["pattern: skills/*"]
+    end
+    P1 --> R{"repo root has a direct SKILL.md?"}
+    P2 --> M["expand glob to directories"]
+    M --> D{"directory has a direct SKILL.md?"}
+    R -- yes --> S1["root skill, RelPath = . — sorts first"]
+    D -- yes --> S2["skill, e.g. skills/alpha"]
+    S1 --> SET["discovered skills in deterministic order"]
+    S2 --> SET
+    SET --> CMD["inspect / lint"]
+    CMD -->|--changed| GIT["git diff --name-only base...HEAD + git status --porcelain"]
+    GIT --> KEEP["keep skills containing a changed file; root skill survives any change"]
+`}
+/>
+
+### Custom layouts and `LAYOUT-001`
+
+Adjust `skill.paths` in `agore.yaml` to match your directory structure (for example `agents/*`):
+
+```yaml
+# agore.yaml
+skill:
+  paths:
+    - "."
+    - "agents/*"
+```
+
+Keep skills at the root (`.`) or exactly one parent level down (`<dir>/<skill-name>`). Nesting deeper (`team/skills/alpha/`) breaks skills.sh discovery and fails `LAYOUT-001`:
+
+<Terminal title="agore-skill lint" tone="error">
+  <TerminalLine type="output" tone="error">skill directory "team/skills/alpha" is nested too deeply for skills.sh</TerminalLine>
+  <TerminalLine type="output" tone="error">discovery (use root or skills/&#60;name&#62;)</TerminalLine>
+</Terminal>
+
+## Target skills and run `--changed`
+
+Pass explicit targets by name, directory path, or `SKILL.md` path:
+
+```bash
+agore-skill inspect alpha
+agore-skill inspect skills/alpha
+agore-skill inspect skills/alpha/SKILL.md
+agore-skill inspect alpha beta
+```
+
+Targets resolve first against discovered skills, then fall back to any filesystem directory containing a `SKILL.md` or `skill.md` (and explicit directories without an entry file are still accepted by `lint` so it can report `SPEC-001`). If neither matches:
+
+<Terminal title="agore-skill inspect nope" tone="error">
+  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md or skill.md).</TerminalLine>
+</Terminal>
+
+For PR checks in a monorepo, use `--changed`:
+
+```bash
+agore-skill lint --strict --changed
+agore-skill inspect --changed
+```
+
+`--changed` merges `git diff --name-only <workspace.base>...HEAD` with `git status --porcelain` (staged, unstaged, and untracked files; renames counted at their destination), so uncommitted local edits are picked up immediately. A repository without commits or without the base branch fails with `cannot compute changed skills from main...HEAD: ...`.
+
+## Related
+
+- All config fields and defaults: [agore.yaml Reference](../reference/config.mdx)
+- Why there is no `mode` field: [Context Disclosure & Zero-Config Discovery](../concepts/context-and-discovery.mdx)

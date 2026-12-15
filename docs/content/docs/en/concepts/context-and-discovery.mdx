@@ -1,0 +1,69 @@
+---
+title: Context & discovery
+description: How the L1/L2/L3 progressive disclosure budget model and a single skill.paths list replace repo mode flags.
+---
+
+Two abstractions keep `agore-skill` simple and predictable: a three-tier model for Agent Skill context costs, and a single glob list that handles both single-skill repos and monorepos without a `mode` switch.
+
+## L1 / L2 / L3 progressive disclosure
+
+A skill's context cost is paid in stages:
+
+<Mermaid
+  ariaLabel="The three disclosure levels and their budgets"
+  chart={`
+flowchart TB
+    AGENT["agent lists available skills"] --> L1["L1 — Metadata: name + description, budget 120 tokens (CTX-001)"]
+    L1 -- "skill applies — always paid" --> L2["L2 — Body of SKILL.md, budget 2500 tokens + 300 lines"]
+    L2 -- "agent goes deeper — paid only when read" --> L3["L3 — references/, scripts/, assets/; no hard budget, orphan check CTX-003"]
+    L1 -. "warning when exceeded" .-> CTX["lint CTX-001"]
+    L2 -. "warning when exceeded" .-> CTX
+`}
+/>
+
+- **L1 (Metadata)**: frontmatter `name` and `description`. Paid whenever an agent lists available skills, so it has the tightest default budget (`120` tokens).
+- **L2 (Body)**: Markdown body of `SKILL.md`. Paid when the skill is activated; defaults to `2500` tokens and `300` lines.
+- **L3 (Progressive disclosure)**: files under `references/`, `scripts/`, and `assets/`, loaded only when the agent follows a link or runs a script.
+
+### Why budgets warn instead of error
+
+`CTX-001` is a `Warning` because context cost is project policy, not a syntax failure. Teams tune `skill.lint.budgets` in `agore.yaml` and decide with `--strict` whether warnings block CI — while ensuring L1 never grows silently.
+
+### Why token estimation is pure arithmetic
+
+`inspect` and `CTX-001` use one deterministic offline estimator: `(asciiBytes + 3) / 4` for ASCII bytes and `1.5` tokens per non-ASCII rune (minimum `1` for non-empty text). No tokenizer downloads or model dependencies are needed; treat the numbers as stable relative indicators across commits and machines.
+
+### Transitive reachability, dead links, and orphans
+
+Starting from Markdown links and explicit `references/`, `scripts/`, and `assets/` mentions in `SKILL.md` (accepting `./` prefixes and stripping trailing punctuation), `inspect` walks `references/*.md` breadth-first (cycle-safe):
+
+- **Dead references (`CTX-002`, Error)**: any reachable path that does not exist fails lint.
+- **Orphans (`CTX-003`, Warning)**: files under `references/` or `scripts/` never reachable from `SKILL.md` (`assets/` is exempt).
+
+## Zero-config discovery: why there is no `mode` field
+
+Instead of asking you to declare `single` vs. `monorepo`, discovery uses one list of repo-relative globs:
+
+```yaml
+# agore.yaml
+skill:
+  paths:
+    - "."
+    - "skills/*"
+```
+
+Any matching directory that **directly contains `SKILL.md` or `skill.md`** (`SKILL.md` wins when both exist) is a skill:
+
+- Single-skill repos put `SKILL.md` at `.`.
+- Monorepos put skills under `skills/<name>/`.
+- Hybrid repos can have both (the root skill always sorts first).
+
+Directories without either entry file are skipped during default discovery, so `skills/*` does not turn unrelated directories into errors. An explicitly targeted directory without an entry file is still linted and reports `SPEC-001`.
+
+The default `[".", "skills/*"]` matches the one-level nesting that skills.sh discovers, and `LAYOUT-001` enforces the same boundary from the lint side. Because discovery always produces a slice of targets, `inspect`, `lint`, and `release` work identically across repo shapes — and every command except `release` runs zero-config when `agore.yaml` is absent.
+
+## Related
+
+- Reading budget panels and CI gates: [Lint, Budgets & CI Gates](../guides/lint-and-budgets.mdx)
+- Monorepo setup and `--changed`: [Existing Repos & Monorepos](../guides/existing-repo.mdx)
+- Full config schema: [agore.yaml Reference](../reference/config.mdx)

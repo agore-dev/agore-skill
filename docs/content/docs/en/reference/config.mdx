@@ -1,0 +1,116 @@
+---
+title: agore.yaml
+description: Every configuration field in agore.yaml with types, defaults, and loader tolerance rules.
+---
+
+## Location and loading
+
+By default `agore-skill` reads `agore.yaml` from the working directory (override with `--config`):
+
+- **Missing file is allowed**: built-in defaults apply, so `init`, `create`, `inspect`, and `lint` work zero-config. Only `release` requires `agore.yaml`.
+- **Missing fields use defaults**: omitted nested fields (such as `skill.lint.budgets`) fall back to their defaults.
+- **Unknown keys are tolerated**: sibling domains (e.g. `eval:`) and unknown nested keys are silently ignored.
+- **Strict validation**: only YAML syntax errors (`parse config <path>: ...`) and unsupported `skill.release.publishers[].type` values abort loading.
+
+## Full example
+
+```yaml
+# agore.yaml
+version: 1
+
+project:
+  name: my-skills
+  repository: https://github.com/agore-dev/my-skills
+
+workspace:
+  base: main
+
+skill:
+  paths:
+    - "."
+    - "skills/*"
+
+  exclude:
+    - "evals/**"
+    - "tests/**"
+    - "**/*_test.*"
+
+  lint:
+    strict: false
+    ignore: []
+    budgets:
+      description_max_tokens: 120
+      body_max_tokens: 2500
+      body_max_lines: 300
+
+  release:
+    publishers:
+      - type: bundle
+      - type: github
+      # Opt in to the ClawHub registry (HTTPS with CLAWHUB_TOKEN):
+      # - type: clawhub
+      #   slug: my-skill   # optional registry slug override
+```
+
+## Field reference
+
+### Root
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `version` | `int` | `1` | Config schema version. |
+| `project` | `object` | — | Project identity. |
+| `workspace` | `object` | — | Git workspace settings. |
+| `skill` | `object` | — | Skill lifecycle sub-domain. |
+
+### `project`
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | `string` | `""` | Project name. Filled from directory name by `init`; last-resort fallback for the release repo slug. |
+| `repository` | `string` | `""` | Repository URL. First source of the release repo slug; detected from `git remote get-url origin` by `init`. |
+
+### `workspace`
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `base` | `string` | `"main"` | Base branch for `--changed` diffs (`git diff <base>...HEAD`, plus uncommitted working-tree changes). |
+
+### `skill`
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `paths` | `[]string` | `[".", "skills/*"]` | Repo-relative globs discovering directories that directly contain `SKILL.md` or `skill.md` (`SKILL.md` wins when both exist). Also sets `create` placement (`skills/<name>` when `skills/*` is present). |
+| `exclude` | `[]string` | `["evals/**", "tests/**", "**/*_test.*"]` | Skill-relative exclude globs applied uniformly across `inspect`, `lint`, and `release`. See [Exclude globs](./release-format.mdx#exclude-globs). |
+| `lint` | `object` | see below | Lint policy and context budgets. |
+| `release` | `object` | see below | Release publishers and legacy exclude alias. |
+
+### `skill.lint`
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `strict` | `bool` | `false` | Treat warnings as failures (`--strict` forces this on). |
+| `ignore` | `[]string` | `[]` | Rule IDs to skip globally (e.g. `["TRIG-001", "CTX-003"]`). |
+| `budgets` | `object` | see below | Context budgets used by `CTX-001` and `inspect` bars. |
+
+### `skill.lint.budgets`
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `description_max_tokens` | `int` | `120` | Maximum L1 tokens (`name` + `description`). |
+| `body_max_tokens` | `int` | `2500` | Maximum L2 `SKILL.md` body tokens. |
+| `body_max_lines` | `int` | `300` | Maximum L2 `SKILL.md` body lines. |
+
+Any budget `<= 0` is treated as absent and replaced by its default.
+
+### `skill.release`
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `exclude` | `[]string` | `nil` (legacy alias of `skill.exclude`) | **Legacy.** Promoted to `skill.exclude` when `skill.exclude` is absent; merged and deduped when both are set. New configs should use `skill.exclude`. |
+| `publishers` | `[]object` | `[{type: bundle}, {type: github}]` | Ordered publisher list. Allowed types: `bundle`, `github`, `clawhub` (invalid values fail with `unsupported publisher type "<t>" (allowed: bundle, github, clawhub)`). Optional `slug` overrides the ClawHub registry slug. Both upload publishers use pure HTTPS (`GITHUB_TOKEN` / `CLAWHUB_TOKEN`; 4MB cap on ClawHub). |
+
+## Related
+
+- How `paths` works for single-repo and monorepo layouts: [Context Disclosure & Zero-Config Discovery](../concepts/context-and-discovery.mdx)
+- Shared file exclusion funnel: [Release Format Reference](./release-format.mdx#the-file-funnel)

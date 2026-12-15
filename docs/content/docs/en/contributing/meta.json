@@ -1,0 +1,11 @@
+{
+  "title": "Contributing",
+  "icon": "GitPullRequest",
+  "defaultOpen": false,
+  "pages": [
+    "dev-setup",
+    "architecture",
+    "extending",
+    "maintainers"
+  ]
+}

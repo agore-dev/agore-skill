@@ -1,0 +1,32 @@
+---
+title: 工具边界
+description: 为什么 agore-skill 与 skills.sh / npx skills 保持严格正交，以及 agore-eval 为什么以独立二进制透传接入。
+---
+
+Agent Skill 生态天然分为生产端与消费端两半，`agore-skill` 只做生产端，绝不越界。
+
+## 明确的分工边界
+
+- **消费端（例如 skills.sh 与 `npx skills add`）**：运行在使用者机器上，关注目录检索、跨源拉取与安装到不同 Agent 的本地路径。消费端需要宽容解析、广度覆盖。
+- **生产端（`agore-skill`）**：运行在 Skill 作者的仓库与 CI 中，关注脚手架生成、上下文预算、确定性 Lint 门禁、可复现打包与版本发布。生产端需要严格约束与硬门禁。
+
+## 为什么保持严格正交
+
+两端的优化目标正好相反。如果把生产端与消费端揉进同一个工具，每一条严格 Lint 规则都会演变成“会不会影响历史 Skill 安装”的兼容性包袱，而每一个安装特性又会反过来污染发版流程。保持解耦，两边才能在各自职责内做到纯粹。
+
+这条边界直接体现在实现细节中：
+
+- `agore-skill` 从不安装 Skill，`npx skills` 也从不负责 Lint 或打包发版。
+- 两者之间**唯一**的衔接点是单向的：`agore-skill release` 在自动生成的 Changelog 顶部输出消费端可直接执行的安装命令 `npx skills add <owner>/<repo>@<tag> --skill <skill>`。
+- `LAYOUT-001` 规则按消费端能够识别的目录层级（根目录或一层子目录）做前置校验，让通过生产端门禁的 Skill 天然可被消费端发现，无需两个工具在运行时互相调用。
+
+## 为什么评测拆分为独立的 `agore-eval`
+
+评测既不属于静态生产构建，也不属于本地安装，而是需要驱动模型、执行断言与记录轨迹的独立领域。
+
+因此 `agore-skill eval` 只是一个零解析的透传入口，用于在生命周期流水线中预留评测位置，实际能力交由独立发版的 [`agore-eval`](https://eval.agore.dev) 承担。这样 `agore-skill` 保持轻量、离线与零运行时依赖，而 `agore-eval` 可以按自己的节奏快速迭代。
+
+## 相关阅读
+
+- Changelog 与消费端安装命令生成规范：[Tag 格式、归档结构与 Changelog](../reference/release-format.mdx)
+- 评测透传用法：[搭配 agore-eval 做评测](../guides/eval.mdx)

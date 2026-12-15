@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ChevronRight, Languages } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { AgoreIcon } from '@/components/ui/agore-mark';
 import { DotPattern } from '@/components/ui/dot-pattern';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'agore-skill — Agent Skill lifecycle manager',
+  title: 'agore-skill — Ship Agent Skills like software',
   description:
-    'agore-skill initializes, scaffolds, inspects, lints, evaluates and releases Agent Skills. Choose your documentation language.',
+    'One CLI for the Agent Skill lifecycle: init, scaffold, inspect, lint, evaluate, and release with independent git tags. Choose your documentation language.',
   alternates: {
     canonical: '/',
     languages: {
@@ -24,7 +25,7 @@ const locales = [
     name: 'English',
     nativeName: 'English',
     description:
-      'Initialize, scaffold, inspect, lint, evaluate and release Agent Skills — with independent git tags and an untouched SKILL.md.',
+      'Init, scaffold, inspect, lint, evaluate, and release Agent Skills with independent git tags and an untouched SKILL.md.',
     cta: 'Read the docs',
   },
   {
@@ -32,7 +33,7 @@ const locales = [
     name: 'Chinese',
     nativeName: '简体中文',
     description:
-      '初始化、脚手架、上下文透视、静态检查、评测挂载与独立版本发布——版本由独立 Git 标签驱动，SKILL.md 永不被修改。',
+      '一个 CLI 覆盖 Agent Skill 的初始化、脚手架、上下文检查、Lint、评测透传与独立 Git Tag 发布，全程不改写 SKILL.md。',
     cta: '阅读文档',
   },
 ];
@@ -43,16 +44,21 @@ export default function LanguageChooserPage() {
       <DotPattern className="[mask-image:radial-gradient(420px_circle_at_center,white,transparent)]" />
       <div className="relative z-10 flex w-full max-w-3xl flex-col items-center gap-10 text-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="flex size-12 items-center justify-center rounded-xl border bg-background shadow-sm">
-            <Languages className="size-6 text-muted-foreground" />
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            agore-skill
+          <h1 className="inline-flex items-center gap-3">
+            <AgoreIcon className="size-9" />
+            <span className="inline-flex items-center gap-3">
+              <span className="text-3xl leading-none font-semibold tracking-[-0.045em] -translate-y-px md:text-4xl">
+                agore
+              </span>
+              <span aria-hidden className="h-5 w-px bg-foreground/20" />
+              <span className="text-sm leading-none font-bold tracking-[0.2em] text-brand-mint translate-y-px md:text-base">
+                SKILL
+              </span>
+            </span>
           </h1>
           <p className="max-w-xl text-balance text-muted-foreground">
-            The production-side lifecycle manager for Agent Skills. Choose a
-            language for the documentation — every URL carries its locale, so
-            links stay stable and shareable.
+            Ship Agent Skills like software. Choose a documentation language
+            below — every URL keeps its locale prefix so links stay shareable.
           </p>
         </div>
         <div className="grid w-full gap-4 sm:grid-cols-2">
@@ -91,12 +97,21 @@ export default function LanguageChooserPage() {
           </a>
           <span aria-hidden>·</span>
           <a
-            href="https://skills.sh"
+            href="https://agore.dev/en"
             target="_blank"
             rel="noreferrer"
             className="hover:text-foreground"
           >
-            skills.sh
+            agore.dev ↗
+          </a>
+          <span aria-hidden>·</span>
+          <a
+            href="https://eval.agore.dev/en"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-foreground"
+          >
+            agore-eval ↗
           </a>
         </div>
       </div>

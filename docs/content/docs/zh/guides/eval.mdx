@@ -1,0 +1,44 @@
+---
+title: 接入评测
+description: 通过 agore-skill eval 透传调用独立安装的 agore-eval 评测引擎，并了解未安装时的零失败约定。
+---
+
+`agore-skill` 专注于 Skill 生产端生命周期，本身不包含评测逻辑。`agore-skill eval` 是一个极简透传入口，负责在你的 `PATH` 中查找并调用独立分发的 [`agore-eval`](https://eval.agore.dev)。
+
+## 安装 `agore-eval`
+
+评测引擎单独安装、独立升级，与 `agore-skill` 版本完全解耦：
+
+```bash
+brew install agore-dev/tap/agore-eval
+```
+
+## 透传机制与使用方式
+
+调用 `agore-skill eval` 时，跟在 `eval` 后面的**所有参数**会原封不动地交给 `agore-eval`，同时继承当前终端的 `stdin`、`stdout` 和 `stderr`：
+
+```bash
+agore-skill eval run --skill demo-skill --dataset evals/basic.yaml
+agore-skill eval -- --json some-arg
+```
+
+注意两条契约细节：
+
+- **`eval` 关闭了自身的参数解析**：`--config`、`--verbose`、`--json` 等任何选项都不会被 `agore-skill` 拦截，全部直达 `agore-eval`。
+- **失败透传**：当 `agore-eval` 以非零状态码退出时，`agore-skill eval` 会返回 `agore-eval failed: <err>` 并以非零码退出。
+
+## 未安装 `agore-eval` 时的行为
+
+如果在 `PATH` 中找不到 `agore-eval`，`agore-skill eval` 会打印一条提示信息并以**退出码 `0`** 结束：
+
+<Terminal title="agore-skill eval" tone="muted">
+  <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
+</Terminal>
+
+这是一个刻意设计：由 `agore-skill init` 生成的默认 CI 工作流会固定执行 `agore-skill eval`，未接入评测引擎的仓库不会因此卡死流水线。如果你的 CI 必须强制运行评测，请在流水线中显式断言引擎存在，例如先执行 `command -v agore-eval`。
+
+## 相关阅读
+
+- `eval` 命令速查：[CLI 命令参考](../reference/cli.mdx#eval)
+- 为什么把评测拆成独立二进制：[生产端与消费端边界](../concepts/boundary.mdx)
+- 完整评测指南：[agore-eval 官方文档](https://eval.agore.dev)

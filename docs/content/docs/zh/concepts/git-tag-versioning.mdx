@@ -1,0 +1,40 @@
+---
+title: Git Tag 版本
+description: 为什么 agore-skill 将独立 Git Tag 作为唯一版本真相来源，并且从不改写 SKILL.md。
+---
+
+很多发版工具会把版本号写回源码清单里，再顺手生成一个 bump 提交。`agore-skill` 刻意不做任何这类改动：一个 Skill 的版本号只存在于唯一一处，即独立的 Git Tag `<skill>/vX.Y.Z`。
+
+<Mermaid
+  ariaLabel="Skill 版本号的唯一真相来源与流向"
+  chart={`
+flowchart LR
+    TAG["git tag alpha/v1.4.0（唯一版本来源）"] --> REL["agore-skill release"]
+    REL -- "只读不写" --> SKILL["SKILL.md 保持原样"]
+    REL --> ART["版本号仅写入产物文件名与 Changelog 标题"]
+    ART -- "消费端按同一 Tag 安装" --> CON["npx skills add owner/repo@alpha/v1.4.0"]
+    TAG -- "按 Skill 独立演进" --> TAG2["git tag beta/v0.3.1"]
+`}
+/>
+
+## 这样设计带来什么收益
+
+- **`SKILL.md` 保持纯净**：`SKILL.md` 是 Agent 与消费端工具直接读取的入口文件。如果发版流程往 frontmatter 里回写版本号，每次发版都会弄脏工作区或产生额外提交，导致消费者读到的内容与作者评审过的源码不一致。`agore-skill` 在全生命周期内（包括打包与发布）从不向 Skill 目录写入任何字节，E2E 测试还会对 `SKILL.md` 做发布前后哈希校验来守住这条红线。
+- **多 Skill 独立演进**：同一个 Monorepo 里的 `alpha` 和 `beta` 可以按各自节奏发版，`alpha/v1.4.0` 与 `beta/v0.3.1` 互不干扰。这也是为什么无前缀的 `vX.Y.Z` 只允许用于单 Skill 仓库：在多 Skill 仓库里它存在歧义，CLI 会直接拒绝。
+- **产物可复现**：版本号只出现在归档文件名（`demo-skill_v1.2.0.zip`）与 Changelog 标题中，不污染 Skill 内部文件；叠加固定的归档时间戳，同一提交重复打包得到的字节流与 SHA-256 完全一致。
+- **发布即安装**：自动生成的 Changelog 安装命令 `npx skills add <owner>/<repo>@<tag> --skill <skill>` 直接锁定本次发布的精确 Tag，没有中间层漂移。
+- **两套 Tag 命名空间互不冲突**：在 `agore-skill` 自身仓库中，CLI 二进制发布使用 `vX.Y.Z`（由 GoReleaser 监听 `v*` 触发），Skill 发布使用 `<skill>/vX.Y.Z`，两个命名空间天然隔离。
+
+## 这份严格性需要付出什么代价
+
+正式发布要求两点：`HEAD` 上必须存在精确版本 Tag，且工作区必须干净。CLI 不会去猜测“历史上的最新 Tag”，无论通过 `--tag`、CI 的 `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`、还是 `git tag --points-at HEAD` 解析，都要求精确指向 `HEAD`。这份摩擦是有意设计的，它让一个 Tag 严格对应一份确切的提交快照。
+
+同时，我们在两个地方降低了日常开发成本：
+
+- **本地演练免打 Tag**：使用 `agore-skill release --snapshot` 即可在不打 Tag、不清理工作区的前提下完整演练打包与校验。
+- **中间态清晰可见**：`agore-skill inspect` 会直接展示每个 Skill 的发布状态徽章（`[unreleased]`、`[v1.2.0]` 或 `[v1.2.0 · +N unreleased]`），JSON 报告中也会输出 `latest_version` 与 `unreleased_commits`，未发版的改动一目了然。
+
+## 相关阅读
+
+- Tag 语法与解析优先级：[Tag 格式、归档结构与 Changelog](../reference/release-format.mdx)
+- 完整发布操作步骤：[打包与发布](../guides/release.mdx)

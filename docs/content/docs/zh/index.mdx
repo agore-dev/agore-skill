@@ -1,35 +1,70 @@
 ---
-title: 文档
-description: 一个文档站点，两类读者，先选择用户文档或贡献者文档，再选择符合你需求的 Diátaxis 象限。
+title: 概览
+description: agore-skill 是 Agent Skill 的生产端命令行工具，覆盖初始化、脚手架生成、上下文检查、Lint 门禁、评测透传与基于独立 Git Tag 的打包发布。
 ---
 
-`agore-skill` 是 Agore 生态中 Agent Skill 的**生产端生命周期管理器**：初始化仓库、以脚手架生成新 Skill、展示每个 Skill 的上下文开销、执行确定性的 lint 规则，并用相互独立的 git tag 发布。它与 `npx skills`（skills.sh）这类安装 Skill 的消费端工具严格正交，这个 CLI 只负责构建和交付 Skill。
+`agore-skill` 是面向 Agent Skill 生产阶段的命令行工具（CLI），帮你像管理软件一样开发、检查并发布 Skill。它只负责生产端工作流，与消费端的安装工具（例如 `npx skills add`）严格正交。
 
-## 两类读者，一个站点
+## 两条核心不变式
 
-全站只有两个顶层板块，每个页面都属于其中之一：
+1. **版本只存在于独立 Git Tag**：每个 Skill 使用 `<skill>/vX.Y.Z` 格式的 Git Tag 管理版本（单 Skill 仓库也兼容 `vX.Y.Z`）。`agore-skill` 在任何阶段都不会向 `SKILL.md` 写入版本号，也不产生版本提交。
+2. **检查即发布，离线确定性**：`inspect`、`lint` 与 `release` 共用同一套文件过滤管道（自动跳过隐藏路径、`dist/`、`agore.yaml`、`.gitignore` 匹配项和 `skill.exclude`）。离线 Token 估算、确定性排序与固定归档时间戳保证了同一份源码在任何机器上都能得出一致的检查结果与字节级一致的产物。
 
-| 板块                 | 你来这里是为了…                                                     | 从这里开始                        |
-| -------------------- | -------------------------------------------------------------------- | --------------------------------- |
-| **用户文档**         | 在自己的 Skill 上使用这个 CLI：安装、脚手架生成、lint、inspect、发布。 | [用户文档](./user/index.mdx)      |
-| **贡献者文档**       | 开发 CLI 本身、它的 CI、文档站点或发布流程。                          | [贡献者文档](./contributor/index.mdx) |
+## 6 个命令速览
 
-判断标准很简单：要发布的是 *Skill*，你是用户。要发布的是*对 `agore-skill` 的修改*，你是贡献者。
+| 命令 | 用途 |
+| --- | --- |
+| `agore-skill init` | 生成 `agore.yaml`、`.gitignore` 以及 `.github/workflows/agore-skill.yml` CI 工作流 |
+| `agore-skill create [name]` | 基于内置模板（`minimal` / `progressive` / `scripted`）生成 Skill 目录 |
+| `agore-skill inspect [target...]` | 量化 L1 / L2 / L3 上下文开销，定位失效引用与孤立文件 |
+| `agore-skill lint [target...]` | 运行 10 条确定性静态规则，支持 `--strict`、`--fix`、`--json` 与 `--sarif` |
+| `agore-skill eval [args...]` | 将参数原样透传给独立安装的 `agore-eval` 评测引擎 |
+| `agore-skill release` | 运行 Lint 门禁、生成 `zip` / `tar.gz` / 校验和 / Changelog，并发布到 GitHub 或 ClawHub |
 
-## 四个象限
+<Mermaid
+  ariaLabel="agore-skill 的六个核心命令与生命周期"
+  chart={`
+flowchart LR
+    I["init：写入 agore.yaml 与 CI"] --> C["create：生成 Skill 骨架"]
+    C --> INS["inspect：统计上下文预算"]
+    C --> L["lint：10 条静态规则检查"]
+    L --> E["eval：透传给 agore-eval"]
+    INS --> REL["release：Tag + Lint 门禁 + 打包发布"]
+    L --> REL
+`}
+/>
 
-每个板块都按 [Diátaxis](https://diataxis.fr) 体系组织。页面顶部的切换器在两个板块之间移动，侧边栏在每个板块内部按同样的四个象限分组：
+## 下一步
 
-| 象限         | 它回答的问题                          | 在以下情况从这里开始             |
-| ------------ | -------------------------------------- | --------------------------------- |
-| 教程         | 我如何一步步学会它？                   | 你是新手，想要一份引导式课程。    |
-| 操作指南     | 我如何完成这件具体的事？               | 你已了解基础，有明确的目标。      |
-| 参考         | 这个命令/字段/规则究竟是什么意思？     | 你在工作中需要一个精确的事实。    |
-| 说明         | 它为什么这样设计？                     | 你想理解其背后的设计考量。        |
-
-## 先去哪里
-
-- 还没有安装？[安装并构建 CLI](./user/tutorials/installation.mdx) 涵盖前置条件与安装。
-- 想要五分钟的引导之旅，从空目录一路走到快照发布？[你的第一个 Skill 全流程](./user/tutorials/first-skill.mdx)。
-- 准备*在这个仓库上*开发？[开发环境搭建](./contributor/tutorials/development-setup.mdx)。
-- 好奇这个站点为什么这样组织？[关于文档信息架构](./contributor/explanation/docs-information-architecture.mdx)。
+<Cards>
+  <Card
+    title="快速开始"
+    description="安装 CLI，5 分钟内从空目录走到快照发布。"
+    href="./quickstart.mdx"
+  />
+  <Card
+    title="CLI 命令参考"
+    description="查阅全部 6 个命令的完整参数、默认值、退出码与 Shell 自动补全。"
+    href="./reference/cli.mdx"
+  />
+  <Card
+    title="上下文预算、Lint 与 CI 门禁"
+    description="读懂 L1/L2/L3 面板，接入 PR 门禁与 GitHub SARIF 代码扫描。"
+    href="./guides/lint-and-budgets.mdx"
+  />
+  <Card
+    title="打包与发布"
+    description="用独立 Git Tag 打包归档，并发布到 GitHub Releases 或 ClawHub。"
+    href="./guides/release.mdx"
+  />
+  <Card
+    title="agore.yaml 配置参考"
+    description="查看每个配置字段的类型、默认值与容错规则。"
+    href="./reference/config.mdx"
+  />
+  <Card
+    title="参与贡献"
+    description="搭建本地开发环境、运行覆盖率与 E2E 测试，或扩展 CLI 与 Lint 规则。"
+    href="./contributing/dev-setup.mdx"
+  />
+</Cards>

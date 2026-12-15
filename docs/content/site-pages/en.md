@@ -4,9 +4,9 @@
 
 ## Start here
 
-- [User docs](https://skill.agore.dev/en/docs/user.md): install the CLI, scaffold a skill, lint it, evaluate it and cut a release.
-- [Contributor docs](https://skill.agore.dev/en/docs/contributor.md): develop the CLI, its CI, its docs site and its release process.
-- [CLI reference](https://skill.agore.dev/en/docs/user/reference/cli.md): every command, flag, exit code and output.
+- [Quickstart](https://skill.agore.dev/en/docs/quickstart.md): install the CLI and take your first Skill from `init` to a snapshot release in five minutes.
+- [Documentation](https://skill.agore.dev/en/docs.md): overview, core guides, references, design concepts and contributing docs.
+- [CLI reference](https://skill.agore.dev/en/docs/reference/cli.md): all six commands, flags, exit codes and shell completion.
 - [中文文档](https://skill.agore.dev/zh.md)
 
 ## For agents

@@ -1,0 +1,28 @@
+---
+title: Scope boundary
+description: Why agore-skill stays strictly orthogonal to skills.sh / npx skills, and why evaluation delegates to agore-eval.
+---
+
+The Agent Skills ecosystem has two halves, and `agore-skill` owns strictly one of them.
+
+## Two separate responsibilities
+
+- **Consumption (`skills.sh`, `npx skills add`)**: runs on the end user's machine, optimizing for catalog discovery, broad compatibility, and tolerant installation.
+- **Production (`agore-skill`)**: runs in the author's repository and CI, optimizing for deterministic lint gates, context budgets, reproducible bundles, and clean tag-based releases.
+
+## Why the boundary stays strict
+
+Combining both concerns turns every strict lint rule into an install-compatibility debate and leaks installation state into release pipelines. Keeping them orthogonal lets each tool stay sharp:
+
+- `agore-skill` never installs skills; `npx skills` never lints or releases them.
+- The single coupling point is one-directional: `agore-skill release` emits the exact `npx skills add <owner>/<repo>@<tag> --skill <skill>` command at the top of each generated changelog.
+- `LAYOUT-001` enforces the directory depth that consumption tools discover (root or one level down), aligning both ecosystems without runtime coupling.
+
+## Why evaluation lives in `agore-eval`
+
+Evaluation is a third concern — running models, grading outputs, and tracking regressions. Keeping `agore-skill eval` as a pure passthrough to the separately distributed [`agore-eval`](https://eval.agore.dev) binary reserves a first-class slot in the lifecycle while keeping `agore-skill` small, offline, and dependency-free.
+
+## Related
+
+- How the consumer install line is generated: [Release Format Reference](../reference/release-format.mdx)
+- Using the `eval` passthrough: [Evaluate with agore-eval](../guides/eval.mdx)

@@ -1,0 +1,153 @@
+---
+title: 打包与发布
+description: 使用 snapshot 模式本地演练打包，用独立 Git Tag 正式发布 Skill 到 GitHub Releases 与 ClawHub。
+---
+
+`agore-skill release` 负责在发布前执行 Lint 门禁、生成确定性归档与校验文件，并按配置推送到 GitHub Releases 或 ClawHub。
+
+## 先分清两种模式
+
+| 模式 | Git Tag 与工作区要求 | 版本号 | 是否上传远端 |
+| --- | --- | --- | --- |
+| **本地快照（`--snapshot`）** | 无要求，无需 Tag 也不要求工作区干净 | 固定为 `v0.0.0-snapshot` | 从不上传 |
+| **正式发布** | `HEAD` 必须存在精确版本 Tag（或通过 `--tag` 指定），工作区必须干净，且存在 `agore.yaml` | 由 Tag 解析（如 `v1.2.0`） | 按 `publishers` 配置执行 |
+
+建议每次正式打 Tag 前，先用快照模式演练一次。
+
+## 第一步：本地快照演练
+
+```bash
+agore-skill release --skill demo-skill --snapshot --clean
+```
+
+预期输出：
+
+<Terminal title="agore-skill release --skill demo-skill --snapshot --clean">
+  <TerminalLine type="output" tone="success">✓ Bundled demo-skill v0.0.0-snapshot</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
+</Terminal>
+
+<VhsDemo
+  name="lint-release"
+  caption="从严格 Lint 到本地快照打包与校验和检查的完整过程。"
+  alt="终端录屏：依次执行 agore-skill lint --strict、agore-skill release --skill demo-skill --snapshot --clean、ls dist/ 以及查看 SHA-256 校验和文件，全程为本地快照模式，不执行远端发布。"
+/>
+
+- 单 Skill 仓库中 `--skill` 可省略；当仓库有多个 Skill 时必须显式指定 `--skill`，否则会报错 `Release --snapshot requires --skill in a workspace with 2 skills.`。
+- `--clean` 会在打包前清空 `dist/`，防止旧产物混入。
+
+### 四个发布产物
+
+| 文件 | 内容 |
+| --- | --- |
+| `<skill>_<version>.zip` | 顶层目录为 `<skill>/` 的 Zip 归档 |
+| `<skill>_<version>.tar.gz` | 结构相同的 Gzipped Tar 归档 |
+| `<skill>_<version>_checksums.txt` | 两个归档的 SHA-256 校验和，兼容 `sha256sum -c` |
+| `<skill>_<version>_CHANGELOG.md` | 消费端安装命令与限定在该 Skill 目录下的提交列表 |
+
+打包复用与 `inspect`、`lint` 完全一致的文件过滤管道：先跳过隐藏文件 / 目录、`dist/` 与 `agore.yaml`，再应用根目录与 Skill 目录的 `.gitignore`，最后过滤 `skill.exclude`（默认 `evals/**`、`tests/**`、`**/*_test.*`）。归档时间戳固定为 `1980-01-01 00:00:00 UTC`，确保相同内容重复打包字节级一致。
+
+## 第二步：打独立 Tag 并正式发布
+
+为目标 Skill 打上独立版本 Tag 并推送：
+
+```bash
+git tag diataxis/v1.2.0
+git push origin diataxis/v1.2.0
+agore-skill release
+```
+
+执行流程：
+
+1. 解析目标 Tag（单 Skill 仓库也兼容不带前缀的 `v1.2.0`）。未传 `--tag` 时按以下优先级查找：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空 → `git tag --points-at HEAD`（传了 `--skill` 时优先匹配 `<skill>/v*`）→ 回退到 `git describe --tags --exact-match HEAD`。
+2. 校验工作区干净，并对目标 Skill 执行 Lint 门禁（任意 `Error` 立即中止；`Warning` 不阻断发布）。
+3. 将 4 个产物写入 `dist/`，全程不修改 Skill 目录中的任何文件。
+4. 按 `agore.yaml` 中的 `skill.release.publishers` 顺序发布。
+
+生成的 Changelog 顶部会自动附带消费端安装命令（仓库标识按 `project.repository` → `git remote origin` → `project.name` 依次推导）：
+
+````markdown
+# diataxis v1.2.0
+
+## Install via skills.sh
+
+```bash
+npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
+```
+
+## Changes
+````
+
+下方列出 `git log <prev-tag>..<curr-tag> -- <skill-dir>` 中只影响该 Skill 目录的提交记录（快照模式无 Git 区间，显示 `_No changes recorded for this skill._`）。
+
+## 配置发布目标（GitHub Releases 与 ClawHub）
+
+在 `agore.yaml` 中配置 `skill.release.publishers`，默认启用 `bundle` 和 `github`：
+
+```yaml
+# agore.yaml
+skill:
+  release:
+    publishers:
+      - type: bundle
+      - type: github
+      # 可选：启用 ClawHub 注册表发布（通过 HTTPS 使用 CLAWHUB_TOKEN）
+      # - type: clawhub
+      #   slug: my-skill   # 可选，覆盖注册表中的 Skill slug
+```
+
+支持的 `type` 只有 `bundle`、`github` 和 `clawhub`，其他值会在加载配置时直接报错 `unsupported publisher type "<t>" (allowed: bundle, github, clawhub)`。
+
+### 发布到 GitHub Releases
+
+`github` 发布器直接通过 HTTPS 调用 GitHub REST API（`POST /repos/<owner>/<repo>/releases`），使用 `GITHUB_TOKEN` 作为 Bearer 令牌创建 Release，并将 `dist/` 下的 4 个文件全部上传为 Release Assets，无需安装额外外部 CLI。未设置 `GITHUB_TOKEN` 时报错 `github publisher: GITHUB_TOKEN is not set`。
+
+<Mermaid
+  ariaLabel="GitHub 发布器鉴权与上传流程"
+  chart={`
+flowchart TD
+    R["正式发布（非 --snapshot），已完成 Lint 门禁与打包"] --> Q{"已设置 GITHUB_TOKEN？"}
+    Q -- 是 --> REST["POST /repos/owner/repo/releases，上传 4 个产物"]
+    Q -- 否 --> FAIL["报错：github publisher: GITHUB_TOKEN is not set"]
+    REST --> DONE["GitHub Release 发布完成"]
+`}
+/>
+
+在 GitHub Actions 中（`agore-skill init` 生成的 `.github/workflows/agore-skill.yml` 已内置）：
+
+```yaml
+- name: Release skill
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
+```
+
+在 CI 推送 Tag 触发的场景下，省略 `--tag` 也能自动从 `GITHUB_REF_TYPE=tag` 与 `GITHUB_REF_NAME` 读取。
+
+### 发布到 ClawHub（可选）
+
+启用 `type: clawhub` 后，正式发布会在 `github` 发布之后独立执行：
+
+- 将归档 zip 解压到临时目录，通过 HTTPS `multipart/form-data` 提交到 `https://clawhub.ai/api/v1/skills`。
+- 使用环境变量 `CLAWHUB_TOKEN` 鉴权（未设置时报错 `clawhub publisher: CLAWHUB_TOKEN is not set`）。
+- 版本号取去掉 `v` 前缀的 SemVer，Changelog 作为版本说明一并提交；如需自定义注册表名称，在配置项下加 `slug`。
+- 注册表直传上限为 **4MB**，超出时直接报错拦截。快照模式永远不会触发 ClawHub 上传。
+
+## 常见中止原因排查
+
+| 报错信息 | 原因与解决方法 |
+| --- | --- |
+| `Agore.yaml not found; run agore-skill init before releasing.` | `release` 不支持零配置运行，先执行 `agore-skill init`。 |
+| `No exact tag on HEAD (use --tag or --snapshot)` | 当前 `HEAD` 没有精确版本 Tag；先打 Tag、传入 `--tag`，或改用 `--snapshot`。 |
+| `Tag "wrongtag" is not <skill>/vX.Y.Z or vX.Y.Z.` | Tag 必须符合严格 SemVer 格式。 |
+| `Tag "x/v1.0.0" references unknown skill "x".` | Tag 中的 Skill 前缀不在已发现 Skill 列表中。 |
+| `Working tree is not clean; commit or stash changes before releasing x` | 正式发布要求工作区干净，请先 `git commit` 或 `git stash`。 |
+
+## 相关阅读
+
+- Tag 语法、文件过滤管道与归档规范：[Tag 格式、归档结构与 Changelog](../reference/release-format.mdx)
+- 为什么把版本放在 Git Tag 而非 `SKILL.md`：[为什么用独立 Git Tag 管理版本](../concepts/git-tag-versioning.mdx)
+- `release` 命令完整参数：[CLI 命令参考](../reference/cli.mdx#release)

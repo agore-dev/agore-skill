@@ -1,0 +1,119 @@
+---
+title: 发布产物格式
+description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档目录结构、SHA-256 校验和与 Changelog 生成规范。
+---
+
+## Tag 语法与解析优先级
+
+`agore-skill release` 接受两种 SemVer Tag 格式：
+
+1. **标准独立 Tag（所有仓库通用）**：`<skill-name>/v<SemVer>`，例如 `diataxis/v1.2.0`，将版本 `v1.2.0` 绑定到 `diataxis`。
+2. **单 Skill 兼容 Tag**：`v<SemVer>`，例如 `v1.2.0`。仅当工作区恰好只有 1 个 Skill 时合法；在多 Skill 仓库中会因歧义直接报错：`plain tag "v1.2.0" is ambiguous in a workspace with 2 skills; use <skill>/v1.2.0`。
+
+约束规则：
+
+- 严格校验 SemVer：`vMAJOR.MINOR.PATCH`，支持可选预发布标签（`-beta.1`）与构建元数据（`+build`），不允许前导零。
+- Tag 中的 Skill 名称必须是 kebab-case，且必须存在于已发现的 Skill 列表中。
+- **单 Skill 原则**：每次 `release` 始终只打包 1 个 Skill，不支持一次打多个 Skill 的合集包。
+
+未显式传 `--tag` 时，Tag 解析优先级如下（只看指向 `HEAD` 的 Tag，绝不回溯历史上的“最新 Tag”）：
+
+1. CI Tag 推送环境变量：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空；
+2. 传入 `--skill <name>` 时：`git tag --points-at HEAD` 中按字典序首个 `<skill>/v*` SemVer Tag；
+3. `git tag --points-at HEAD` 中按字典序首个发布 Tag（`<skill>/v*` 或 `v*`）；
+4. 回退调用 `git describe --tags --exact-match HEAD`。
+
+## 归档结构与确定性保证
+
+通过 Lint 门禁（任意 `Error` 阻断，`Warning` 放行）后，打包器在 `dist/` 下生成两份归档：
+
+- `dist/<skill>_<version>.zip`（Deflate 压缩）
+- `dist/<skill>_<version>.tar.gz`（Gzipped Tar）
+
+两份归档内部均包含唯一的顶层目录 `<skill>/`，方便消费端解压即用：
+
+<FileTree title="归档根目录">
+  <FileTree.Folder name="demo-skill">
+    <FileTree.File name="SKILL.md" note="入口文件" />
+    <FileTree.Folder name="references">
+      <FileTree.File name="guide.md" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+</FileTree>
+
+**字节级确定性**：归档内所有条目的修改时间均固定为 `1980-01-01 00:00:00 UTC`，同时保留原始文件权限（可执行脚本保持 `+x`）。相同源码在不同时间、不同机器重复打包会产生完全一致的字节流与哈希值。
+
+## 文件过滤管道
+
+`inspect`、`lint` 与 `release` 共用 `internal/filefilter` 实现的同一套三层过滤管道，保证“检查所见即发布所得”：
+
+1. **内置强制跳过**（任意深度生效）：
+
+| 始终跳过的路径 | 示例 |
+| --- | --- |
+| 点文件与点目录 | `.git`、`.github`、`.DS_Store`、`.env`、`.gitignore` |
+| 工作区根目录的 `dist/` | `dist/` |
+| Skill 根目录下的 `agore.yaml` | `agore.yaml` |
+
+2. **`.gitignore` 规则**：同时读取工作区根目录与 Skill 目录（若不同）下的 `.gitignore`。
+   - 空行、`#` 注释行以及 `!` 取反行会被忽略（**不支持 `!` 取反**，`!keep.log` 既不排除也不取消排除）。
+   - 以 `/` 结尾的规则（如 `dist/`、`node_modules/`）在任意深度匹配该目录及其全部内容。
+   - 不含 `/` 的规则（如 `*.log`）在任意深度按文件名匹配。
+   - 含 `/` 的规则（如 `build/out.txt`，可选前导 `/`）锚定到对应 `.gitignore` 所在目录。
+3. **排除 Glob 规则**：应用 `skill.exclude`（详见下文）。
+
+## 排除 Glob 语法
+
+排除模式来自 `agore.yaml` 中的 `skill.exclude`（默认 `evals/**`、`tests/**`、`**/*_test.*`），匹配对象为相对 Skill 目录的正斜杠路径。旧版 `skill.release.exclude` 仍被兼容支持（未配置 `skill.exclude` 时自动提升；两者并存时合并生效）。
+
+| 通配符 | 匹配语义 |
+| --- | --- |
+| `*` | 单个路径段内的任意字符（不跨 `/`） |
+| `**` | 跨路径段的任意字符；`**/` 可匹配零层或多层目录 |
+| `?` | 单个非 `/` 字符 |
+| `[abc]` / `[!abc]` | 字符集匹配（`!` 表示取反） |
+
+## 校验和文件
+
+`dist/<skill>_<version>_checksums.txt` 记录两份归档的 SHA-256 摘要，格式为 `<hex>  <basename>`，可直接用 `sha256sum -c` 校验：
+
+<Terminal title="demo-skill_v0.0.0-snapshot_checksums.txt">
+  <TerminalLine type="output" noWrap>b5ade79099be2132e127443f6462e65ee448fbe8c57f9f1ccc20f6b980d85444  demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" noWrap>a7cee2e555a1792da1304d646d98952e6f446566724e9d8de9e2190ae28def62  demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+</Terminal>
+
+## Changelog 格式
+
+`dist/<skill>_<version>_CHANGELOG.md` 每次自动生成，包含两部分：
+
+1. **消费端安装命令（`## Install via skills.sh`）**：仓库 slug 按 `project.repository` → `origin` remote → `project.name` 顺序推导，自动拼接精确 Tag（快照模式为 `v0.0.0-snapshot`）：
+
+````markdown
+# demo-skill v1.2.0
+
+## Install via skills.sh
+
+```bash
+npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
+```
+
+## Changes
+````
+
+2. **路径限定提交列表（`## Changes`）**：执行 `git log <range> --oneline -- <skill-rel-path>`，只列出改动过该 Skill 目录的提交。上一个版本 Tag 通过 `git tag --list "<skill>/v*" --sort=-v:refname` 选取；区间为 `<previous-tag>..<current-tag>`（或 `<previous-tag>..HEAD`）。在没有 Git 历史或 `--snapshot` 模式下，正文固定为 `_No changes recorded for this skill._`。
+
+## 快照模式与正式发布对照
+
+| 维度 | `--snapshot` 快照模式 | 正式发布 |
+| --- | --- | --- |
+| 版本号 | 固定 `v0.0.0-snapshot` | 来自 Git Tag |
+| Git Tag 要求 | 无 | 必须在 `HEAD` 上有精确 Tag 或显式传入 `--tag` |
+| 工作区干净 | 不要求 | 强制要求 |
+| 远端发布（GitHub / ClawHub） | 永不执行 | 按 `publishers` 配置执行 |
+| Changelog 提交记录 | 不记录 | 路径限定 Git 提交历史 |
+
+## 相关阅读
+
+- 实操发布步骤：[打包与发布](../guides/release.mdx)
+- 为什么把版本放在 Git Tag：[为什么用独立 Git Tag 管理版本](../concepts/git-tag-versioning.mdx)
+- CLI 二进制自身的 GoReleaser 发布管道：[仓库约定、文档维护、发版与安全](../contributing/maintainers.mdx)

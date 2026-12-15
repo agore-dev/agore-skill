@@ -29,12 +29,24 @@ export function SiteHeader({ lang }: { lang: string }) {
   const pathname = usePathname() ?? '';
   const zh = lang === 'zh';
 
-  const navItems = [
-    { label: zh ? '用户文档' : 'User docs', href: `/${lang}/docs/user` },
-    { label: zh ? '贡献者文档' : 'Contributor docs', href: `/${lang}/docs/contributor` },
-  ].map((item) => ({
+  const rawNavItems = [
+    { label: zh ? '快速开始' : 'Quickstart', href: `/${lang}/docs/quickstart`, exact: false },
+    { label: zh ? '文档' : 'Docs', href: `/${lang}/docs`, exact: true },
+    { label: zh ? 'CLI 参考' : 'CLI Reference', href: `/${lang}/docs/reference/cli`, exact: false },
+  ];
+
+  const hasSpecificMatch = rawNavItems.some(
+    (item) =>
+      !item.exact &&
+      (pathname === item.href || pathname.startsWith(`${item.href}/`)),
+  );
+
+  const navItems = rawNavItems.map(({ exact, ...item }) => ({
     ...item,
-    active: pathname === item.href || pathname.startsWith(`${item.href}/`),
+    active: exact
+      ? !hasSpecificMatch &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`))
+      : pathname === item.href || pathname.startsWith(`${item.href}/`),
   }));
 
   const languageItems = i18n.languages.map((l) => ({
