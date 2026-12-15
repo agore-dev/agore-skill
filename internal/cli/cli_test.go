@@ -656,8 +656,8 @@ func TestLintErrorAndConfigStrict(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
-	if !containsRule(diagnostics, "SPEC-001") || !containsRule(diagnostics, "SPEC-002") {
-		t.Errorf("diagnostics = %#v", diagnostics)
+	if len(diagnostics) != 1 || diagnostics[0].RuleID != "SPEC-001" {
+		t.Errorf("broken frontmatter should report SPEC-001 only: %#v", diagnostics)
 	}
 
 	// config strict turns a warning into a failure.
@@ -672,6 +672,39 @@ func TestLintErrorAndConfigStrict(t *testing.T) {
 	}
 	if _, err := env.run("lint", "warn-skill"); !errors.Is(err, ErrLintFailed) {
 		t.Fatalf("config strict error = %v", err)
+	}
+}
+
+func TestLintExplicitDirectoryMissingEntry(t *testing.T) {
+	env := newTestEnv(t)
+	env.mustRun("init", "--yes")
+	orphan := filepath.Join(env.dir, "skills", "orphan")
+	if err := os.MkdirAll(orphan, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(orphan, "README.md"), []byte("not a skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Default discovery still skips the directory.
+	out := env.mustRun("lint")
+	if !strings.Contains(out, "No skills found") {
+		t.Errorf("default output = %q", out)
+	}
+
+	out, err := env.run("lint", "skills/orphan", "--json")
+	if !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("error = %v\n%s", err, out)
+	}
+	var diagnostics []lint.Diagnostic
+	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil {
+		t.Fatalf("JSON: %v\n%s", err, out)
+	}
+	if len(diagnostics) != 1 || diagnostics[0].RuleID != "SPEC-001" {
+		t.Fatalf("diagnostics = %#v", diagnostics)
+	}
+	if !strings.Contains(diagnostics[0].Message, "SKILL.md not found in skill directory") {
+		t.Errorf("message = %q", diagnostics[0].Message)
 	}
 }
 

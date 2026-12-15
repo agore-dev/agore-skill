@@ -78,7 +78,7 @@ type SarifArtifactLocation struct {
 // sarifRules documents every rule in tool.driver.rules.
 var sarifRules = []SarifRule{
 	{ID: "SPEC-001", Name: "ValidFrontmatter", ShortDescription: SarifMessage{Text: "SKILL.md must start with valid YAML frontmatter and contain only allowed fields."}, HelpURI: sarifRuleHelpURI},
-	{ID: "SPEC-002", Name: "SkillNameValidity", ShortDescription: SarifMessage{Text: "Frontmatter name must be kebab-case (1-64 chars) and match the skill directory name."}, HelpURI: sarifRuleHelpURI},
+	{ID: "SPEC-002", Name: "SkillNameValidity", ShortDescription: SarifMessage{Text: "Frontmatter name must be lowercase, use Unicode letters, numbers, and hyphens, be at most 64 code points, and match the normalized skill directory name."}, HelpURI: sarifRuleHelpURI},
 	{ID: "SPEC-003", Name: "DescriptionBounds", ShortDescription: SarifMessage{Text: "Description must be 1-1024 chars and compatibility at most 500 chars."}, HelpURI: sarifRuleHelpURI},
 	{ID: "LAYOUT-001", Name: "DiscoverableDepth", ShortDescription: SarifMessage{Text: "Skill directory must be the workspace root or exactly one level deep for skills.sh discovery."}, HelpURI: sarifRuleHelpURI},
 	{ID: "TRIG-001", Name: "TriggerDescription", ShortDescription: SarifMessage{Text: "Description should state trigger conditions and be at least 40 chars."}, HelpURI: sarifRuleHelpURI},

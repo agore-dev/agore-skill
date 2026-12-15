@@ -134,7 +134,7 @@ func AnalyzeWithOptions(s *skill.Skill, opts Options) (*Report, error) {
 			}
 			return nil
 		}
-		if rel == skill.FileName {
+		if rel == s.EntryFileName() {
 			return nil
 		}
 		if filter.Skip(rel, false) {

@@ -114,11 +114,11 @@ skill:
 
 根据表格或 JSON 中的规则 ID 定位问题，然后应用对应的修复方法。
 
-**SPEC-001，frontmatter 缺失或损坏。** `SKILL.md` 必须以 `---` 开头、包含一个 YAML 块、并以 `---` 结束。补齐分隔符或修正 YAML 语法。唯一的自动修复是把顶层 `allowed_tools` 键改名为 `allowed-tools`，`--fix` 会执行它。
+**SPEC-001，frontmatter 缺失或损坏。** 入口文件是 `SKILL.md` 或 `skill.md`。文件必须以 `---` 开头、包含一个 YAML 块、并以 `---` 结束。补齐分隔符或修正 YAML 语法。入口文件缺失与 frontmatter 无法解析都只报告 SPEC-001，不会级联出字段规则。唯一的自动修复是把顶层 `allowed_tools` 键改名为 `allowed-tools`，`--fix` 会执行它。
 
-**SPEC-002，名称问题。** frontmatter 中的 `name` 必须是 kebab-case、不超过 64 个字符，并且与 Skill 目录的基础名称完全一致。仅当小写结果精确等于目录名时，`--fix` 才会把 name 转为小写。其余不一致需要重命名目录或改写字段。
+**SPEC-002，名称问题。** frontmatter 中的 `name` 必须是小写，只使用 Unicode 字母、数字与单个连字符，不超过 64 个字符，并且经 NFKC 归一化后与 Skill 目录的基础名称一致。`--fix` 会去除首尾空白并做 NFKC 归一化，仅当转为小写后通过同样的 SPEC-002 校验且等于目录基本名称时才修复，Unicode 名称同样适用。其余不一致需要重命名目录或改写字段，使两者都为 `demo-skill`。
 
-**SPEC-003，描述问题。** `description` 必须非空且不超过 1024 个字符，`compatibility` 不超过 500。精简或补写描述。
+**SPEC-003，描述问题。** `description` 必须非空且不超过 1024 个字符。`compatibility` 不超过 500。两个上限都按 Unicode 码点计数，不按字节计数。精简或补写描述。
 
 **LAYOUT-001，嵌套过深。** Skill 目录必须是仓库根目录（`.`）或恰好是 `something/skill-name`，即 skills.sh 发现机制所能理解的深度。把 Skill 上移到根目录或移到 `skills/` 之下。
 

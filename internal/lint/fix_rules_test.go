@@ -195,10 +195,11 @@ func TestSpec002LowercaseFixSkipsRiskyShapes(t *testing.T) {
 		{"different directory", "demo", "---\nname: Other\ndescription: " + validDescription + "\n---\n"},
 		{"blank name", "demo", "---\nname: \"   \"\ndescription: " + validDescription + "\n---\n"},
 		{"empty name", "demo", "---\nname:\ndescription: " + validDescription + "\n---\n"},
-		{"unicode uppercase", "мой-навык", "---\nname: Мой-Навык\ndescription: " + validDescription + "\n---\n"},
+		{"unicode directory mismatch", "другой-навык", "---\nname: Мой-Навык\ndescription: " + validDescription + "\n---\n"},
 		{"uppercase directory", "MySkill", "---\nname: MySkill\ndescription: " + validDescription + "\n---\n"},
 		{"consecutive hyphens", "my-skill", "---\nname: my--skill\ndescription: " + validDescription + "\n---\n"},
 		{"leading hyphen", "leading", "---\nname: -leading\ndescription: " + validDescription + "\n---\n"},
+		{"unicode consecutive hyphens", "мой--навык", "---\nname: Мой--Навык\ndescription: " + validDescription + "\n---\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -223,8 +224,16 @@ func TestNameLowercaseCandidate(t *testing.T) {
 		{"myskill", "myskill", "", false},
 		{"MySkill", "other", "", false},
 		{"My_Skill", "my_skill", "", false},
-		{"Мой-Навык", "мой-навык", "", false},
+		{"Мой-Навык", "мой-навык", "мой-навык", true},
+		{"  MySkill  ", "myskill", "myskill", true},
+		{"Ｃａｆｅ", "cafe", "cafe", true},
+		{"Cafe", "ｃａｆｅ", "cafe", true},
+		{"Мой-Навык", "другой-навык", "", false},
+		{"Мой_Навык", "мой_навык", "", false},
+		{"Мой--Навык", "мой--навык", "", false},
+		{"-Мой", "-мой", "", false},
 		{strings.Repeat("A", 65), strings.Repeat("a", 65), "", false},
+		{strings.Repeat("Ж", 65), strings.Repeat("ж", 65), "", false},
 	}
 	for _, tc := range cases {
 		got, ok := nameLowercaseCandidate(tc.name, tc.dir)
@@ -426,5 +435,60 @@ func TestSpec002LowercaseKelvinSign(t *testing.T) {
 	reloaded := rereadSkill(t, s, updated)
 	if remaining := lintLoaded(t, reloaded); len(remaining) != 0 {
 		t.Errorf("remaining = %#v", remaining)
+	}
+}
+
+func TestSpec002LowercaseFixUnicodeAndNormalized(t *testing.T) {
+	cases := []struct {
+		name        string
+		dir         string
+		scalar      string
+		want        string
+		replacement string
+	}{
+		{name: "uppercase cyrillic", dir: "мой-навык", scalar: "Мой-Навык", replacement: "мой-навык"},
+		{name: "fullwidth uppercase", dir: "cafe", scalar: "Ｃａｆｅ", replacement: "cafe"},
+		{name: "quoted trimmed uppercase", dir: "myskill", scalar: `"  MySkill  "`, replacement: `"myskill"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			content := []byte("---\nname: " + tc.scalar + "\ndescription: " + validDescription + "\n---\n\n# Demo\n")
+			s := writeSkill(t, tc.dir, content)
+			got := findRule(lintLoaded(t, s), "SPEC-002")
+			if len(got) != 1 || got[0].Fix == nil || !got[0].Fixable {
+				t.Fatalf("diagnostic = %#v", got)
+			}
+			updated := applyFixEdit(t, s, got[0])
+			want := strings.Replace(string(content), "name: "+tc.scalar+"\n", "name: "+tc.replacement+"\n", 1)
+			if string(updated) != want {
+				t.Errorf("updated =\n%s\nwant\n%s", updated, want)
+			}
+			if !strings.Contains(string(updated), "description: "+validDescription) {
+				t.Errorf("description changed: %q", updated)
+			}
+			reloaded := rereadSkill(t, s, updated)
+			if remaining := lintLoaded(t, reloaded); len(remaining) != 0 {
+				t.Errorf("remaining diagnostics = %#v", remaining)
+			}
+		})
+	}
+}
+
+func TestSpec002LowercaseFixRejectsInvalidPostcondition(t *testing.T) {
+	// A directory whose normalized base contains an underscore cannot be
+	// matched by a valid SPEC-002 name, so no repair is offered.
+	content := []byte("---\nname: My_Skill\ndescription: " + validDescription + "\n---\n")
+	s := writeSkill(t, "my_skill", content)
+	got := findRule(lintLoaded(t, s), "SPEC-002")
+	if len(got) != 1 || got[0].Fix != nil || got[0].Fixable {
+		t.Fatalf("diagnostic = %#v", got)
+	}
+	// An overlong Unicode name stays invalid after lowercasing.
+	overlong := strings.Repeat("Ж", 65)
+	content = []byte("---\nname: " + overlong + "\ndescription: " + validDescription + "\n---\n")
+	s = writeSkill(t, strings.Repeat("ж", 65), content)
+	got = findRule(lintLoaded(t, s), "SPEC-002")
+	if len(got) != 1 || got[0].Fix != nil || got[0].Fixable {
+		t.Fatalf("diagnostic = %#v", got)
 	}
 }

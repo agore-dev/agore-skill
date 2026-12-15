@@ -39,6 +39,15 @@ otherwise the `skill.lint.strict` value from `agore.yaml` applies (default
 Zero-config: without an `agore.yaml`, the built-in defaults (including the
 default budgets) apply.
 
+**Targets and entry files.** A directory is a skill when it directly
+contains `SKILL.md` or `skill.md`. When both spellings exist, `SKILL.md`
+wins. An explicit target may be a skill name, a directory, or an entry file
+path with either spelling. Default discovery through `skill.paths` skips
+directories without an entry file, so non-skill directories matched by
+`skills/*` do not create noise. An explicitly named directory without either
+entry file is linted and reports `SPEC-001` instead of the generic target
+error.
+
 Empty sets: no discovered skills prints `No skills found.` (or `[]` with
 `--json`, or a SARIF log with empty `results` with `--sarif`) and exits
 `0`; `--changed` with nothing changed prints `No changed skills.` and exits
@@ -229,10 +238,11 @@ sees an error with a safe fix it appends a hint to run
 | -------------------------------- | --------------------------------------------------------- | ---- |
 | Blocking diagnostics             | `Lint found blocking diagnostics.`                        | 1    |
 | Pending fixes in a dry run       | `Fix dry-run found pending changes.`                      | 1    |
-| Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
+| Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md or skill.md).` | 1 |
+| Explicit directory without entry | `SPEC-001` with `SKILL.md not found in skill directory "<dir>".` | 1 |
 | `--changed` cannot resolve base  | `cannot compute changed skills from <base>...HEAD: ...`   | 1    |
 | `--json` and `--sarif` together  | `--json and --sarif are mutually exclusive`               | 1    |
 
-Note on degraded files: if a target directory exists but its `SKILL.md`
-cannot be parsed, lint still produces diagnostics (typically `SPEC-001`)
-rather than crashing; it lints what it could parse.
+Note on degraded files: if a target directory exists but its entry file
+cannot be parsed, lint reports `SPEC-001` and no field-dependent diagnostics
+rather than crashing or producing a cascade.

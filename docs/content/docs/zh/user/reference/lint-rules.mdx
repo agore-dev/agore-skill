@@ -12,7 +12,7 @@ lint 对每个 Skill 运行十条规则，顺序始终不变。严重级别取�
 | 规则       | 可自动修复 | 修复动作                                                      |
 | ---------- | ---------- | ------------------------------------------------------------- |
 | `SPEC-001` | 部分       | 把顶层 `allowed_tools` 改名为 `allowed-tools`                 |
-| `SPEC-002` | 部分       | 小写后等于目录基本名称时，把 `name` 转为小写                   |
+| `SPEC-002` | 部分       | 规范化并小写后等于 NFKC 目录基本名称时，改写 `name`             |
 | `SEC-002`  | 部分       | 给已有 shebang 的脚本补 `0111`                                 |
 | 其余规则   | 无         | 只能人工修复                                                  |
 
@@ -22,10 +22,16 @@ lint 对每个 Skill 运行十条规则，顺序始终不变。严重级别取�
 
 ### SPEC-001 — frontmatter 有效性（Error）
 
-**触发条件**：`SKILL.md` 缺失、不以 `---\n` 开头、没有闭合的 `---` 行，其 YAML frontmatter 无法解析，**或** frontmatter 含未知的顶层字段，即不在允许集合 `name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata` 中的字段。典型的笔误是 `allowed_tools`（下划线），真正的键是 `allowed-tools`。字段名按排序、逗号连接输出：
+入口文件是 `SKILL.md`，如果只有小写形式，则是 `skill.md`。**触发条件**：Skill 目录既没有 `SKILL.md` 也没有 `skill.md`、入口文件不以 `---\n` 开头、没有闭合的 `---` 行，其 YAML frontmatter 无法解析，**或** frontmatter 含未知的顶层字段，即不在允许集合 `name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata` 中的字段。典型的笔误是 `allowed_tools`（下划线），真正的键是 `allowed-tools`。字段名按排序、逗号连接输出，消息使用实际读取的入口文件名。
+
+入口文件缺失或 frontmatter 无法解析时，该 Skill 只报告 SPEC-001。字段无法读取，字段级规则就不会运行。
 
 ```
-SKILL.md must start with a valid YAML frontmatter block delimited by ---
+%s not found in skill directory "%s"
+```
+
+```
+%s must start with a valid YAML frontmatter block delimited by ---
 ```
 
 ```
@@ -36,20 +42,54 @@ unknown frontmatter field(s) %s (allowed: name, description, license, compatibil
 
 ### SPEC-002 — name 有效性（Error）
 
-**触发条件**：frontmatter 的 `name` 为空、超过 64 个字符、不匹配 `^[a-z0-9]+(-[a-z0-9]+)*$`，或与 Skill 目录的基本名称不一致。
+**触发条件**：frontmatter 的 `name` 去除首尾空白后为空、经 NFKC 归一化后超过 64 个字符、不符合 Unicode 小写语义、以 `-` 开头或结尾、包含 `--`、含 Unicode 字母、Unicode 数字与 `-` 之外的字符，或与经 NFKC 归一化的 Skill 目录基本名称不一致。
+
+长度按 Unicode 码点计数，不按字节计数，因此 64 个中日韩字符是合法的。NFKC 让 `café` 这类名称的预组合与分解写法等价，也会在比较前归一化全角目录名。
 
 ```
-frontmatter name "%s" must be kebab-case (1-64 chars) and match directory name "%s"
+frontmatter name is required
 ```
 
-**自动修复。** 部分情形：用 `strings.ToLower` 把 `name` 转为小写，且仅当结果精确等于现有目录基本名称，并仍匹配当前 ASCII kebab-case 规则 `^[a-z0-9]+(-[a-z0-9]+)*$` 时才提供修复。多数 Unicode 输入会被该规则拒绝。若 Unicode 大写转小写后得到 ASCII（例如 Kelvin sign），则可以修复。标量原有的引号保持不变。首尾空白、首尾连字符或连续连字符、非 ASCII 小写、目录名不同、空名称、超过 64 个字符的名称都**不**修复。目录改名永不执行。
+```
+frontmatter name "%s" must be at most 64 characters (got %d)
+```
+
+```
+frontmatter name "%s" must be lowercase
+```
+
+```
+frontmatter name "%s" must not start or end with a hyphen
+```
+
+```
+frontmatter name "%s" must not contain consecutive hyphens
+```
+
+```
+frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
+```
+
+```
+frontmatter name "%s" must match directory name "%s"
+```
+
+**自动修复。** 部分情形：对去除首尾空白并做 NFKC 归一化后的 `name` 使用 `strings.ToLower` 转为小写，且仅当值发生变化并通过与诊断相同的 SPEC-002 校验，包括与 NFKC 归一化后的目录基本名称相等时，才提供修复。ASCII 与 Unicode 名称都可以修复，包括经 NFKC 归一的名称，例如 Kelvin sign 或全角字母。标量原有的引号保持不变，修复后会重新解析文档以确认 SPEC-002 后置条件，并且不修改其他字段。首尾连字符或连续连字符、下划线及其他不允许的字符、目录名不同、空名称、超过 64 个码点的名称都**不**修复。目录改名永不执行。
 
 ### SPEC-003 — description 边界（Error）
 
-**触发条件**：`description` 去除首尾空白后为空、超过 1024 个字符，或 `compatibility` 超过 500 个字符。
+**触发条件**：`description` 去除首尾空白后为空、原始值超过 1024 个字符，或 `compatibility` 超过 500 个字符。长度按 Unicode 码点计数，不按字节计数。去除首尾空白只用于判断是否为空，描述长度按原值计算。
 
 ```
-description must be 1-1024 chars (got %d); compatibility must be <= 500 chars
+description must not be empty
+```
+
+```
+description must be at most 1024 characters (got %d)
+```
+
+```
+compatibility must be at most 500 characters (got %d)
 ```
 
 **自动修复。** 无。空描述或超长文本需要作者意图，截断会丢失语义。
@@ -130,9 +170,9 @@ script "%s" should have executable permissions (+x) and a #! shebang line
 
 | 规则 ID    | 严重级别 | 触发条件（简述）                                        | 自动修复 |
 | ---------- | -------- | -------------------------------------------------------- | -------- |
-| `SPEC-001` | Error    | frontmatter 缺失或无效，或含未知的顶层 frontmatter 字段   | 仅 `allowed_tools` → `allowed-tools` |
-| `SPEC-002` | Error    | `name` 不合法或与目录不一致                              | 仅 ASCII 小写为目录名 |
-| `SPEC-003` | Error    | description 或 compatibility 为空或超长                  | 无 |
+| `SPEC-001` | Error    | 入口文件缺失、frontmatter 无效，或含未知顶层字段          | 仅 `allowed_tools` → `allowed-tools` |
+| `SPEC-002` | Error    | `name` 不合法或与目录不一致                              | 仅规范化并小写为 NFKC 目录名 |
+| `SPEC-003` | Error    | description 为空或超长，compatibility 超长               | 无 |
 | `LAYOUT-001`| Error   | 目录深度超出根目录或一层父级                             | 无 |
 | `TRIG-001` | Warning  | 描述过短且缺少触发条件措辞                               | 无 |
 | `CTX-001`  | Warning  | 超出 L1/L2 Token 或行数预算                              | 无 |

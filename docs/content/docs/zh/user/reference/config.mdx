@@ -79,7 +79,7 @@ skill:
 
 | 字段       | 类型     | 默认值                 | 含义                                      |
 | ---------- | -------- | ---------------------- | ------------------------------------------ |
-| `paths`    | []string | `[".", "skills/*"]`    | 用于发现直接包含 `SKILL.md` 的目录的 glob 模式（相对于仓库根目录）。同时决定 `create` 的脚手架位置：`skills/*` 模式会把新 Skill 路由到 `skills/<name>`。 |
+| `paths`    | []string | `[".", "skills/*"]`    | 用于发现直接包含 `SKILL.md` 或 `skill.md` 的目录的 glob 模式（两者同时存在时大写优先）（相对于仓库根目录）。同时决定 `create` 的脚手架位置：`skills/*` 模式会把新 Skill 路由到 `skills/<name>`。 |
 | `exclude`  | []string | `["evals/**", "tests/**", "**/*_test.*"]` | 与 Skill 相对路径匹配的 glob 模式。被排除的文件在 `inspect`、`lint` 和 `release` 中一致跳过，见[文件漏斗](./release-format.mdx)。 |
 | `lint`     | object   | 见下文                 | Lint 行为。                                 |
 | `release`  | object   | 见下文                 | 发布行为。                                  |

@@ -32,6 +32,8 @@ description: agore-skill lint 参考：旗标、严格模式、自动修复、�
 
 零配置：没有 `agore.yaml` 时，应用内建默认值（包括默认预算）。
 
+**目标与入口文件。** 目录直接包含 `SKILL.md` 或 `skill.md` 时就是一个 Skill。两种写法同时存在时，`SKILL.md` 优先。显式目标可以是 Skill 名称、目录，或任一种写法的入口文件路径。默认发现通过 `skill.paths` 进行，会跳过没有入口文件的目录，因此 `skills/*` 匹配到的非 Skill 目录不会产生噪声。显式传入的目录若两种入口文件都不存在，仍会被 lint，并报告 `SPEC-001`，而不是笼统的目标未找到错误。
+
 空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`，使用 `--sarif` 时为 `results` 为空的 SARIF 日志）并以退出码 `0` 结束。传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
 
 **文件集合。** 每个 Skill 暴露出来供扫描的文件来自与 `inspect` 和 `release` 相同的漏斗：点文件与点目录、工作区根目录的 `dist/`、Skill 根目录的 `agore.yaml`、`.gitignore` 规则以及 `skill.exclude` glob。被漏斗跳过的文件不会被扫描，`SEC-001` 不会看到它们。二进制文件（前 512 字节内含 NUL 字节）同样被 `SEC-001` 跳过。规则级细节见 [Lint 规则参考](./lint-rules.mdx)。
@@ -43,7 +45,7 @@ description: agore-skill lint 参考：旗标、严格模式、自动修复、�
 | 规则       | 修复动作                                                        |
 | ---------- | ---------------------------------------------------------------- |
 | `SPEC-001` | 把顶层 `allowed_tools` 键改名为 `allowed-tools`                  |
-| `SPEC-002` | 当小写结果等于目录基本名称时，把 `name` 转为小写                  |
+| `SPEC-002` | 规范化并小写后等于目录基本名称时，改写 `name`                       |
 | `SEC-002`  | 给已有 shebang 的脚本补执行位（`0111`）                           |
 
 其余问题保持人工处理：密钥与绝对路径、description 改写、目录移动、失效引用、孤儿文件、缺失 shebang，以及除 `allowed_tools` 之外的所有未知 frontmatter 字段。
@@ -164,8 +166,9 @@ release 命令在打包前运行同一套规则引擎作为关卡，永不修复
 | -------------------------------- | ------------------------------------------------------------ | ------ |
 | 存在阻断性诊断                   | `Lint found blocking diagnostics.`                           | 1      |
 | dry-run 存在待应用的修复         | `Fix dry-run found pending changes.`                         | 1      |
-| 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
+| 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md or skill.md).` | 1 |
+| 显式传入的目录没有入口文件       | `SPEC-001`，消息为 `SKILL.md not found in skill directory "<dir>".` | 1 |
 | `--changed` 无法解析基础分支     | `cannot compute changed skills from <base>...HEAD: ...`      | 1      |
 | 同时传入 `--json` 与 `--sarif`  | `--json and --sarif are mutually exclusive`                   | 1      |
 
-关于损坏文件的说明：目标目录存在但其中的 `SKILL.md` 无法解析时，lint 仍会产生诊断（通常是 `SPEC-001`）而非崩溃，它 lint 能解析的部分。
+关于损坏文件的说明：如果目标目录存在但入口文件缺失或无法解析，lint 只报告 `SPEC-001`，不会崩溃，也不会级联出字段级诊断。

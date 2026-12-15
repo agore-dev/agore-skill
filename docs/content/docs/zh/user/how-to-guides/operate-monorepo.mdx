@@ -16,7 +16,7 @@ skill:
     - "skills/*"
 ```
 
-一个目录成为 Skill 的条件是它**直接包含一个 `SKILL.md` 文件**。因此默认布局会识别出：
+一个目录成为 Skill 的条件是它**直接包含 `SKILL.md` 或 `skill.md` 文件**。两者同时存在时 `SKILL.md` 优先。因此默认布局会识别出：
 
 <FileTree title="repo">
   <FileTree.File name="SKILL.md" note="根目录本身就是一个 Skill（RelPath '.'）" />
@@ -32,7 +32,7 @@ skill:
 
 两个需要牢记的推论：
 
-- 模式按目录匹配，且只有直接子级的 `SKILL.md` 才算数：`skills/alpha/docs/notes.md` 不产生 Skill，更深一层的 `team/skills/alpha/SKILL.md` 在默认路径下也不会被发现。
+- 模式按目录匹配，且只有直接子级的入口文件（`SKILL.md` 或 `skill.md`）才算数。`skills/alpha/docs/notes.md` 不会产生一个 Skill，位于更下一层的入口文件（`team/skills/alpha/SKILL.md`）在默认路径下也不会被发现。
 - 未匹配到的 glob 模式不是错误，空的 `skills/` 目录完全没问题。
 
 根目录本身是一个 Skill 时，它总是排在最前，位于 `skills/*` 各项之前。
@@ -83,10 +83,10 @@ agore-skill inspect skills/alpha/SKILL.md  # by SKILL.md path
 agore-skill inspect alpha beta       # several at once
 ```
 
-名称或路径分两轮解析：先对照已发现的 Skill（按名称或相对路径），再对照文件系统，任何包含 `SKILL.md` 的目录都会被接受，即使它在 `skill.paths` 之外。两轮都失败时才会得到严格错误：
+名称或路径分两轮解析：先对照已发现的 Skill（按名称或相对路径），然后，作为回退，对照文件系统，此时任何包含 `SKILL.md` 或 `skill.md` 的目录都会被接受，即使它在 `skill.paths` 之外。没有入口文件的目录也会作为显式目标被接受，以便 lint 报告缺失的入口文件。只有两轮都失败时才会得到严格错误：
 
 <Terminal title="agore-skill inspect nope" tone="error">
-  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md).</TerminalLine>
+  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md or skill.md).</TerminalLine>
 </Terminal>
 
 ## 只针对变更的工作流

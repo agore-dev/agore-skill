@@ -1,6 +1,7 @@
 package skill
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -193,7 +194,7 @@ func TestLoad(t *testing.T) {
 	if !s.HasFrontmatter || s.Frontmatter.Name != "demo-skill" {
 		t.Errorf("skill = %#v", s)
 	}
-	if s.Dir != skillDir || s.RelPath != "demo-skill" || s.Path != filepath.Join(skillDir, FileName) {
+	if s.Dir != skillDir || s.RelPath != "demo-skill" || s.Path != filepath.Join(skillDir, FileName) || s.FileName != FileName {
 		t.Errorf("paths = %#v", s)
 	}
 	if !reflect.DeepEqual(s.References, []string{"references/guide.md"}) {
@@ -207,9 +208,21 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadMissing(t *testing.T) {
-	_, err := Load(filepath.Join(t.TempDir(), "missing"))
-	if err == nil {
-		t.Fatal("expected error")
+	s, err := Load(filepath.Join(t.TempDir(), "missing"))
+	if !errors.Is(err, ErrEntryFileNotFound) {
+		t.Fatalf("error = %v", err)
+	}
+	if s == nil || !s.EntryMissing || s.FileName != "" {
+		t.Fatalf("shell = %#v", s)
+	}
+}
+
+func TestFindEntryFile(t *testing.T) {
+	if _, err := FindEntryFile(t.TempDir()); !errors.Is(err, ErrEntryFileNotFound) {
+		t.Fatalf("error = %v", err)
+	}
+	if !IsEntryFileName(FileName) || !IsEntryFileName(LowercaseFileName) || IsEntryFileName("README.md") {
+		t.Fatal("IsEntryFileName mismatch")
 	}
 }
 

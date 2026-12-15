@@ -18,7 +18,7 @@ small:
 | Rule       | Auto-fix | Repair                                                       |
 | ---------- | -------- | ------------------------------------------------------------ |
 | `SPEC-001` | partial  | Rename top-level `allowed_tools` to `allowed-tools`         |
-| `SPEC-002` | partial  | Lowercase `name` when it then equals the directory base name |
+| `SPEC-002` | partial  | Lowercase `name` when it then equals the NFKC-normalized directory base name |
 | `SEC-002`  | partial  | Add `0111` to a script that already has a shebang            |
 | all others | none     | Manual repair only                                           |
 
@@ -29,15 +29,25 @@ repair stays manual on purpose.
 
 ### SPEC-001 — valid frontmatter (Error)
 
-**Triggers when** `SKILL.md` is missing, does not start with `---\n`, has no
-closing `---` line, its YAML frontmatter fails to parse, **or** the
-frontmatter contains unknown top-level fields — anything outside the allowed
-set `name`, `description`, `license`, `compatibility`, `allowed-tools`,
-`metadata`. The typical typo is `allowed_tools` (underscore); the real key
-is `allowed-tools`. Field names are reported sorted and comma-joined:
+The entry file is `SKILL.md`, or `skill.md` when the lowercase spelling is
+the only one present. **Triggers when** the skill directory has neither entry
+file, the entry file does not start with `---\n`, has no closing `---` line,
+its YAML frontmatter fails to parse, **or** the frontmatter contains unknown
+top-level fields, anything outside the allowed set `name`, `description`,
+`license`, `compatibility`, `allowed-tools`, `metadata`. The typical typo is
+`allowed_tools` (underscore). The real key is `allowed-tools`. Messages name
+the actual entry file that was read.
+
+When the entry file is missing or its frontmatter cannot be parsed, SPEC-001
+is the only diagnostic for that skill. Field rules do not run on a document
+whose fields could not be read.
 
 ```
-SKILL.md must start with a valid YAML frontmatter block delimited by ---
+%s not found in skill directory "%s"
+```
+
+```
+%s must start with a valid YAML frontmatter block delimited by ---
 ```
 
 ```
@@ -54,31 +64,72 @@ than `allowed_tools`, are never repaired.
 
 ### SPEC-002 — name validity (Error)
 
-**Triggers when** the frontmatter `name` is empty, longer than 64
-characters, does not match `^[a-z0-9]+(-[a-z0-9]+)*$`, or differs from the
-skill directory's base name.
+**Triggers when** the frontmatter `name` is empty after trimming whitespace,
+longer than 64 characters after NFKC normalization, is not lowercase under
+Unicode case rules, starts or ends with `-`, contains `--`, contains a
+character outside Unicode letters, Unicode numbers and `-`, or does not match
+the skill directory's base name after both values are NFKC-normalized.
+
+Lengths count Unicode code points, not bytes, so 64 CJK characters are valid.
+NFKC makes precomposed and decomposed spellings of names such as `café`
+equivalent, and it normalizes full-width directory names before the match.
 
 ```
-frontmatter name "%s" must be kebab-case (1-64 chars) and match directory name "%s"
+frontmatter name is required
 ```
 
-**Automatic fix.** Partial: `name` is lowercased with `strings.ToLower`, and a
-fix is offered only when the result exactly equals the existing directory base
-name and still matches the current ASCII kebab-case rule
-`^[a-z0-9]+(-[a-z0-9]+)*$`. Most Unicode input is rejected by that rule; a
-Unicode uppercase that lowercases to ASCII (for example the Kelvin sign) is
-accepted. The scalar's quotes are preserved. Leading or trailing whitespace, leading or consecutive
-hyphens, non-ASCII lowercase, a different directory name, an empty name, and
-names over 64 characters are **not** repaired. Directory renames are never
-performed.
+```
+frontmatter name "%s" must be at most 64 characters (got %d)
+```
+
+```
+frontmatter name "%s" must be lowercase
+```
+
+```
+frontmatter name "%s" must not start or end with a hyphen
+```
+
+```
+frontmatter name "%s" must not contain consecutive hyphens
+```
+
+```
+frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
+```
+
+```
+frontmatter name "%s" must match directory name "%s"
+```
+
+**Automatic fix.** Partial: the trimmed, NFKC-normalized `name` is lowercased
+with `strings.ToLower`, and a fix is offered only when that changes the value
+and the result passes the same SPEC-002 checks as the diagnostic, including
+equality with the NFKC-normalized directory base name. Both ASCII and Unicode
+names can be repaired, including names that normalize under NFKC (for example
+the Kelvin sign or full-width letters). The scalar's quotes are preserved, and
+the fix is re-parsed to verify the SPEC-002 postcondition without changing
+other fields. Leading or consecutive hyphens, underscores or other disallowed
+characters, a different directory name, an empty name, and names over 64 code
+points are **not** repaired. Directory renames are never performed.
 
 ### SPEC-003 — description bounds (Error)
 
-**Triggers when** `description` is empty after trimming whitespace, longer
-than 1024 characters, or `compatibility` is longer than 500 characters.
+**Triggers when** `description` is empty or whitespace after trimming, its
+original value exceeds 1024 characters, or `compatibility` exceeds 500
+characters. Lengths count Unicode code points, not bytes. The description is
+trimmed only to decide emptiness, then measured as written.
 
 ```
-description must be 1-1024 chars (got %d); compatibility must be <= 500 chars
+description must not be empty
+```
+
+```
+description must be at most 1024 characters (got %d)
+```
+
+```
+compatibility must be at most 500 characters (got %d)
 ```
 
 **Automatic fix.** None. Empty or oversized text needs the author's intent;
@@ -199,9 +250,9 @@ neither case offers a fix. Read-only files are refused at write time.
 
 | Rule ID    | Severity | Trigger (condensed)                                    | Auto-fix |
 | ---------- | -------- | ------------------------------------------------------- | -------- |
-| `SPEC-001` | Error    | Missing/invalid frontmatter, or unknown top-level frontmatter fields | `allowed_tools` → `allowed-tools` only |
-| `SPEC-002` | Error    | Bad or mismatched `name`                                | ASCII lowercase to the directory name only |
-| `SPEC-003` | Error    | Empty/oversized description or compatibility            | none |
+| `SPEC-001` | Error    | Missing entry file, invalid frontmatter, or unknown top-level fields | `allowed_tools` → `allowed-tools` only |
+| `SPEC-002` | Error    | Bad or mismatched `name`                                | Lowercase to the NFKC directory name only |
+| `SPEC-003` | Error    | Empty or oversized description, oversized compatibility | none |
 | `LAYOUT-001`| Error   | Depth beyond root or one parent level                   | none |
 | `TRIG-001` | Warning  | Short description without trigger wording               | none |
 | `CTX-001`  | Warning  | L1/L2 token or line budget exceeded                     | none |

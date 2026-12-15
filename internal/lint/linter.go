@@ -64,12 +64,22 @@ func Lint(s *skill.Skill, report *inspect.Report, cfg config.LintConfig) []Diagn
 	}
 	var diagnostics []Diagnostic
 	for _, rule := range rules {
+		// A missing or unparsable frontmatter makes every field-dependent rule
+		// meaningless. Report SPEC-001 alone instead of cascading false
+		// positives from SPEC-002, SPEC-003, TRIG-001, CTX-001, and friends.
+		if rule.id != "SPEC-001" && parseBlocked(ctx.skill) {
+			break
+		}
 		if _, skip := ignored[rule.id]; skip {
 			continue
 		}
 		diagnostics = append(diagnostics, rule.fn(ctx)...)
 	}
 	return diagnostics
+}
+
+func parseBlocked(s *skill.Skill) bool {
+	return s == nil || s.EntryMissing || !s.HasFrontmatter
 }
 
 // Run lints one skill and returns the grouped result.
@@ -130,6 +140,13 @@ func (c *ruleContext) skillName() string {
 		return ""
 	}
 	return c.skill.Frontmatter.Name
+}
+
+func (c *ruleContext) entryName() string {
+	if c.skill == nil {
+		return skill.FileName
+	}
+	return c.skill.EntryFileName()
 }
 
 func (c *ruleContext) diag(ruleID, severity, file, message string) Diagnostic {

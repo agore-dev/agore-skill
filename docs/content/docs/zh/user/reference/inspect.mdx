@@ -20,7 +20,7 @@ description: agore-skill inspect 参考：旗标、报告渲染与 JSON 输出�
 
 ## 行为
 
-`inspect` 分析 Skill 的上下文占用，并为每个 Skill 打印一个面板。目标从参数解析（Skill 名称、路径或 `SKILL.md` 文件路径）。不带参数时，检查通过 `skill.paths` 发现的所有 Skill。
+`inspect` 分析 Skill 的上下文占用，并为每个 Skill 打印一个面板。目标从参数解析（Skill 名称、路径或 `SKILL.md`、`skill.md` 文件路径）。不带参数时，检查通过 `skill.paths` 发现的所有 Skill。
 
 零配置：没有 `agore.yaml` 时，应用内建默认值，命令照常运行。
 
@@ -113,7 +113,7 @@ description: agore-skill inspect 参考：旗标、报告渲染与 JSON 输出�
 
 | 条件                             | 消息                                                       | 退出码 |
 | -------------------------------- | ------------------------------------------------------------ | ------ |
-| 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
+| 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md or skill.md).` | 1 |
 | `--changed` 无法解析基础分支     | `cannot compute changed skills from <base>...HEAD: ...`      | 1      |
 | `agore.yaml` 格式错误            | `parse config <path>: ...`                                   | 1      |
-| 目录缺少 `SKILL.md`              | `load skill <name>: read <path>: ...`                        | 1      |
+| 目录缺少入口文件                 | `load skill <name>: SKILL.md not found in skill directory "<dir>"` | 1 |

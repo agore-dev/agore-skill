@@ -161,7 +161,9 @@ func loadLintTarget(root string, target workspace.Target, lintConfig config.Lint
 		OrphanFiles: []string{},
 	}
 	if err != nil {
-		s = skill.ParseFile(filepath.Join(target.Dir, skill.FileName))
+		if s == nil {
+			s = skill.ParseFile(filepath.Join(target.Dir, skill.FileName))
+		}
 		s.Dir = target.Dir
 	} else {
 		s.Root = root

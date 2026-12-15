@@ -4,7 +4,6 @@ package skill
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,8 +14,31 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// FileName is the marker and entry point of every skill.
+// FileName is the canonical marker and entry point of every skill.
 const FileName = "SKILL.md"
+
+// LowercaseFileName is the accepted lowercase spelling of the entry point.
+const LowercaseFileName = "skill.md"
+
+// ErrEntryFileNotFound reports a skill directory without SKILL.md or skill.md.
+var ErrEntryFileNotFound = errors.New("skill entry file not found")
+
+// IsEntryFileName reports whether name is a recognised skill entry point.
+func IsEntryFileName(name string) bool {
+	return name == FileName || name == LowercaseFileName
+}
+
+// FindEntryFile returns the entry file name inside dir. The canonical
+// uppercase SKILL.md wins when both spellings exist.
+func FindEntryFile(dir string) (string, error) {
+	for _, name := range []string{FileName, LowercaseFileName} {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err == nil && !info.IsDir() {
+			return name, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %s not found in skill directory %q", ErrEntryFileNotFound, FileName, dir)
+}
 
 // Frontmatter is the YAML header of a SKILL.md file.
 type Frontmatter struct {
@@ -37,9 +59,12 @@ type Skill struct {
 	Dir string
 	// RelPath is the skill directory relative to Root, slash separated.
 	RelPath string
-	// Path is the SKILL.md path.
+	// Path is the path of the entry file that was read.
 	Path string
-	// Raw is the complete SKILL.md contents.
+	// FileName is the entry file's actual base name, SKILL.md or skill.md.
+	// It is empty for a skill whose directory has no entry file.
+	FileName string
+	// Raw is the complete entry file contents.
 	Raw []byte
 	// Frontmatter is the parsed YAML header.
 	Frontmatter Frontmatter
@@ -49,6 +74,9 @@ type Skill struct {
 	HasFrontmatter bool
 	// FrontmatterErr records a malformed or invalid frontmatter block.
 	FrontmatterErr error
+	// EntryMissing is true when the skill directory has neither SKILL.md nor
+	// skill.md.
+	EntryMissing bool
 	// References are cleaned, de-duplicated paths relative to Dir.
 	References []string
 	// UnknownFields lists frontmatter top-level keys outside the
@@ -70,20 +98,28 @@ var (
 	}
 )
 
-// Load reads and parses <dir>/SKILL.md.
+// Load reads and parses the entry file in dir, preferring SKILL.md over
+// skill.md. When neither exists it returns a shell marked EntryMissing together
+// with ErrEntryFileNotFound.
 func Load(dir string) (*Skill, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve skill directory %s: %w", dir, err)
 	}
-	s := ParseFile(filepath.Join(abs, FileName))
+	name, err := FindEntryFile(abs)
+	if err != nil {
+		s := ParseFile(filepath.Join(abs, FileName))
+		s.Dir = abs
+		s.RelPath = filepath.ToSlash(filepath.Base(abs))
+		s.FileName = ""
+		s.EntryMissing = true
+		return s, err
+	}
+	s := ParseFile(filepath.Join(abs, name))
 	s.Dir = abs
 	s.RelPath = filepath.ToSlash(filepath.Base(abs))
 	data, readErr := os.ReadFile(s.Path)
 	if readErr != nil {
-		if errors.Is(readErr, fs.ErrNotExist) {
-			return s, fmt.Errorf("read %s: %w", s.Path, readErr)
-		}
 		return s, fmt.Errorf("read %s: %w", s.Path, readErr)
 	}
 	parsed := ParseContent(data)
@@ -91,12 +127,22 @@ func Load(dir string) (*Skill, error) {
 	parsed.Dir = abs
 	parsed.RelPath = s.RelPath
 	parsed.Path = s.Path
+	parsed.FileName = name
 	return parsed, nil
 }
 
-// ParseFile builds a skill shell for an explicit SKILL.md path.
+// ParseFile builds a skill shell for an explicit entry file path.
 func ParseFile(skillPath string) *Skill {
-	return &Skill{Path: skillPath, Dir: filepath.Dir(skillPath)}
+	return &Skill{Path: skillPath, FileName: filepath.Base(skillPath), Dir: filepath.Dir(skillPath)}
+}
+
+// EntryFileName returns the actual entry file name, falling back to the
+// canonical SKILL.md for skills built without a file path.
+func (s *Skill) EntryFileName() string {
+	if s != nil && s.FileName != "" {
+		return s.FileName
+	}
+	return FileName
 }
 
 // ParseContent parses a complete SKILL.md document.

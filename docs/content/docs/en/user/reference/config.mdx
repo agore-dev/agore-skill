@@ -86,7 +86,7 @@ skill:
 
 | Field      | Type     | Default                | Meaning                                 |
 | ---------- | -------- | ---------------------- | ---------------------------------------- |
-| `paths`    | []string | `[".", "skills/*"]`    | Glob patterns (relative to the repo root) for discovering directories that directly contain `SKILL.md`. Also decides where `create` scaffolds: a `skills/*` pattern routes new skills to `skills/<name>`. |
+| `paths`    | []string | `[".", "skills/*"]`    | Glob patterns (relative to the repo root) for discovering directories that directly contain `SKILL.md` or `skill.md` (the uppercase spelling wins when both exist). Also decides where `create` scaffolds: a `skills/*` pattern routes new skills to `skills/<name>`. |
 | `exclude`  | []string | `["evals/**", "tests/**", "**/*_test.*"]` | Globs matched against skill-relative paths. Excluded files are skipped by `inspect`, `lint` and `release` alike — see the [file funnel](./release-format.mdx#exclude-globs). |
 | `lint`     | object   | see below              | Lint behavior.                           |
 | `release`  | object   | see below              | Release behavior.                        |

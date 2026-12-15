@@ -18,12 +18,17 @@ skill:
     - "skills/*"
 ```
 
-A directory matching any pattern **and directly containing a `SKILL.md`**
-is a skill. That single rule expresses both worlds:
+A directory matching any pattern **and directly containing a `SKILL.md` or
+`skill.md`** is a skill. That single rule expresses both worlds:
 
 - **Single-repo:** `SKILL.md` sits at the root; the pattern `.` matches it.
 - **Monorepo:** skills sit one level down; `skills/*` matches each
-  directory that directly holds a `SKILL.md`.
+  directory that directly holds a `SKILL.md` or `skill.md`.
+
+Directories without either entry file are skipped during default discovery,
+so a `skills/*` pattern does not turn unrelated directories into errors. An
+explicit directory target without an entry file is still linted and reports
+`SPEC-001`.
 
 The same list, evaluated the same way, covers both. A repository can even be
 both at once — a root skill plus skills under `skills/` — which is a shape

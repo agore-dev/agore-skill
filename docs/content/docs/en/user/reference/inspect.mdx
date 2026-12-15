@@ -22,7 +22,7 @@ description: Reference for agore-skill inspect — flags, report rendering, and 
 
 `inspect` analyzes the context footprint of skills and prints one panel per
 skill. Targets are resolved from the arguments (skill names, paths, or
-`SKILL.md` file paths); with no arguments, every skill discovered through
+`SKILL.md`/`skill.md` file paths); with no arguments, every skill discovered through
 `skill.paths` is inspected.
 
 Zero-config: without an `agore.yaml`, the built-in defaults apply and the
@@ -146,7 +146,7 @@ Field definitions: [JSON schemas](./json-schemas.mdx).
 
 | Condition                        | Message                                                   | Exit |
 | -------------------------------- | --------------------------------------------------------- | ---- |
-| Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
+| Target matches nothing           | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md or skill.md).` | 1 |
 | `--changed` cannot resolve base  | `cannot compute changed skills from <base>...HEAD: ...`   | 1    |
 | Malformed `agore.yaml`           | `parse config <path>: ...`                                 | 1    |
-| Directory missing `SKILL.md`     | `load skill <name>: read <path>: ...`                      | 1    |
+| Directory missing entry file     | `load skill <name>: SKILL.md not found in skill directory "<dir>"` | 1 |

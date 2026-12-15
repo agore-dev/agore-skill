@@ -34,7 +34,7 @@ func TestBuildBundleDefaultsRootAndReportsMultipleErrors(t *testing.T) {
 	if err := os.MkdirAll(badDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# no frontmatter\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("---\nname: Bad_Name\ndescription: \"\"\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, err = BuildBundle(BuildOptions{

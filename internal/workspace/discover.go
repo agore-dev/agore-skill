@@ -10,10 +10,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/agore-dev/agore-skill/internal/skill"
 )
 
-// SkillFile is the marker file that turns a directory into a skill.
-const SkillFile = "SKILL.md"
+// SkillFile is the canonical marker file that turns a directory into a skill.
+const SkillFile = skill.FileName
 
 // Target is one discovered skill directory.
 type Target struct {
@@ -27,8 +29,9 @@ type Target struct {
 }
 
 // Discover expands the configured path patterns and returns every directory
-// that directly contains SKILL.md, in deterministic order. Unmatched glob
-// patterns are not errors.
+// that directly contains SKILL.md or skill.md, in deterministic order.
+// Unmatched glob patterns are not errors, and matching directories without an
+// entry file are skipped.
 func Discover(root string, patterns []string) ([]Target, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -109,8 +112,8 @@ func expand(root, pattern string) ([]string, error) {
 }
 
 func hasSkillFile(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, SkillFile))
-	return err == nil && !info.IsDir()
+	_, err := skill.FindEntryFile(dir)
+	return err == nil
 }
 
 // Select resolves explicit command-line targets (skill names or paths). With no
@@ -150,11 +153,14 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 				path = filepath.Join(absRoot, path)
 			}
 			info, statErr := os.Stat(path)
-			if statErr == nil && !info.IsDir() && filepath.Base(path) == SkillFile {
+			if statErr == nil && !info.IsDir() && skill.IsEntryFileName(filepath.Base(path)) {
 				path = filepath.Dir(path)
 				info, statErr = os.Stat(path)
 			}
-			if statErr == nil && info.IsDir() && hasSkillFile(path) {
+			// An explicitly named directory is selected even without an entry
+			// file so lint can report the missing entry point instead of a
+			// generic "target not found".
+			if statErr == nil && info.IsDir() {
 				abs, absErr := filepath.Abs(path)
 				if absErr != nil {
 					return nil, fmt.Errorf("resolve skill path %q: %w", want, absErr)
@@ -167,7 +173,7 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 			}
 		}
 		if match == nil {
-			return nil, fmt.Errorf("skill target %q not found (use a skill name or a directory containing %s)", want, SkillFile)
+			return nil, fmt.Errorf("skill target %q not found (use a skill name or a directory containing %s or %s)", want, skill.FileName, skill.LowercaseFileName)
 		}
 		if _, ok := seen[match.Dir]; ok {
 			continue

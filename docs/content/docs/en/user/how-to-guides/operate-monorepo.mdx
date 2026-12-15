@@ -17,7 +17,7 @@ skill:
     - "skills/*"
 ```
 
-A directory becomes a skill when it **directly contains a `SKILL.md` file**.
+A directory becomes a skill when it **directly contains a `SKILL.md` or `skill.md` file**. `SKILL.md` wins when both exist.
 So the default layout recognizes:
 
 <FileTree title="repo">
@@ -34,9 +34,9 @@ So the default layout recognizes:
 
 Two consequences to internalize:
 
-- The patterns are matched as directories, and only a direct `SKILL.md` child
+- The patterns are matched as directories, and only a direct entry-file child
   counts. `skills/alpha/docs/notes.md` does not create a skill; a
-  `SKILL.md` two levels below (`team/skills/alpha/SKILL.md`) is not found
+  An entry file two levels below (`team/skills/alpha/SKILL.md`) is not found
   under the default paths.
 - Unmatched glob patterns are not errors — an empty `skills/` directory is
   fine.
@@ -94,12 +94,13 @@ agore-skill inspect alpha beta       # several at once
 
 A name or path is resolved in two passes: first against the discovered skills
 (by name or relative path), then — as a fallback — against the filesystem,
-where any directory containing a `SKILL.md` is accepted even when it is
-outside `skill.paths`. Only when both passes fail do you get the strict
+where any directory containing a `SKILL.md` or `skill.md` is accepted even
+when it is outside `skill.paths`. Directories without an entry file are
+accepted as explicit targets too, so lint can report the missing entry point. Only when both passes fail do you get the strict
 error:
 
 <Terminal title="agore-skill inspect nope" tone="error">
-  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md).</TerminalLine>
+  <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md or skill.md).</TerminalLine>
 </Terminal>
 
 ## Changed-only workflows
