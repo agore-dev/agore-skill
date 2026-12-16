@@ -24,8 +24,8 @@ any order and each starts at a clean `$ ` prompt.
 
 Everything is pinned and provided by `mise` when you enter the repository:
 
-- VHS 0.12.1 (the `docs:vhs` task runs it; `mise exec -- vhs --version`)
-- `ttyd` and `ffmpeg` on `PATH` (VHS drives both)
+- VHS 0.12.1 and `ttyd` 1.7.7 (the `docs:vhs` task runs them; `mise exec -- vhs --version`)
+- `ffmpeg` on `PATH` (VHS and `ttyd` drive it); on hosts where Chrome is not auto-detected, set `CHROME_PATH`
 - The CLI binary: run `mise run build` first — every tape prepends
   `$PWD/bin` to `PATH`
 
@@ -64,9 +64,11 @@ task is safe before this directory is populated.
   host exports `NO_COLOR`, lipgloss falls back to monochrome even on a
   truecolor terminal. Do not remove these — the TUI renders monochrome
   without them.
-- **Theme**: `Set Theme "Catppuccin Mocha"` (list: `vhs themes`). Colors are
-  part of what the demos demonstrate, so the theme is a recording setting,
-  not a docs setting.
+- **Theme**: inline Catppuccin Mocha palette (`Set Theme { "background": "#1e1e2e", ... }`).
+  Named `Set Theme "Catppuccin Mocha"` trips a `fillborders` empty-color bug
+  in ffmpeg 9 with VHS 0.12, so every tape keeps the Catppuccin Mocha colors
+  as an inline JSON palette. Colors are part of what the demos demonstrate,
+  so the theme is a recording setting, not a docs setting.
 - **Sizing**: 1280×640 px, `FontSize 18`, `Framerate 24`, `TypingSpeed 25ms`,
   `CursorBlink false`. FontSize 22 is enough for the TUI demos but wraps the
   ~108-column help and checksum lines; 18px at 1280px keeps every recorded

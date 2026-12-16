@@ -17,6 +17,7 @@ goreleaser = "2.20.3"
 # jdx/mise-action, so do not use it here.)
 "github:nektos/act" = "0.2.87"
 "github:charmbracelet/vhs" = "0.12.1"
+ttyd = "1.7.7"
 
 # Put the pinned tool binaries ahead of system installs (for example a Homebrew
 # Go) so every task uses exactly the versions above.
