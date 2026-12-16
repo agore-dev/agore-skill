@@ -1,0 +1,79 @@
+---
+title: Templates
+description: Choose between minimal, progressive, and scripted templates, control placement, and scaffold non-interactively.
+---
+
+`agore-skill create` ships three embedded templates. Every scaffolded skill has valid frontmatter and passes `agore-skill lint` with zero errors and zero warnings.
+
+## Choose a template
+
+| Template | Files generated | Best for |
+| --- | --- | --- |
+| `minimal` | `SKILL.md` | Short skills that fit in one screen without extra references. |
+| `progressive` (default) | `SKILL.md`, `references/guide.md` | Keeping `SKILL.md` concise while placing detailed guidance behind a link. |
+| `scripted` | `SKILL.md`, `references/guide.md`, `scripts/run.sh` | Skills that ship executable scripts alongside instructions. |
+
+In `scripted`, `scripts/run.sh` starts with `#!/usr/bin/env sh` and is written with mode `0755`, clearing `SEC-002` out of the box.
+
+## Scaffold and control placement
+
+```bash
+agore-skill create my-skill -t progressive -d "Use when the agent needs to review pull requests against team conventions."
+```
+
+<Terminal title="agore-skill create my-skill -t progressive -d ...">
+  <TerminalLine type="output" tone="success">✓ Created skills/my-skill (progressive)</TerminalLine>
+  <TerminalLine type="output" tone="success">  SKILL.md</TerminalLine>
+  <TerminalLine type="output" tone="success">  references/guide.md</TerminalLine>
+</Terminal>
+
+**Placement** follows your config:
+
+- If `skill.paths` includes `skills/*` (the default), the skill is created at `skills/<name>`.
+- Otherwise it is created at `./<name>`.
+
+Override the parent directory with `--dir` (relative or absolute path):
+
+```bash
+agore-skill create my-skill -t minimal -d "Use when answering billing questions." --dir agents
+```
+
+Missing parent directories are created automatically. If the target directory or file already exists, `create` aborts with exit code `1` without touching anything.
+
+## Interactive vs. non-interactive usage
+
+In a TTY, omitting the name or description opens an interactive form asking for the kebab-case name, what the skill does, when the agent should trigger it, and the template. It composes the description as `<what>. Use when <when>.` (stripping a duplicate leading `"use when "`), satisfying `TRIG-001` automatically.
+
+<VhsDemo
+  name="create"
+  caption="The interactive form in motion: answers, arrow keys, submit."
+  alt="Terminal recording of agore-skill create: the huh form opens with Skill Name, What does this skill do?, When should the agent trigger this skill? and a Template select. The operator types demo-skill, a description and a trigger, nudges the template highlight and submits; the CLI answers with a green Created skills/demo-skill (progressive) line and the scaffolded file list."
+/>
+
+Outside a TTY (CI or scripts), pass both the positional name and `-d` / `--description`:
+
+```bash
+agore-skill create my-skill -d "Use when answering billing questions."
+```
+
+Omitting `-d` outside a TTY fails immediately:
+
+<Terminal title="agore-skill create" tone="error">
+  <TerminalLine type="output" tone="error">ERROR</TerminalLine>
+  <TerminalLine type="output" tone="error">--description is required outside a TTY.</TerminalLine>
+</Terminal>
+
+## Common failures
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Skill name "X" must be kebab-case (1-64 chars, e.g. demo-skill).` | Use lowercase letters, digits, and single hyphens only. |
+| `Target .../skills/my-skill already exists as a directory; refusing to overwrite.` | Pick another name or remove the existing target first. |
+| `Unknown template "bogus" (allowed: minimal, progressive, scripted).` | Use one of `minimal`, `progressive`, or `scripted`. |
+| `Create cancelled: huh: could not open a new TTY ...` | Pass the name and `-d` explicitly when running non-interactively. |
+
+## Related
+
+- Full `create` flags and validation: [CLI Reference](../reference/cli.mdx#create)
+- Why detail belongs in `references/`: [Context Disclosure & Zero-Config Discovery](../concepts/context-and-discovery.mdx)
+- All ten lint rules: [Lint Rules Reference](../reference/lint-rules.mdx)

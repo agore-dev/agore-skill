@@ -95,7 +95,7 @@ func AnalyzeWithOptions(s *skill.Skill, opts Options) (*Report, error) {
 	}
 	filter := filefilter.New(root, s.Dir, opts.Exclude)
 	existing, contents := map[string]struct{}{}, map[string][]byte{}
-	fileStats, err := walkSkill(s.Dir, filter, existing, contents)
+	fileStats, err := walkSkill(s.Dir, s.EntryFileName(), filter, existing, contents)
 	if err != nil { return nil, fmt.Errorf("scan skill directory %s: %w", s.Dir, err) }
 	referenced := collectReferences(s, existing, contents)
 	for i := range fileStats {
@@ -119,7 +119,7 @@ func AnalyzeWithOptions(s *skill.Skill, opts Options) (*Report, error) {
 	populateVersion(report, s, root)
 	return report, nil
 }
-func walkSkill(dir string, filter *filefilter.Filter, existing map[string]struct{}, contents map[string][]byte) ([]FileStat, error) {
+func walkSkill(dir, entryName string, filter *filefilter.Filter, existing map[string]struct{}, contents map[string][]byte) ([]FileStat, error) {
 	var stats []FileStat
 	err := filepath.WalkDir(dir, func(entryPath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil { return walkErr }
@@ -130,7 +130,7 @@ func walkSkill(dir string, filter *filefilter.Filter, existing map[string]struct
 			if entryPath != dir && filter.Skip(rel, true) { return filepath.SkipDir }
 			return nil
 		}
-		if rel == skill.FileName || filter.Skip(rel, false) { return nil }
+		if rel == entryName || filter.Skip(rel, false) { return nil }
 		info, err := entry.Info()
 		if err != nil || !info.Mode().IsRegular() { return err }
 		data, err := os.ReadFile(entryPath)

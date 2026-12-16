@@ -4,14 +4,15 @@ package workspace
 import (
 	"fmt"
 	"github.com/agore-dev/agore-skill/internal/git"
+	"github.com/agore-dev/agore-skill/internal/skill"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 )
 
-// SkillFile is part of the public package API.
-const SkillFile = "SKILL.md"
+// SkillFile is the canonical marker file that turns a directory into a skill.
+const SkillFile = skill.FileName
 
 // Target is part of the public package API.
 type Target struct {
@@ -20,7 +21,10 @@ type Target struct {
 	RelPath string
 }
 
-// Discover is part of the public package API.
+// Discover expands the configured path patterns and returns every directory
+// that directly contains SKILL.md or skill.md, in deterministic order.
+// Unmatched glob patterns are not errors, and matching directories without an
+// entry file are skipped.
 func Discover(root string, patterns []string) ([]Target, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -85,8 +89,8 @@ func expand(root, pattern string) ([]string, error) {
 	return matches, nil
 }
 func hasSkillFile(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, SkillFile))
-	return err == nil && !info.IsDir()
+	_, err := skill.FindEntryFile(dir)
+	return err == nil
 }
 // Select is part of the public package API.
 func Select(root string, patterns []string, explicit []string) ([]Target, error) {
@@ -117,10 +121,13 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 			if !filepath.IsAbs(path) {
 				path = filepath.Join(absRoot, path)
 			}
-			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() && filepath.Base(path) == SkillFile {
+			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() && skill.IsEntryFileName(filepath.Base(path)) {
 				path = filepath.Dir(path)
 			}
-			if info, statErr := os.Stat(path); statErr == nil && info.IsDir() && hasSkillFile(path) {
+			// An explicitly named directory is selected even without an entry
+			// file so lint can report the missing entry point instead of a
+			// generic "target not found".
+			if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
 				if abs, absErr := filepath.Abs(path); absErr == nil {
 					rel, _ := filepath.Rel(absRoot, abs)
 					match = &Target{Name: filepath.Base(abs), Dir: abs, RelPath: filepath.ToSlash(filepath.Clean(rel))}
@@ -128,7 +135,7 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 			}
 		}
 		if match == nil {
-			return nil, fmt.Errorf("skill target %q not found (use a skill name or a directory containing %s)", want, SkillFile)
+			return nil, fmt.Errorf("skill target %q not found (use a skill name or a directory containing %s or %s)", want, skill.FileName, skill.LowercaseFileName)
 		}
 		if _, dup := seen[match.Dir]; !dup {
 			seen[match.Dir] = struct{}{}

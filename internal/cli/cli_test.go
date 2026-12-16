@@ -1,15 +1,10 @@
 package cli
+
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
-	"strings"
-	"testing"
 	"github.com/agore-dev/agore-skill/internal/config"
 	"github.com/agore-dev/agore-skill/internal/inspect"
 	"github.com/agore-dev/agore-skill/internal/lint"
@@ -17,8 +12,16 @@ import (
 	"github.com/agore-dev/agore-skill/internal/skill"
 	"github.com/agore-dev/agore-skill/internal/ui"
 	"github.com/agore-dev/agore-skill/internal/workspace"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
 )
+
 const testDescription = "Use when testing the agore-skill command line interface and lifecycle behavior."
+
 type fakeGit struct {
 	changed  func(root, base string) ([]string, error)
 	describe func(root string) (string, error)
@@ -26,6 +29,7 @@ type fakeGit struct {
 	remote   func(root string) (string, error)
 	skillTag func(root, skill string) (string, error)
 }
+
 func (f *fakeGit) ChangedFiles(root, base string) ([]string, error) {
 	if f.changed != nil {
 		return f.changed(root, base)
@@ -56,6 +60,7 @@ func (f *fakeGit) SkillTagPointsAt(root, skill string) (string, error) {
 	}
 	return "", nil
 }
+
 type testEnv struct {
 	t   *testing.T
 	dir string
@@ -63,6 +68,7 @@ type testEnv struct {
 	buf *bytes.Buffer
 	git *fakeGit
 }
+
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	buf := &bytes.Buffer{}
@@ -365,7 +371,9 @@ func TestInspect(t *testing.T) {
 		t.Error("expected inspect json write error")
 	}
 }
+
 type failingWriter struct{}
+
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
 func TestLintAndSARIF(t *testing.T) {
 	env := newTestEnv(t)
@@ -431,6 +439,17 @@ func TestLintAndSARIF(t *testing.T) {
 	if _, err := bad.run("lint", "bad-skill", "--json", "--sarif"); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
 		t.Fatalf("conflict = %v", err)
 	}
+	out, err = bad.run("lint", "bad-skill", "--json")
+	if !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("broken frontmatter error = %v", err)
+	}
+	diagnostics = nil
+	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil {
+		t.Fatalf("JSON: %v\n%s", err, out)
+	}
+	if len(diagnostics) != 1 || diagnostics[0].RuleID != "SPEC-001" {
+		t.Errorf("broken frontmatter should report SPEC-001 only: %#v", diagnostics)
+	}
 	emptySARIF := newTestEnv(t)
 	emptySARIF.mustRun("init", "--yes")
 	if out = emptySARIF.mustRun("lint", "--sarif"); !strings.Contains(out, `"results": []`) {
@@ -483,6 +502,37 @@ func TestLintAndSARIF(t *testing.T) {
 		t.Error("expected lint json error")
 	}
 }
+func TestLintExplicitDirectoryMissingEntry(t *testing.T) {
+	env := newTestEnv(t)
+	env.mustRun("init", "--yes")
+	orphan := filepath.Join(env.dir, "skills", "orphan")
+	if err := os.MkdirAll(orphan, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(orphan, "README.md"), []byte("not a skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Default discovery still skips the directory.
+	out := env.mustRun("lint")
+	if !strings.Contains(out, "No skills found") {
+		t.Errorf("default output = %q", out)
+	}
+	out, err := env.run("lint", "skills/orphan", "--json")
+	if !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("error = %v\n%s", err, out)
+	}
+	var diagnostics []lint.Diagnostic
+	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil {
+		t.Fatalf("JSON: %v\n%s", err, out)
+	}
+	if len(diagnostics) != 1 || diagnostics[0].RuleID != "SPEC-001" {
+		t.Fatalf("diagnostics = %#v", diagnostics)
+	}
+	if !strings.Contains(diagnostics[0].Message, "SKILL.md not found in skill directory") {
+		t.Errorf("message = %q", diagnostics[0].Message)
+	}
+}
+
 func TestLintFixFlow(t *testing.T) {
 	env := newTestEnv(t)
 	env.mustRun("init", "--yes")

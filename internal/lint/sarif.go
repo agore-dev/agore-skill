@@ -23,7 +23,7 @@ func sarifRule(id, name, desc, level string) map[string]any {
 var sarifRules = func() []map[string]any {
 	rules := []map[string]any{
 		sarifRule("SPEC-001", "ValidFrontmatter", "SKILL.md must start with valid YAML frontmatter and contain only allowed fields.", "error"),
-		sarifRule("SPEC-002", "SkillNameValidity", "Frontmatter name must be kebab-case (1-64 chars) and match the skill directory name.", "error"),
+		sarifRule("SPEC-002", "SkillNameValidity", "Frontmatter name must be lowercase, use Unicode letters, numbers, and hyphens, be at most 64 code points, and match the normalized skill directory name.", "error"),
 		sarifRule("SPEC-003", "DescriptionBounds", "Description must be 1-1024 chars and compatibility at most 500 chars.", "error"),
 		sarifRule("LAYOUT-001", "DiscoverableDepth", "Skill directory must be root, <name>, or skills/<name> for discovery.", "error"),
 		sarifRule("TRIG-001", "TriggerDescription", "Description should state trigger conditions and be at least 40 chars.", "warning"),

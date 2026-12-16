@@ -2,11 +2,6 @@
 
 [English](README.md) · [简体中文](README.zh.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/agore-skill-dark.svg">
-  <img alt="Agore SKILL" src="docs/public/brand/agore-skill-light.svg" width="640">
-</picture>
-
 # Agore SKILL
 
 [![CI](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
@@ -16,7 +11,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://img.shields.io/badge/OpenSSF%20Scorecard-pending-yellow)](https://scorecard.dev/viewer/?uri=github.com/agore-dev/agore-skill)
 [![OpenSSF Best Practices](https://img.shields.io/badge/OpenSSF%20Best%20Practices-ready-brightgreen)](OPENSSF.md)
-[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](docs/README.md)
+[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](https://skill.agore.dev)
 
 `agore-skill` is a production-side SDLC CLI for [Agent Skills](https://agentskills.io). It initializes a repository, scaffolds new skills, shows how much context each skill costs, enforces deterministic lint rules, and releases skills with independent git tags. It is strictly orthogonal to consumption tools such as `npx skills` (skills.sh), which install skills; this CLI builds and ships them.
 
@@ -24,12 +19,12 @@
 
 Two invariants hold everywhere:
 
-- **Git tags are the single source of truth for versions.** A skill's version lives in a git tag (`<skill-name>/vX.Y.Z` or, in a single-skill repo, `vX.Y.Z`); `release` never rewrites `SKILL.md` to bump it.
-- **`lint --fix` is the one repair path.** It atomically repairs safe frontmatter and script-permission issues; no other command modifies skill files.
+- **Git tags are the single source of truth for versions.** A skill's version lives in a git tag (`<skill-name>/vX.Y.Z` or, in a single-skill repo, `vX.Y.Z`); `release` never modifies `SKILL.md` to bump it.
+- **`lint --fix` is a first-class atomic SDLC autofix tool.** It lazily and atomically repairs safe frontmatter and script-permission issues; no other command modifies skill files.
 
 ## Demo
 
-![agore-skill inspect: L1/L2/L3 context footprint panel](docs/public/demos/inspect.gif)
+![agore-skill inspect: L1/L2/L3 context footprint panel](docs/public/demos/workflow-inspect.gif)
 
 *`agore-skill inspect` shows each skill's L1 metadata budget, L2 body budget and the L3 progressive-disclosure tree with per-file token counts.*
 
@@ -44,7 +39,7 @@ Two invariants hold everywhere:
 - **GitHub publisher**: creates a release and uploads the raw bundle artifacts through the GitHub REST API with `GITHUB_TOKEN`. An opt-in ClawHub publisher streams the filtered skill directory directly with `CLAWHUB_TOKEN`.
 - **Snapshot mode**: `release --snapshot` bundles locally as `v0.0.0-snapshot` — no git tag, no clean-tree requirement, no upload, and works without an `agore.yaml`.
 - **Zero-config**: no `mode` field; skill paths default to `.` and `skills/*`, and `inspect`, `lint` and `release --snapshot` run without an `agore.yaml`. Evaluation is not part of this CLI; install `agore-eval` separately.
-- **Bilingual docs**: English and Chinese, organized as two audiences (User, Contributor) × the Diátaxis four quadrants.
+- **Bilingual docs**: English and Chinese, organized into a flattened 19-page structure (quickstart, guides, concepts, reference, contributing).
 
 ## Installation
 
@@ -89,7 +84,7 @@ The full documentation is bilingual and lives in the Fumadocs site under `docs/`
 | `agore-skill lint [target...]` | Run deterministic static checks on one or more skills; `--fix`/`--fix-dry-run` apply or preview safe fixes. |
 | `agore-skill release` | Lint, bundle and publish one skill release. |
 
-Evaluation is intentionally **not** a subcommand: install and run the standalone [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI directly. Every command accepts `--config` (path to `agore.yaml`), `--verbose` and `--no-color`; non-TTY output and `NO_COLOR` automatically render plain text. See the CLI reference in the [user docs](docs/content/docs/en/user/reference/cli.mdx) for the full flag matrix.
+Evaluation is intentionally **not** a subcommand: install and run the standalone [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI directly. Every command accepts `--config` (path to `agore.yaml`), `--verbose` and `--no-color`; non-TTY output and `NO_COLOR` automatically render plain text. See the CLI reference in the [docs](docs/content/docs/en/reference/cli.mdx) for the full flag matrix.
 
 ### Configuration
 
@@ -149,15 +144,15 @@ Current state: test coverage is above the **90.0%** gate (`scripts/coverage.sh`)
 - **CLI releases** are published on `v*` tags by [GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`) and signed with [cosign](https://github.com/sigstore/cosign) (`.github/workflows/release.yml`). Manual workflow dispatch defaults to a snapshot dry run that never publishes or signs.
 - **Skill releases** use the independent `<skill>/vX.Y.Z` tag namespace and never trigger the CLI release workflow; the `release` command lints, bundles and (optionally) publishes them.
 - **Snapshot mode** (`release --snapshot`, or a GoReleaser snapshot) produces artifacts locally without any tag or upload.
-- **No real release has been performed yet**; the pipeline is in place for the first tag.
 
 ## Documentation
 
-The Fumadocs site (`docs/`) is bilingual — English and Chinese, with the site root as a language chooser — and each locale has two audiences, **User** and **Contributor**, each organized into the Diátaxis four quadrants (tutorials, how-to guides, reference, explanation). The docs use custom MDX components (`FileTree`, `Terminal`, `Mermaid` diagrams and [VHS](https://github.com/charmbracelet/vhs) terminal recordings rendered by `mise run docs:vhs`).
+The Fumadocs + native shadcn (`@agore` registry) site (`docs/`) is bilingual — English and Chinese, with the site root as a language chooser — and each locale uses a flattened 19-page structure (quickstart, guides, concepts, reference, contributing). The docs use custom MDX components (`FileTree`, `Terminal`, `Mermaid` diagrams and [VHS](https://github.com/charmbracelet/vhs) terminal recordings rendered by `mise run docs:vhs`).
 
 - Entry points: `docs/content/docs/en/index.mdx`, `docs/content/docs/zh/index.mdx`
-- User reference (commands, lint rules, release format, JSON schemas): `docs/content/docs/en/user/reference/`
-- Contributor reference (architecture, CI workflows, mise tasks, release process): `docs/content/docs/en/contributor/reference/`
+- Guides and concepts: `docs/content/docs/en/guides/`, `docs/content/docs/en/concepts/`
+- Reference (CLI, config, lint rules, release format, JSON/SARIF): `docs/content/docs/en/reference/`
+- Contributing (architecture, dev setup, extending, maintainers): `docs/content/docs/en/contributing/`
 
 ## Contributing
 

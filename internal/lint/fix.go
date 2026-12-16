@@ -44,13 +44,11 @@ func ApplyFixes(s *skill.Skill, diagnostics []Diagnostic) ([]FilePatch, error) {
 		patch, err := FixFor(d, &work)
 		if err != nil { return nil, err }
 		if patch == nil { continue }
-		if patch.File == "" {
-			patch.File = skill.FileName
-		}
+		if patch.File == "" { patch.File = work.EntryFileName() }
 		if patch.Content != nil && isEntryFile(&work, patch.File) {
 			parsed := skill.ParseContent(patch.Content)
-			if !parsed.HasFrontmatter || parsed.FrontmatterErr != nil { return nil, fmt.Errorf("fix for %s would produce invalid SKILL.md", d.RuleID) }
-			parsed.Root, parsed.Dir, parsed.RelPath, parsed.Path = work.Root, work.Dir, work.RelPath, work.Path
+			if !parsed.HasFrontmatter || parsed.FrontmatterErr != nil { return nil, fmt.Errorf("fix for %s would produce invalid %s", d.RuleID, patch.File) }
+			parsed.Root, parsed.Dir, parsed.RelPath, parsed.Path, parsed.FileName = work.Root, work.Dir, work.RelPath, work.Path, work.FileName
 			work = *parsed
 		}
 		m := byFile[patch.File]
@@ -75,13 +73,7 @@ func ApplyFixes(s *skill.Skill, diagnostics []Diagnostic) ([]FilePatch, error) {
 	}
 	return patches, nil
 }
-func isEntryFile(s *skill.Skill, file string) bool {
-	base := skill.FileName
-	if s != nil && s.Path != "" {
-		base = filepath.Base(s.Path)
-	}
-	return filepath.ToSlash(file) == base
-}
+func isEntryFile(s *skill.Skill, file string) bool { return filepath.ToSlash(file) == s.EntryFileName() }
 func rawSkillContent(s *skill.Skill) []byte {
 	if s == nil { return nil }
 	if s.Raw != nil { return s.Raw }
@@ -136,7 +128,7 @@ func fixSpec001(ctx FixContext) (*FilePatch, error) {
 		updated := joinFrontmatter(fmLines, body)
 		parsed := skill.ParseContent(updated)
 		if !parsed.HasFrontmatter || parsed.FrontmatterErr != nil || slices.Contains(parsed.UnknownFields, "allowed_tools") { return nil, errors.New("fix for SPEC-001 did not produce valid frontmatter") }
-		return &FilePatch{File: entryFileName(s), Content: updated}, nil
+		return &FilePatch{File: s.EntryFileName(), Content: updated}, nil
 	}
 	return nil, nil
 }
@@ -144,28 +136,44 @@ func fixSpec002(ctx FixContext) (*FilePatch, error) {
 	s := ctx.Skill
 	if s == nil || !s.HasFrontmatter || s.Dir == "" { return nil, nil }
 	name, dirName := s.Frontmatter.Name, filepath.Base(s.Dir)
-	lower := strings.ToLower(name)
-	if name == "" || lower == name || lower != dirName || !kebabCaseRe.MatchString(lower) || len(lower) > 64 || !strings.EqualFold(name, dirName) { return nil, nil }
+	replacement, ok := nameLowercaseCandidate(name, dirName)
+	if !ok { return nil, nil }
 	fmLines, body, ok := splitFrontmatter(rawSkillContent(s))
 	if !ok { return nil, nil }
 	for i := 1; i < len(fmLines)-1; i++ {
 		if !topLevelKeyLine(trimLineEOL(fmLines[i]), "name") { continue }
-		line, ok := replaceScalarValue(fmLines[i], lower)
+		line, ok := replaceScalarValue(fmLines[i], replacement)
 		if !ok { return nil, nil }
 		fmLines[i] = line
 		updated := joinFrontmatter(fmLines, body)
 		parsed := skill.ParseContent(updated)
-		if !parsed.HasFrontmatter || parsed.FrontmatterErr != nil || !spec002Valid(parsed.Frontmatter.Name, dirName) { return nil, errors.New("fix for SPEC-002 did not produce a valid skill name") }
-		return &FilePatch{File: entryFileName(s), Content: updated}, nil
+		if !parsed.HasFrontmatter || parsed.FrontmatterErr != nil || parsed.Frontmatter.Name != replacement || !spec002Valid(parsed.Frontmatter.Name, dirName) { return nil, errors.New("fix for SPEC-002 did not produce a valid skill name") }
+		return &FilePatch{File: s.EntryFileName(), Content: updated}, nil
 	}
 	return nil, nil
 }
-var nameLineRe = regexp.MustCompile(`^(name[ \t]*:[ \t]*)(["']?)([^"'\s#]+)(["']?)([ \t]*(?:#.*)?)$`)
+var nameLineRe = regexp.MustCompile(`^(name[ \t]*:[ \t]*)(.*)$`)
 func replaceScalarValue(line, repl string) (string, bool) {
 	content := trimLineEOL(line)
 	m := nameLineRe.FindStringSubmatch(content)
-	if m == nil || m[2] != m[4] { return "", false }
-	return m[1] + m[2] + repl + m[4] + m[5] + line[len(content):], true
+	if m == nil { return "", false }
+	prefix, rest := m[1], m[2]
+	if rest == "" { return "", false }
+	if rest[0] == '\'' || rest[0] == '"' {
+		quote := rest[0]
+		end := strings.IndexByte(rest[1:], quote)
+		if end < 0 { return "", false }
+		end++
+		tail := rest[end+1:]
+		if trimmed := strings.TrimSpace(tail); trimmed != "" && !strings.HasPrefix(trimmed, "#") { return "", false }
+		return prefix + string(quote) + repl + string(quote) + tail + line[len(content):], true
+	}
+	end := strings.IndexAny(rest, " \t")
+	value, tail := rest, ""
+	if end >= 0 { value, tail = rest[:end], rest[end:] }
+	if value == "" || strings.HasPrefix(value, "#") { return "", false }
+	if trimmed := strings.TrimSpace(tail); trimmed != "" && !strings.HasPrefix(trimmed, "#") { return "", false }
+	return prefix + repl + tail + line[len(content):], true
 }
 func fixSec002(ctx FixContext) (*FilePatch, error) {
 	if runtime.GOOS == "windows" || ctx.Skill == nil || ctx.Skill.Dir == "" { return nil, nil }

@@ -99,7 +99,9 @@ func loadLintTarget(root string, target workspace.Target, lintConfig config.Lint
 	s, err := skill.Load(target.Dir)
 	report := &inspect.Report{SkillName: target.Name, SkillDir: target.RelPath, Files: []inspect.FileStat{}, BrokenRefs: []string{}, OrphanFiles: []string{}}
 	if err != nil {
-		s = skill.ParseFile(filepath.Join(target.Dir, skill.FileName))
+		if s == nil {
+			s = skill.ParseFile(filepath.Join(target.Dir, skill.FileName))
+		}
 		s.Dir = target.Dir
 	} else {
 		s.Root, s.RelPath = root, target.RelPath

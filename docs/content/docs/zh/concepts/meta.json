@@ -1,0 +1,10 @@
+{
+  "title": "设计原理",
+  "icon": "Lightbulb",
+  "defaultOpen": false,
+  "pages": [
+    "git-tag-versioning",
+    "context-and-discovery",
+    "boundary"
+  ]
+}

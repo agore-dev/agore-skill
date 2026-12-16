@@ -14,31 +14,31 @@ import {
 const stages = [
   {
     name: 'init',
-    href: '/docs/user/reference/init',
+    href: '/docs/reference/cli#init',
     Icon: Workflow,
-    caption: ['config & CI', '写好配置与 CI'],
+    caption: ['config & CI', '生成配置与 CI'],
   },
   {
     name: 'create',
-    href: '/docs/user/reference/create',
+    href: '/docs/reference/cli#create',
     Icon: PackagePlus,
     caption: ['scaffold a Skill', '生成 Skill 骨架'],
   },
   {
     name: 'inspect',
-    href: '/docs/user/reference/inspect',
+    href: '/docs/reference/cli#inspect',
     Icon: ScanSearch,
     caption: ['quantify context cost', '量化上下文成本'],
   },
   {
     name: 'lint',
-    href: '/docs/user/reference/lint',
+    href: '/docs/reference/cli#lint',
     Icon: ShieldCheck,
     caption: ['ten-rule gate', '十条规则把关'],
   },
   {
     name: 'release',
-    href: '/docs/user/reference/release',
+    href: '/docs/reference/cli#release',
     Icon: Tag,
     caption: ['bundle & publish', '打包归档发布'],
   },

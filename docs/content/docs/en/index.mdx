@@ -1,56 +1,68 @@
 ---
-title: Documentation
-description: One docs site, two audiences — pick User docs or Contributor docs, then the Diátaxis quadrant that matches your need.
+title: Overview
+description: agore-skill is the production-side CLI for Agent Skills — initialize, scaffold, inspect, lint, fix, and release with independent git tags.
 ---
 
-Welcome to the `agore-skill` documentation.
+`agore-skill` is the **production-side lifecycle CLI** for Agent Skills. It helps you author, check, bundle, and ship skills like software, while staying strictly orthogonal to consumption tools such as `npx skills add` (skills.sh).
 
-`agore-skill` is the **production-side lifecycle manager** for Agent Skills in
-the Agore ecosystem. It initializes a repository, scaffolds new skills, shows
-how much context each skill costs, enforces deterministic lint rules, and
-releases skills with independent git tags. It is strictly orthogonal to
-consumption tools such as `npx skills` (skills.sh), which install skills; this
-CLI builds and ships them.
+## Two invariants
 
-## Two audiences, one site
+1. **Git tags are the single source of truth for versions**: Every skill is versioned by an independent `<skill>/vX.Y.Z` tag (single-skill repos also accept plain `vX.Y.Z`). `release` never modifies `SKILL.md` and never creates bump commits; `lint --fix` is a first-class atomic SDLC autofix tool for safe frontmatter and script-permission repairs.
+2. **What you inspect is what you publish, offline and deterministic**: `inspect`, `lint`, and `release` share the exact same file funnel (dotfiles, `dist/`, `agore.yaml`, `.gitignore`, and `skill.exclude`). Offline token estimation, deterministic ordering, and pinned archive timestamps keep checks and release bundles reproducible on every machine.
 
-The documentation has exactly two top-level sections, and every page belongs
-to one of them:
+## Five commands at a glance
 
-| Section             | You are here to...                                                            | Start at                     |
-| ------------------- | ------------------------------------------------------------------------------ | ---------------------------- |
-| **User docs**       | Use the CLI on your skills: install, scaffold, lint, inspect, release.          | [User docs](./user/index.mdx) |
-| **Contributor docs**| Develop the CLI itself, its CI, its docs site, or its release process.          | [Contributor docs](./contributor/index.mdx) |
+| Command | What it does |
+| --- | --- |
+| `agore-skill init` | Write `agore.yaml`, `.gitignore`, and `.github/workflows/agore-skill.yml` |
+| `agore-skill create [name]` | Scaffold a new skill from an embedded template (`minimal`, `progressive`, `scripted`) |
+| `agore-skill inspect [target...]` | Quantify L1 / L2 / L3 context costs, broken links, orphans, and version state |
+| `agore-skill lint [target...]` | Run ten deterministic checks with `--strict`, `--fix`, `--json`, and `--sarif` |
+| `agore-skill release` | Gate on lint, build `zip` / `tar.gz` / checksums / changelog, and publish to GitHub or ClawHub |
 
-Not sure which one you are? If the thing you are shipping is a *skill*, you
-are a user. If the thing you are shipping is a *change to `agore-skill`* — or
-you want to know how the tool, its tests and its release pipeline work — you
-are a contributor.
+<Mermaid
+  ariaLabel="The five core commands of agore-skill"
+  chart={`
+flowchart LR
+    I["init: writes agore.yaml and CI"] --> C["create: scaffold a skill"]
+    C --> INS["inspect: context footprint"]
+    C --> L["lint: ten deterministic rules"]
+    INS --> REL["release: tag + lint gate + bundle + publish"]
+    L --> REL
+`}
+/>
 
-## The four quadrants
+## Next steps
 
-Each section is organized with the [Diátaxis](https://diataxis.fr) system.
-The switcher at the top of every docs page moves between the two sections;
-inside each section, the sidebar groups the same four quadrants:
-
-| Quadrant      | Question it answers                             | Start here when you...                          |
-| ------------- | ------------------------------------------------ | ------------------------------------------------ |
-| Tutorials     | How do I learn it, step by step?                 | Are new to the tool and want a guided lesson.    |
-| How-to guides | How do I get this specific thing done?           | Know the basics and have a concrete goal.        |
-| Reference     | What exactly does this command/field/rule mean?  | Need a precise fact while working.               |
-| Explanation   | Why is it designed this way?                     | Want to understand the reasoning behind it.      |
-
-Tutorials and how-to guides are action-oriented: follow the steps. Reference
-pages describe, they never teach. Explanation answers "why" and is the only
-place where trade-offs are on-topic.
-
-## Where to go first
-
-- Not installed yet? The first user tutorial covers prerequisites and
-  installation: [Install and build the CLI](./user/tutorials/installation.mdx).
-- Want the five-minute guided tour from empty directory to a snapshot
-  release? [Your first skill end-to-end](./user/tutorials/first-skill.mdx).
-- Setting up to work *on* this repository?
-  [Development setup](./contributor/tutorials/development-setup.mdx).
-- Curious why the site is organized this way?
-  [About the docs information architecture](./contributor/explanation/docs-information-architecture.mdx).
+<Cards>
+  <Card
+    title="Quickstart"
+    description="Install the CLI and take an empty directory to a snapshot release in five minutes."
+    href="./quickstart.mdx"
+  />
+  <Card
+    title="CLI Reference"
+    description="All five commands, flags, defaults, and exit codes."
+    href="./reference/cli.mdx"
+  />
+  <Card
+    title="Lint, Budgets & CI Gates"
+    description="Read L1/L2/L3 panels, block PRs with --strict, and upload SARIF to GitHub."
+    href="./guides/lint-and-budgets.mdx"
+  />
+  <Card
+    title="Bundle & Release"
+    description="Cut tag-based releases and publish to GitHub Releases or ClawHub."
+    href="./guides/release.mdx"
+  />
+  <Card
+    title="agore.yaml Reference"
+    description="Every config field, type, default value, and loader tolerance rule."
+    href="./reference/config.mdx"
+  />
+  <Card
+    title="Contributing"
+    description="Set up the pinned mise toolchain, run tests and e2e checks, or extend the CLI."
+    href="./contributing/dev-setup.mdx"
+  />
+</Cards>

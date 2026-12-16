@@ -1,0 +1,144 @@
+---
+title: Lint & CI
+description: Inspect L1/L2/L3 context budgets, gate pull requests with agore-skill lint --strict and --fix-dry-run, and upload SARIF to GitHub code scanning.
+---
+
+Use `inspect` to measure what each skill costs in context and `lint` to enforce all ten deterministic rules on every pull request. `release` never modifies `SKILL.md`; `lint --fix` is a first-class atomic SDLC autofix tool.
+
+## Inspect context budgets
+
+```bash
+agore-skill inspect
+```
+
+<Terminal title="agore-skill inspect">
+  <TerminalLine type="output" noWrap>╭─────────────────────────────────────────────╮</TerminalLine>
+  <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill  [unreleased] │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ L1 Metadata: 21 / 120 tokens                │</TerminalLine>
+  <TerminalLine type="output" noWrap>│   ████░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ L2 Body: 128 / 2500 tokens (20 / 300 lines) │</TerminalLine>
+  <TerminalLine type="output" noWrap>│   █░░░░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
+  <TerminalLine type="output" noWrap>│                                             │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ L3 Progressive Disclosure  108 tokens       │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ SKILL.md                                    │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ ╰──references/                              │</TerminalLine>
+  <TerminalLine type="output" noWrap>│    ╰──guide.md (108 tokens)                 │</TerminalLine>
+  <TerminalLine type="output" noWrap>│ ╰──scripts/                                 │</TerminalLine>
+  <TerminalLine type="output" noWrap>│    ╰──run.sh (17 tokens) [exec]             │</TerminalLine>
+  <TerminalLine type="output" noWrap>╰─────────────────────────────────────────────╯</TerminalLine>
+</Terminal>
+
+- **Version badge**: muted `[unreleased]` with no tag, green `[v1.2.0]` on the latest `<skill>/v*` tag, or yellow `[v1.2.0 · +N unreleased]` when commits landed after the tag.
+- **L1 Metadata**: frontmatter `name` + `description` tokens against `description_max_tokens` (default `120`).
+- **L2 Body**: `SKILL.md` body tokens and lines against `body_max_tokens` (`2500`) and `body_max_lines` (`300`).
+- **L3 Progressive Disclosure**: tree of `references/`, `scripts/`, and `assets/` files. Binary files (NUL byte in the first 512 bytes) display as `logo.png (15 B, binary)`, contribute zero tokens, and are skipped by `SEC-001`.
+- **Leaf markers**: `(N tokens)`, `[ORPHAN]` (unreachable from `SKILL.md` directly or transitively via `references/*.md`), `[MISSING]` (dead link), and `[exec]` (executable permission).
+
+<Mermaid
+  ariaLabel="How inspect builds a report"
+  chart={`
+flowchart LR
+    A["targets from args or all discovered skills"] --> B["parse each SKILL.md: frontmatter + body + local references"]
+    B --> C["estimate tokens: ASCII at 1/4, non-ASCII at 1.5"]
+    C --> D["L1 metadata budget, L2 body tokens + lines"]
+    D --> E["collect L3 files under references/, scripts/, assets/"]
+    E --> F{"each referenced file"}
+    F -- "path missing" --> G["broken_refs — error CTX-002"]
+    F -- "never referenced" --> H["orphan_files — warning CTX-003"]
+    F -- ok --> I["file report: tokens, lines, exec"]
+    G --> J["report per skill — rendered panel or --json"]
+    H --> J
+    I --> J
+`}
+/>
+
+For scripts and dashboards, use `agore-skill inspect --json` (see [JSON & SARIF Schemas](../reference/json-schemas.mdx)) or narrow to branch edits with `agore-skill inspect --changed`.
+
+## Gate pull requests in CI
+
+One command gates a pull request:
+
+```bash
+agore-skill lint --strict --changed
+```
+
+- `--changed` lints only skills touched by the branch or uncommitted working-tree edits.
+- `--strict` fails on warnings as well as errors (also configurable via `skill.lint.strict: true` in `agore.yaml`).
+
+`agore-skill init` already generates this gate in `.github/workflows/agore-skill.yml`.
+
+### Exit codes
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | No errors, and under `--strict` no warnings either. An empty repo with no discovered skills prints `No skills found.` and exits `0`. |
+| `1` | At least one `Error`, a `Warning` under `--strict` (`Lint found blocking diagnostics.`), or pending diffs under `--fix-dry-run`. |
+
+### Auto-fix and dry-run checks
+
+Apply safe repairs locally with the first-class lazy autofix (`allowed_tools` → `allowed-tools`, trim/NFKC-lowercase `name` matching the directory, `+x` on scripts with a shebang):
+
+```bash
+agore-skill lint --changed --fix
+```
+
+Reject unfixed branches in CI without writing files:
+
+```bash
+agore-skill lint --changed --fix-dry-run
+```
+
+`--fix-dry-run` exits `1` and prints a unified diff whenever a safe fix is pending.
+
+## GitHub code scanning with SARIF
+
+Emit a SARIF 2.1.0 log and upload it to GitHub code scanning so annotations land directly on the PR diff:
+
+```yaml
+# .github/workflows/agore-skill.yml
+permissions:
+  security-events: write
+
+steps:
+  - name: Lint skills
+    run: agore-skill lint --strict --sarif > results.sarif
+  - name: Upload SARIF
+    if: always()
+    uses: github/codeql-action/upload-sarif@v4
+    with:
+      sarif_file: results.sarif
+```
+
+`--sarif` preserves normal exit codes; `if: always()` ensures annotations still upload when lint fails. `--sarif` and `--json` are mutually exclusive. For generic tooling, `agore-skill lint --json` emits a flat JSON array of diagnostic objects (`[]` when clean).
+
+## Ignore specific rules
+
+```yaml
+# agore.yaml
+skill:
+  lint:
+    ignore:
+      - TRIG-001
+      - CTX-003
+```
+
+Avoid ignoring `CTX-002` (broken links) or `SEC-001` (secrets).
+
+## Quick fixes per rule
+
+- **`SPEC-001` (Error)**: Entry file (`SKILL.md` or `skill.md`) must exist, wrap YAML frontmatter in `---` delimiters, and omit unknown top-level keys. Missing or unparseable entry files stop at `SPEC-001` with no field-rule cascade. Run `lint --fix` to rename `allowed_tools` → `allowed-tools`.
+- **`SPEC-002` (Error)**: `name` must be lowercase using Unicode letters, numbers, and single hyphens (≤ 64 code points), matching the directory base name after NFKC normalization. Run `lint --fix` for safe normalization/lowercasing repairs (including Unicode names).
+- **`SPEC-003` (Error)**: Keep `description` non-empty and ≤ 1024 code points, and `compatibility` ≤ 500 code points.
+- **`LAYOUT-001` (Error)**: Place the skill at `.`, `<name>`, or `<parent>/<skill-name>` (depth at most 2).
+- **`TRIG-001` (Warning)**: Write a description of at least 40 Unicode code points with word-bounded trigger wording such as `"Use when..."` (or Chinese `适用于` / `当`).
+- **`CTX-001` (Warning)**: Trim L1/L2 content, move details into `references/`, or tune `skill.lint.budgets`.
+- **`CTX-002` (Error)**: Fix the path, create the missing file, or remove the broken link.
+- **`CTX-003` (Warning)**: Link the file from `SKILL.md` (or a reached `references/*.md`) or delete it.
+- **`SEC-001` (Error)**: Remove hardcoded secrets (`sk-...`, `ghp_...`, `AKIA...`) or local absolute paths (`/Users/...`, `/home/...`, `C:\Users\...`), rotate leaked keys, and use environment variables / relative paths.
+- **`SEC-002` (Warning)**: Add a `#!` shebang line and run `chmod +x` (or `lint --fix` when a shebang is already present).
+
+## Related
+
+- Exact trigger logic and message templates: [Lint Rules Reference](../reference/lint-rules.mdx)
+- Full `inspect` and `lint` flag tables: [CLI Reference](../reference/cli.mdx#lint)
+- JSON and SARIF field reference: [JSON & SARIF Schemas](../reference/json-schemas.mdx)

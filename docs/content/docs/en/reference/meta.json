@@ -1,0 +1,12 @@
+{
+  "title": "Reference",
+  "icon": "Terminal",
+  "defaultOpen": true,
+  "pages": [
+    "cli",
+    "config",
+    "lint-rules",
+    "release-format",
+    "json-schemas"
+  ]
+}

@@ -1,0 +1,114 @@
+---
+title: Release format
+description: Tag grammar, shared file funnel, exclude globs, archive layout, SHA-256 checksums, and changelog generation.
+---
+
+## Tag formats and precedence
+
+`agore-skill release` accepts two strict SemVer tag formats:
+
+1. **Standard independent tag (always valid)**: `<skill-name>/v<SemVer>` (e.g. `diataxis/v1.2.0`).
+2. **Single-skill compatibility tag**: `v<SemVer>` (e.g. `v1.2.0`), accepted only when the workspace has exactly one skill. Multi-skill workspaces fail with `plain tag "v1.2.0" is ambiguous in a workspace with 2 skills; use <skill>/v1.2.0`.
+
+- SemVer is enforced strictly (`vMAJOR.MINOR.PATCH`, optional `-prerelease` and `+build`, no leading zeros).
+- Skill names in tags must be kebab-case and match a discovered skill.
+- **Single-skill rule**: every release bundles exactly one skill; there are no multi-skill bundles.
+
+When `--tag` is omitted, tag resolution checks only tags on `HEAD` in this order (never falling back to an older tag):
+
+1. CI tag push: `GITHUB_REF_TYPE=tag` with non-empty `GITHUB_REF_NAME`;
+2. With `--skill <name>`: lexicographically first `<skill>/v*` SemVer tag from `git tag --points-at HEAD`;
+3. Lexicographically first `<skill>/v*` or `v*` SemVer tag from `git tag --points-at HEAD`;
+4. Fallback: `git describe --tags --exact-match HEAD`.
+
+## Archive layout & determinism
+
+After passing the lint gate (any `Error` aborts; `Warning`s pass unless `skill.lint.strict: true` makes warnings block too), bundling writes:
+
+- `dist/<skill>_<version>.zip` (deflate)
+- `dist/<skill>_<version>.tar.gz` (gzipped tar)
+
+Both contain a single top-level directory named after the skill:
+
+<FileTree title="archive root">
+  <FileTree.Folder name="demo-skill">
+    <FileTree.File name="SKILL.md" note="entrypoint" />
+    <FileTree.Folder name="references">
+      <FileTree.File name="guide.md" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+</FileTree>
+
+Entry timestamps are pinned to `1980-01-01 00:00:00 UTC` and file permissions are preserved (`+x` stays intact), making identical content produce byte-identical archives.
+
+## The file funnel
+
+`inspect`, `lint`, and `release` share the same three-layer filter (`internal/filefilter`):
+
+1. **Always skipped (any depth)**:
+
+| Always skipped | Examples |
+| --- | --- |
+| Dotfiles and dot-directories | `.git`, `.github`, `.DS_Store`, `.env`, `.gitignore` |
+| Workspace-root `dist/` | `dist/` |
+| `agore.yaml` at the skill root | `agore.yaml` |
+
+2. **`.gitignore` rules** read from the workspace root and (when different) the skill directory. Blank lines, `#` comments, and `!` negation lines are ignored (**negation is not supported**). Trailing `/` (`node_modules/`) matches directories at any depth; patterns without `/` (`*.log`) match basenames at any depth; patterns containing `/` (`build/out.txt`, optional leading `/`) anchor to the `.gitignore` location.
+3. **Exclude globs** from `skill.exclude` (see below).
+
+## Exclude globs
+
+Patterns come from `skill.exclude` (defaults `evals/**`, `tests/**`, `**/*_test.*`) matched against skill-relative forward-slash paths. There is no legacy `skill.release.exclude` alias.
+
+| Pattern | Matches |
+| --- | --- |
+| `*` | Any characters within one path segment (not `/`) |
+| `**` | Any characters across segments; `**/` matches zero or more directories |
+| `?` | Exactly one non-slash character |
+| `[abc]` / `[!abc]` | Character class (`!` negates) |
+
+## Checksums
+
+`dist/<skill>_<version>_checksums.txt` lists SHA-256 digests in `<hex>  <basename>` format (`sha256sum -c` compatible):
+
+<Terminal title="demo-skill_v0.0.0-snapshot_checksums.txt">
+  <TerminalLine type="output" noWrap>b5ade79099be2132e127443f6462e65ee448fbe8c57f9f1ccc20f6b980d85444  demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" noWrap>a7cee2e555a1792da1304d646d98952e6f446566724e9d8de9e2190ae28def62  demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+</Terminal>
+
+## Changelog
+
+`dist/<skill>_<version>_CHANGELOG.md` is generated with:
+
+1. **`## Install via skills.sh`** using the resolved repo slug (`project.repository` → `origin` remote → `project.name`) and exact tag (or `v0.0.0-snapshot` in snapshot mode):
+
+````markdown
+# demo-skill v1.2.0
+
+## Install via skills.sh
+
+```bash
+npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
+```
+
+## Changes
+````
+
+2. **`## Changes`**: `git log <range> --oneline -- <skill-rel-path>` from the newest previous `<skill>/v*` tag (`git tag --list "<skill>/v*" --sort=-v:refname`) to the current tag/HEAD. Snapshot mode or repos without history write `_No changes recorded for this skill._`.
+
+## Snapshot vs. real release
+
+| Aspect | `--snapshot` | Real release |
+| --- | --- | --- |
+| Version | Fixed `v0.0.0-snapshot` | From git tag |
+| Git tag required | No | Yes (on `HEAD` or `--tag`) |
+| Clean tree | Not required | Required |
+| `agore.yaml` | Optional (zero-config) | Required |
+| Remote publishing | Never | Configured `publishers` (`github`, `clawhub`) |
+| Changelog commits | None | Path-scoped git log |
+
+## Related
+
+- Step-by-step release guide: [Bundle & Release](../guides/release.mdx)
+- Why versions live only in git tags: [Why Git Tags Are the SSOT](../concepts/git-tag-versioning.mdx)
+- CLI binary release pipeline: [Maintainers Guide](../contributing/maintainers.mdx)

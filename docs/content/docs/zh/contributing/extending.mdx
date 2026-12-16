@@ -1,0 +1,90 @@
+---
+title: 扩展命令与规则
+description: 按照 App 依赖注入模式新增 Cobra 命令，或在 internal/lint 中实现确定性静态规则与安全自动修复。
+---
+
+`agore-skill` 刻意保持克制的命令总数（5 个核心命令）与固定规则集（10 条 Lint 规则）。新增命令或规则首先是一项产品设计决策；达成共识后，可按以下工程步骤落地。
+
+## 新增一条 Lint 规则
+
+### 1. 确定规则编号与契约
+
+规则 ID 按关注域分前缀并在同前缀内递增：`SPEC-*`（规范）、`LAYOUT-*`（目录层级）、`TRIG-*`（触发词）、`CTX-*`（上下文与引用）、`SEC-*`（安全）。确定严重级别（`Error` 或 `Warning`）、精确触发边界以及格式化消息模板。
+
+### 2. 在 `internal/lint/rules.go` 中实现
+
+1. 规则按固定顺序执行（`SPEC-001` 到 `SEC-002`），且命中 `skill.lint.ignore` 时自动跳过。
+2. 规则函数只从传入的 `*skill.Skill`、`*inspect.Report` 与 `config.LintConfig` 推导结果，严禁执行额外磁盘 I/O、读取系统时间或引入随机性。
+3. 构造 `lint.Diagnostic`，填入规则 ID、严重级别、目标文件与精确消息。
+
+### 3. 挂载安全自动修复（可选）
+
+仅当修复**可证明安全**（精确符合作者意图、不改变原语义，且修复后能消除该诊断）时，才在 `internal/lint/fix.go` 中实现惰性 `FixFunc`，并在 `linter.go` 的 `ruleDef.fix` 上注册。JSON 诊断中不携带内嵌修复对象。
+
+```go
+func fixExample(ctx FixContext) (*FilePatch, error) {
+    s := ctx.Skill
+    // 基于 s.Raw 惰性计算编辑，并返回 s.EntryFileName() 作为文件。
+    updated := applyExampleFix(s)
+    parsed := skill.ParseContent(updated)
+    if !parsed.HasFrontmatter || !ruleClears(parsed) { return nil, errors.New("fix did not clear the rule") }
+    return &FilePatch{File: s.EntryFileName(), Content: updated}, nil
+}
+```
+
+编写安全修复器时必须遵守六条约束：
+
+- 字节/行处理必须基于原始 `s.Raw`，绝不能用 `s.Body`（解析器会对 `Body` 归一化换行符并剥离 BOM）。
+- 通过 `s.EntryFileName()` 获取入口文件名，绝不硬编码 `SKILL.md`（`skill.md` 也是合法入口文件）。
+- 保留标量引号、注释、CRLF 与 BOM；遇到流式映射、重复键、尾部多余内容等无法无歧义原地替换的形态时放弃修复。
+- 返回补丁前先在内存应用编辑并重新解析，确认规则不再触发；校验不通过则不返回修复。
+- 权限修复通过 `FilePatch.AddMode` 只作用于 Skill 目录内的常规非符号链接文件，绝不猜测补写 shebang。
+- 把判定逻辑拆为独立窄函数（如 `nameLowercaseCandidate`），方便单测覆盖。
+
+### 4. 补齐表驱动测试并守住模板不变式
+
+在 `internal/lint/rules_test.go` 中至少补充以下用例：
+
+- 触发条件正例与刚好不触发的边界反例；
+- 消息文本逐字节匹配模板；
+- 列入 `skill.lint.ignore` 时完全跳过（也不产生修复）；
+- 若挂载自动修复，补测修复后重跑归零、二次运行无修复、风险语法拒绝修复，以及 CRLF / BOM / 引号保留。
+
+运行测试并确认三套内置脚手架模板依然保持 **0 Error、0 Warning**：
+
+```bash
+mise run test
+mise run cover
+```
+
+### 5. 同步文档
+
+- 在 [10 条 Lint 规则一览](../reference/lint-rules.mdx)（中英文）补充触发逻辑、模板和自动修复边界；
+- 在 [上下文预算、Lint 与 CI 门禁](../guides/lint-and-budgets.mdx) 补充对应修复建议；
+- 最终运行 `mise run check` 确保全绿。
+
+---
+
+## 新增一个 CLI 命令
+
+### 1. 基于 `App` 编写命令文件
+
+1. 新建 `internal/cli/<name>.go`，提供一个接收 `*App`、返回 `*cobra.Command` 的构造函数。
+2. 在 `internal/cli/root.go` 的 `NewRootCmd` 中注册该命令。
+3. 所有外部交互（工作目录 `app.workdir()`、配置路径 `app.configPath(cmd)`、`app.Git`、终端输出）全部通过 `App` 访问，禁止直接调用 `os.Getenv` 或 `exec.Command`。
+4. 直接返回 `error`，由入口处的 `charmbracelet/fang` 统一打印横幅并转为退出码 `1`。
+5. 除非像 `release` 一样强依赖发布策略，否则必须支持在没有 `agore.yaml` 时零配置运行。
+
+### 2. 补充进程内命令测试
+
+在 `internal/cli/cli_test.go` 中通过注入假 `App` 覆盖：
+
+- 正常流程输出断言；
+- 每个错误分支的精确错误信息；
+- 对应的错误返回（退出路径）。
+
+### 3. 同步文档与官网
+
+- 更新 [CLI 命令参考](../reference/cli.mdx)（中英文）与 `docs/app/[lang]/(home)/page.tsx` 中的命令说明与统计数字；
+- 若改动影响了 `root.go` 的帮助横幅或命令输出，重新录制对应 VHS 演示（见 [仓库约定、文档维护、发版与安全](./maintainers.mdx#文档站与-vhs-录屏维护)）；
+- 运行 `mise run check` 验证全部检查通过。

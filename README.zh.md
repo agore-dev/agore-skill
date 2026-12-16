@@ -2,11 +2,6 @@
 
 [English](README.md) · 简体中文
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/agore-skill-dark.svg">
-  <img alt="Agore SKILL" src="docs/public/brand/agore-skill-light.svg" width="640">
-</picture>
-
 # Agore SKILL
 
 [![CI](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
@@ -16,7 +11,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://img.shields.io/badge/OpenSSF%20Scorecard-pending-yellow)](https://scorecard.dev/viewer/?uri=github.com/agore-dev/agore-skill)
 [![OpenSSF Best Practices](https://img.shields.io/badge/OpenSSF%20Best%20Practices-ready-brightgreen)](OPENSSF.md)
-[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](docs/README.md)
+[![Docs](https://img.shields.io/badge/docs-EN%20%2F%20%E4%B8%AD%E6%96%87-blue)](https://skill.agore.dev)
 
 `agore-skill` 是面向 [Agent Skills](https://agentskills.io) 的生产端 SDLC CLI。它负责初始化仓库、脚手架生成新的 Skill、展示每个 Skill 的上下文占用、强制执行确定性 lint 规则，并通过独立的 Git Tag 发布 Skill。它与 `npx skills`（skills.sh）等负责安装 Skill 的消费端工具严格正交；本 CLI 负责构建与发布 Skill。
 
@@ -24,12 +19,12 @@
 
 两条不变式在任何地方都成立：
 
-- **Git Tag 是版本的唯一事实来源。** Skill 的版本保存在 Git Tag（`<skill-name>/vX.Y.Z`，单 Skill 仓库也可用 `vX.Y.Z`）中；`release` 绝不通过改写 `SKILL.md` 来递增版本。
-- **`lint --fix` 是唯一的修复入口。** 它原子地修复安全的 frontmatter 与脚本权限问题；其他命令不会修改 Skill 文件。
+- **Git Tag 是版本的唯一事实来源。** Skill 的版本保存在 Git Tag（`<skill-name>/vX.Y.Z`，单 Skill 仓库也可用 `vX.Y.Z`）中；`release` 绝不修改 `SKILL.md` 来递增版本。
+- **`lint --fix` 是一等公民的原子 SDLC 自动修复工具。** 它惰性、原子地修复安全的 frontmatter 与脚本权限问题；其他命令不会修改 Skill 文件。
 
 ## 演示
 
-![agore-skill inspect：L1/L2/L3 上下文占用面板](docs/public/demos/inspect.gif)
+![agore-skill inspect：L1/L2/L3 上下文占用面板](docs/public/demos/workflow-inspect.gif)
 
 *`agore-skill inspect` 展示每个 Skill 的 L1 元数据预算、L2 正文预算，以及带逐文件 Token 计数的 L3 渐进式披露树。*
 
@@ -44,7 +39,7 @@
 - **GitHub 发布器**：通过使用 `GITHUB_TOKEN` 的 GitHub REST API 创建 release 并以裸二进制流上传归档产物；可选的 ClawHub 发布器使用 `CLAWHUB_TOKEN` 直接流式上传过滤后的 Skill 目录。
 - **快照模式**：`release --snapshot` 在本地以 `v0.0.0-snapshot` 打包 — 不打 Git Tag、不要求干净工作树、不上传，且无需 `agore.yaml` 即可运行。
 - **零配置**：没有 `mode` 字段；Skill 路径默认为 `.` 与 `skills/*`，`inspect`、`lint` 与 `release --snapshot` 无需 `agore.yaml` 即可运行。评测不在本 CLI 内，请单独安装 `agore-eval`。
-- **双语文档**：英文与中文，按两类受众（User、Contributor）× Diátaxis 四象限组织。
+- **双语文档**：英文与中文，采用扁平化的 19 页结构（快速开始、指南、概念、参考、贡献）。
 
 ## 安装
 
@@ -89,7 +84,7 @@ agore-skill release --skill demo-skill --snapshot --clean
 | `agore-skill lint [target...]` | 对一个或多个 Skill 运行确定性静态检查；`--fix`/`--fix-dry-run` 应用或预览安全修复。 |
 | `agore-skill release` | 对一次 Skill 发布执行 lint、打包与发布。 |
 
-评测特意**不是**子命令：请单独安装并直接运行 [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI。每个命令都接受 `--config`（`agore.yaml` 的路径）、`--verbose` 与 `--no-color`；非 TTY 输出与 `NO_COLOR` 会自动降级为纯文本。完整 flag 矩阵见[用户文档](docs/content/docs/zh/user/reference/cli.mdx)中的 CLI 参考。
+评测特意**不是**子命令：请单独安装并直接运行 [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI。每个命令都接受 `--config`（`agore.yaml` 的路径）、`--verbose` 与 `--no-color`；非 TTY 输出与 `NO_COLOR` 会自动降级为纯文本。完整 flag 矩阵见[文档](docs/content/docs/zh/reference/cli.mdx)中的 CLI 参考。
 
 ### 配置
 
@@ -149,15 +144,15 @@ skill:
 - **CLI 发布**由 [GoReleaser](https://goreleaser.com)（`.goreleaser.yaml`）在 `v*` Tag 上发布，并使用 [cosign](https://github.com/sigstore/cosign) 签名（`.github/workflows/release.yml`）。手动 workflow dispatch 默认为快照 dry run，从不发布或签名。
 - **Skill 发布**使用独立的 `<skill>/vX.Y.Z` Tag 命名空间，从不触发 CLI release workflow；`release` 命令负责对它们执行 lint、打包与（可选的）发布。
 - **快照模式**（`release --snapshot`，或 GoReleaser 快照）在本地生成产物，不带任何 Tag 或上传。
-- **尚未执行过真实发布**；流水线已为第一个 Tag 就绪。
 
 ## 文档
 
-Fumadocs 站点（`docs/`）是双语的 — 英文与中文，站点根路径为语言选择页 — 每个 locale 都有 **User** 与 **Contributor** 两类受众，各自按 Diátaxis 四象限（教程、操作指南、参考、解释）组织。文档使用自定义 MDX 组件（`FileTree`、`Terminal`、`Mermaid` 图，以及由 `mise run docs:vhs` 渲染的 [VHS](https://github.com/charmbracelet/vhs) 终端录屏）。
+Fumadocs + 原生 shadcn（`@agore` 注册表）站点（`docs/`）是双语的 — 英文与中文，站点根路径为语言选择页 — 每个 locale 采用扁平化的 19 页结构（快速开始、指南、概念、参考、贡献）。文档使用自定义 MDX 组件（`FileTree`、`Terminal`、`Mermaid` 图，以及由 `mise run docs:vhs` 渲染的 [VHS](https://github.com/charmbracelet/vhs) 终端录屏）。
 
 - 入口：`docs/content/docs/en/index.mdx`、`docs/content/docs/zh/index.mdx`
-- 用户参考（命令、lint 规则、发布格式、JSON schemas）：`docs/content/docs/zh/user/reference/`
-- 贡献者参考（架构、CI workflows、mise 任务、发布流程）：`docs/content/docs/zh/contributor/reference/`
+- 指南与概念：`docs/content/docs/zh/guides/`、`docs/content/docs/zh/concepts/`
+- 参考（CLI、配置、lint 规则、发布格式、JSON/SARIF）：`docs/content/docs/zh/reference/`
+- 贡献（架构、开发环境、扩展、维护）：`docs/content/docs/zh/contributing/`
 
 ## 贡献
 

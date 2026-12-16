@@ -37,8 +37,10 @@ type Copy = {
   seeItText: string;
   ctaHeading: string;
   ctaText: string;
-  footerUser: string;
-  footerContributor: string;
+  footerQuickstart: string;
+  footerDocs: string;
+  footerCli: string;
+  footerContributing: string;
   footerGitHub: string;
   footerHub: string;
   footerEval: string;
@@ -51,10 +53,10 @@ const en: Copy = {
   heroTitle: ['Ship Agent Skills', 'like software'],
   heroText:
     'One CLI covering the whole Skill development lifecycle, designed with care for developer experience.',
-  readTutorial: 'Read the tutorial',
-  browseDocs: 'Browse the docs',
+  readTutorial: 'Quickstart',
+  browseDocs: 'Read the docs',
   stats: [
-    { value: 6, label: 'commands', hint: 'one lifecycle' },
+    { value: 5, label: 'commands', hint: 'one lifecycle' },
     { value: 10, label: 'lint rules', hint: 'deterministic' },
     { value: 3, label: 'templates', hint: 'minimal · progressive · scripted' },
     { value: 2, label: 'bundle formats', hint: 'zip + tar.gz' },
@@ -65,33 +67,35 @@ const en: Copy = {
     {
       title: 'Make quality measurable',
       text: 'Codify common mistakes as lint rules, catch them before release, with first-class GitHub SARIF integration.',
-      href: '/docs/user/explanation/progressive-disclosure',
+      href: '/docs/concepts/context-and-discovery',
       linkLabel: 'Why',
     },
     {
       title: 'Make builds reproducible',
       text: 'Codify the whole Skill development lifecycle, so your workflow stays consistent at every moment.',
-      href: '/docs/contributor/explanation/deterministic-offline-design',
+      href: '/docs/concepts/git-tag-versioning',
       linkLabel: 'Why',
     },
     {
       title: 'Build once, publish anywhere',
       text: 'Author a Skill once and publish it to multiple upstreams with a single command, putting your work in front of more developers.',
-      href: '/docs/user/explanation/production-consumption-boundary',
+      href: '/docs/concepts/boundary',
       linkLabel: 'Why',
     },
   ],
   lifecycleEyebrow: 'Lifecycle',
-  lifecycleHeading: 'Five commands, one pipeline',
-  lifecycleText: 'Each command owns one stage; the output of one is the input of the next.',
+  lifecycleHeading: 'From init to release in one pipeline',
+  lifecycleText: 'Five core commands move a Skill from setup to release; evaluation lives in the standalone agore-eval CLI.',
   seeItEyebrow: 'Demo',
   seeItHeading: 'One real recording per command',
   seeItText:
     'Every recording is rendered by VHS from a tape script, never mocked.',
   ctaHeading: 'Ship your first Skill today.',
-  ctaText: 'One command to install, one tutorial to walk the full path, and your repository earns its first release tag.',
-  footerUser: 'User docs',
-  footerContributor: 'Contributor docs',
+  ctaText: 'One command to install, one quickstart to walk the full path, and your repository earns its first release tag.',
+  footerQuickstart: 'Quickstart',
+  footerDocs: 'Docs',
+  footerCli: 'CLI Reference',
+  footerContributing: 'Contributing',
   footerGitHub: 'GitHub',
   footerHub: 'agore.dev',
   footerEval: 'agore-eval',
@@ -101,11 +105,11 @@ const zh: Copy = {
   badge: 'Agent Skills 的生产端工具',
   heroTitle: ['像发布软件一样', '发布 Agent Skills'],
   heroText: '一个 CLI 覆盖 Skill 开发的完整生命周期，为开发者体验而精心设计。',
-  readTutorial: '阅读教程',
-  browseDocs: '浏览文档',
+  readTutorial: '快速开始',
+  browseDocs: '查看文档',
   stats: [
     { value: 6, label: '个命令', hint: '一条生命周期' },
-    { value: 10, label: '条 lint 规则', hint: '全部确定性' },
+    { value: 10, label: '条 Lint 规则', hint: '离线确定性检查' },
     { value: 3, label: '套模板', hint: 'minimal · progressive · scripted' },
     { value: 2, label: '种归档格式', hint: 'zip + tar.gz' },
   ],
@@ -114,33 +118,35 @@ const zh: Copy = {
   principles: [
     {
       title: '让质量可以被度量',
-      text: '将常犯的错误固化为 lint 规则，在发布前发现问题，完美支持 GitHub Sarif 集成。',
-      href: '/docs/user/explanation/progressive-disclosure',
-      linkLabel: '为什么',
+      text: '将常犯的错误固化为 Lint 规则，在发布前发现问题，原生支持 GitHub SARIF 集成。',
+      href: '/docs/concepts/context-and-discovery',
+      linkLabel: '了解原理',
     },
     {
       title: '让构建可以被复现',
       text: '将 Skill 开发生命周期代码化，让你的工作流在任何时刻都保持一致。',
-      href: '/docs/contributor/explanation/deterministic-offline-design',
-      linkLabel: '为什么',
+      href: '/docs/concepts/git-tag-versioning',
+      linkLabel: '了解原理',
     },
     {
       title: '一次构建，处处发布',
       text: '只需编写一次 Skill，一键即可发布到多个上游，让更多开发者看见你的贡献。',
-      href: '/docs/user/explanation/production-consumption-boundary',
-      linkLabel: '为什么',
+      href: '/docs/concepts/boundary',
+      linkLabel: '了解原理',
     },
   ],
   lifecycleEyebrow: '生命周期',
-  lifecycleHeading: '五个命令，一条流水线',
-  lifecycleText: '每个命令只负责一个环节，上一步的产物即是下一步的输入。',
+  lifecycleHeading: '一条流水线跑通初始化到发布',
+  lifecycleText: '五个核心命令把 Skill 从建仓送到发布；评测由独立的 agore-eval CLI 提供。',
   seeItEyebrow: '演示',
   seeItHeading: '每个命令，一段真实录屏',
-  seeItText: '所有录屏由 VHS 从磁带脚本真实录制，可复现。',
-  ctaHeading: '发布你的第一个 Skill，就现在。',
-  ctaText: '一条命令完成安装，跟随教程走完全程，为你的仓库打上第一个版本 Tag。',
-  footerUser: '用户文档',
-  footerContributor: '贡献者文档',
+  seeItText: '所有录屏均由 VHS 基于真实 CLI 运行录制，不造假。',
+  ctaHeading: '现在就发布你的第一个 Skill',
+  ctaText: '一条命令安装 CLI，五分钟走通完整流程，给你的仓库打上第一个 Skill 版本 Tag。',
+  footerQuickstart: '快速开始',
+  footerDocs: '文档',
+  footerCli: 'CLI 参考',
+  footerContributing: '参与贡献',
   footerGitHub: 'GitHub',
   footerHub: 'agore.dev',
   footerEval: 'agore-eval',
@@ -166,7 +172,7 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   return {
     title:
       lang === 'zh'
-        ? 'agore-skill — 像发布软件一样发布 Agent Skills'
+        ? 'agore-skill | 像发布软件一样发布 Agent Skills'
         : 'agore-skill — Ship Agent Skills like software',
     alternates: {
       canonical: `/${lang}`,
@@ -223,7 +229,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
               {t.heroText}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <Link href={`/${lang}/docs/user/tutorials`}>
+              <Link href={`/${lang}/docs/quickstart`}>
                 <ShimmerButton
                   background="linear-gradient(135deg, #0b6b4b, #12a06c)"
                   shimmerColor="#b6f5de"
@@ -347,7 +353,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
             <p className="text-white/60">{t.ctaText}</p>
             <CopyCommand command={installCommand} dark className="w-full max-w-lg" />
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <Link href={`/${lang}/docs/user/tutorials`}>
+              <Link href={`/${lang}/docs/quickstart`}>
                 <ShimmerButton
                   background="linear-gradient(135deg, #0b6b4b, #12a06c)"
                   shimmerColor="#b6f5de"
@@ -383,8 +389,10 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
           {
             title: lang === 'zh' ? '文档' : 'Docs',
             links: [
-              { label: t.footerUser, href: `/${lang}/docs/user` },
-              { label: t.footerContributor, href: `/${lang}/docs/contributor` },
+              { label: t.footerQuickstart, href: `/${lang}/docs/quickstart` },
+              { label: t.footerDocs, href: `/${lang}/docs` },
+              { label: t.footerCli, href: `/${lang}/docs/reference/cli` },
+              { label: t.footerContributing, href: `/${lang}/docs/contributing/dev-setup` },
             ],
           },
           {

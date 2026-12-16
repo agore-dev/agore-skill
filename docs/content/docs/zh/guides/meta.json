@@ -1,0 +1,12 @@
+{
+  "title": "核心指南",
+  "icon": "BookOpen",
+  "defaultOpen": true,
+  "pages": [
+    "existing-repo",
+    "templates",
+    "lint-and-budgets",
+    "release",
+    "eval"
+  ]
+}

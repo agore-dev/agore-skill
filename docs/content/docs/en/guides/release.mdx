@@ -1,0 +1,135 @@
+---
+title: Release
+description: Rehearse bundles with --snapshot, cut tag-based releases, and publish to GitHub Releases or ClawHub.
+---
+
+`agore-skill release` gates on lint, packages deterministic archives into `dist/`, and publishes to your configured targets.
+
+## Two release modes
+
+| Mode | Git & workspace requirements | Version | Publishes remotely |
+| --- | --- | --- | --- |
+| **Snapshot (`--snapshot`)** | Zero-config (`agore.yaml` optional), no git tag, no clean tree required | Fixed `v0.0.0-snapshot` | Never |
+| **Real release** | Exact tag on `HEAD` (or `--tag`), clean working tree, `agore.yaml` present | Parsed from tag (e.g. `v1.2.0`) | Runs configured `publishers` |
+
+## Rehearse with a snapshot
+
+```bash
+agore-skill release --skill demo-skill --snapshot --clean
+```
+
+<Terminal title="agore-skill release --skill demo-skill --snapshot --clean">
+  <TerminalLine type="output" tone="success">✓ Bundled demo-skill v0.0.0-snapshot</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.zip</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_checksums.txt</TerminalLine>
+  <TerminalLine type="output" tone="success">  /path/to/repo/dist/demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
+</Terminal>
+
+<VhsDemo
+  name="lint-release"
+  caption="Lint, snapshot release and the dist/ artifacts, end to end."
+  alt="Terminal recording of the release dry run: agore-skill lint --strict passes with No lint issues found, agore-skill release --skill demo-skill --snapshot --clean bundles the skill into dist/, ls dist/ lists the zip, tar.gz, checksums and changelog files, and the SHA-256 checksum file is printed. Nothing is published — the recording uses snapshot mode only."
+/>
+
+- `--skill` is optional in a single-skill repo and required once you have two or more skills (`release --snapshot requires --skill in a workspace with 2 skills`).
+- `--clean` removes `dist/` before bundling.
+- `--snapshot` works zero-config even when no `agore.yaml` exists.
+
+### The four artifacts
+
+| File | Contents |
+| --- | --- |
+| `<skill>_<version>.zip` | Zip archive with top-level directory `<skill>/` |
+| `<skill>_<version>.tar.gz` | Gzipped tar with the same layout |
+| `<skill>_<version>_checksums.txt` | SHA-256 digests compatible with `sha256sum -c` |
+| `<skill>_<version>_CHANGELOG.md` | Consumer install command plus path-scoped commits |
+
+Bundling walks the same file funnel as `inspect` and `lint` (skipping dotfiles, `dist/`, `agore.yaml`, `.gitignore` matches, and `skill.exclude`), and pins timestamps to `1980-01-01 00:00:00 UTC` so identical content yields byte-identical archives.
+
+## Cut a real release
+
+Tag the skill independently and push:
+
+```bash
+git tag diataxis/v1.2.0
+git push origin diataxis/v1.2.0
+agore-skill release
+```
+
+Without `--tag`, tag resolution checks `GITHUB_REF_TYPE=tag` + `GITHUB_REF_NAME`, then `git tag --points-at HEAD` (preferring `<skill>/v*` when `--skill` is set), and finally `git describe --tags --exact-match HEAD`. Plain `v1.2.0` is accepted only in single-skill workspaces.
+
+Any `Error` lint diagnostic aborts the release; `Warning`s do not block unless `skill.lint.strict: true` is set in `agore.yaml`, which makes the lint gate block on warnings too. The generated changelog starts with the consumer install command derived from `project.repository` → `origin` remote → `project.name`:
+
+````markdown
+# diataxis v1.2.0
+
+## Install via skills.sh
+
+```bash
+npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
+```
+
+## Changes
+````
+
+Commits come from `git log <prev-tag>..<curr-tag> -- <skill-dir>` (snapshots record `_No changes recorded for this skill._`).
+
+## Configure publishers (GitHub Releases & ClawHub)
+
+```yaml
+# agore.yaml
+skill:
+  release:
+    publishers:
+      - type: github
+      # Opt in to ClawHub (HTTPS with CLAWHUB_TOKEN):
+      # - type: clawhub
+      #   slug: my-skill   # optional registry slug override
+```
+
+Valid publisher types are `github` and `clawhub` (the default is `[{type: github}]`); any other value fails config loading with `unsupported publisher type "<t>" (allowed: github, clawhub)`. There is no `type: bundle` publisher: archives written to `dist/` are always the deliverable.
+
+### Publish to GitHub Releases
+
+The `github` publisher calls the GitHub REST API directly over HTTPS (`POST /repos/<owner>/<repo>/releases`) using `GITHUB_TOKEN`, then uploads all four files from `dist/` as release assets. No external CLI is required. Missing `GITHUB_TOKEN` fails with `github publisher: GITHUB_TOKEN is not set`.
+
+<Mermaid
+  ariaLabel="How the GitHub publisher authenticates"
+  chart={`
+flowchart TD
+    R["release without --snapshot; lint gate + bundling done"] --> Q2{"GITHUB_TOKEN set?"}
+    Q2 -- yes --> REST["POST /repos/owner/repo/releases, then upload the 4 files as assets"]
+    Q2 -- no --> FAIL["fail: GITHUB_TOKEN is not set"]
+    REST --> DONE["release visible on GitHub"]
+`}
+/>
+
+In GitHub Actions (pre-wired by `agore-skill init`):
+
+```yaml
+- name: Release skill
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
+```
+
+### Publish to ClawHub (opt-in)
+
+When `type: clawhub` is configured, non-snapshot releases stream the filtered skill directory directly as a `multipart/form-data` HTTPS POST to `https://clawhub.ai/api/v1/skills` authenticated with `CLAWHUB_TOKEN` (no temporary zip extraction). It runs independently after `github`, strips the leading `v` from the version, forwards the changelog as version notes, supports an optional `slug` override, applies the shared file funnel directly to the directory, and enforces ClawHub's **4MB** direct-publish cap.
+
+## Common refusal errors
+
+| Message | Fix |
+| --- | --- |
+| `agore.yaml not found; run agore-skill init before releasing` | Run `agore-skill init` first, or use `release --snapshot` zero-config. |
+| `No exact tag on HEAD (use --tag or --snapshot)` | Tag `HEAD`, pass `--tag`, or use `--snapshot`. |
+| `Tag "wrongtag" is not <skill>/vX.Y.Z or vX.Y.Z.` | Use strict SemVer syntax. |
+| `Tag "x/v1.0.0" references unknown skill "x".` | Match the prefix to a discovered skill name. |
+| `Working tree is not clean; commit or stash changes before releasing x` | Commit or stash changes before releasing. |
+
+## Related
+
+- Tag grammar, file funnel, and changelog format: [Release Format Reference](../reference/release-format.mdx)
+- Why versions live only in git tags: [Why Git Tags Are the SSOT](../concepts/git-tag-versioning.mdx)
+- Full `release` flags: [CLI Reference](../reference/cli.mdx#release)

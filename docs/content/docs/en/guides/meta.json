@@ -1,0 +1,12 @@
+{
+  "title": "Guides",
+  "icon": "BookOpen",
+  "defaultOpen": true,
+  "pages": [
+    "existing-repo",
+    "templates",
+    "lint-and-budgets",
+    "release",
+    "eval"
+  ]
+}

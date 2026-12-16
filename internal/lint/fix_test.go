@@ -143,7 +143,8 @@ func TestApplyFixesSkipsRiskyShapes(t *testing.T) {
 		{"SPEC-001 quoted key", "demo", "---\nname: demo\ndescription: " + validDescription + "\n'allowed_tools': bash\n---\n"},
 		{"SPEC-001 no key", "demo", "---\nname: demo\ndescription: " + validDescription + "\n---\n"},
 		{"SPEC-002 different dir", "demo", "---\nname: Other\ndescription: " + validDescription + "\n---\n"},
-		{"SPEC-002 unicode", "мой-навык", "---\nname: Мой-Навык\ndescription: " + validDescription + "\n---\n"},
+		{"SPEC-002 unicode directory mismatch", "другой-навык", "---\nname: Мой-Навык\ndescription: " + validDescription + "\n---\n"},
+		{"SPEC-002 unicode consecutive hyphens", "мой--навык", "---\nname: Мой--Навык\ndescription: " + validDescription + "\n---\n"},
 		{"SPEC-002 uppercase dir", "MySkill", "---\nname: MySkill\ndescription: " + validDescription + "\n---\n"},
 		{"SPEC-002 no frontmatter", "demo", "no frontmatter\n"},
 	}
@@ -218,5 +219,114 @@ func TestApplyFixesSkipsMalformed(t *testing.T) {
 	s.Raw = nil
 	if p, err := FixFor(Diagnostic{RuleID: "SPEC-001"}, s); err != nil || p != nil {
 		t.Errorf("missing raw fix = %#v %v", p, err)
+	}
+}
+
+func TestNameLowercaseCandidate(t *testing.T) {
+	cases := []struct {
+		name, dir, want string
+		ok              bool
+	}{
+		{"MySkill", "myskill", "myskill", true},
+		{"myskill", "myskill", "", false},
+		{"MySkill", "other", "", false},
+		{"My_Skill", "my_skill", "", false},
+		{"Мой-Навык", "мой-навык", "мой-навык", true},
+		{"  MySkill  ", "myskill", "myskill", true},
+		{"Ｃａｆｅ", "cafe", "cafe", true},
+		{"Cafe", "ｃａｆｅ", "cafe", true},
+		{"Мой-Навык", "другой-навык", "", false},
+		{"Мой_Навык", "мой_навык", "", false},
+		{"Мой--Навык", "мой--навык", "", false},
+		{"-Мой", "-мой", "", false},
+		{strings.Repeat("A", 65), strings.Repeat("a", 65), "", false},
+		{strings.Repeat("Ж", 65), strings.Repeat("ж", 65), "", false},
+	}
+	for _, tc := range cases {
+		got, ok := nameLowercaseCandidate(tc.name, tc.dir)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("nameLowercaseCandidate(%q,%q) = %q,%v want %q,%v", tc.name, tc.dir, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestSpec002UnicodeAndNFKCFix(t *testing.T) {
+	cases := []struct {
+		name, dir, scalar, replacement string
+	}{
+		{name: "uppercase cyrillic", dir: "мой-навык", scalar: "Мой-Навык", replacement: "мой-навык"},
+		{name: "fullwidth uppercase", dir: "cafe", scalar: "Ｃａｆｅ", replacement: "cafe"},
+		{name: "quoted trimmed uppercase", dir: "myskill", scalar: `"  MySkill  "`, replacement: `"myskill"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			content := "---\nname: " + tc.scalar + "\ndescription: " + validDescription + "\n---\n\n# Demo\n"
+			s := writeSkillDir(t, tc.dir, content)
+			diagnostics := lintSkill(t, s)
+			got := findRule(diagnostics, "SPEC-002")
+			if len(got) != 1 {
+				t.Fatalf("diagnostic = %#v", got)
+			}
+			patches, err := ApplyFixes(s, diagnostics)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(patches) != 1 || patches[0].File != "SKILL.md" {
+				t.Fatalf("patches = %#v", patches)
+			}
+			want := strings.Replace(content, "name: "+tc.scalar+"\n", "name: "+tc.replacement+"\n", 1)
+			if string(patches[0].Content) != want {
+				t.Errorf("updated =\n%s\nwant\n%s", patches[0].Content, want)
+			}
+			if !strings.Contains(string(patches[0].Content), "description: "+validDescription) {
+				t.Errorf("description changed: %q", patches[0].Content)
+			}
+		})
+	}
+}
+
+func TestSpec002FixRejectsInvalidPostcondition(t *testing.T) {
+	content := "---\nname: My_Skill\ndescription: " + validDescription + "\n---\n"
+	s := writeSkillDir(t, "my_skill", content)
+	diagnostics := lintSkill(t, s)
+	if got := findRule(diagnostics, "SPEC-002"); len(got) != 1 {
+		t.Fatalf("diagnostic = %#v", got)
+	}
+	if patches, err := ApplyFixes(s, diagnostics); err != nil || len(patches) != 0 {
+		t.Fatalf("underscore dir patches = %#v, %v", patches, err)
+	}
+	overlong := strings.Repeat("Ж", 65)
+	content = "---\nname: " + overlong + "\ndescription: " + validDescription + "\n---\n"
+	s = writeSkillDir(t, strings.Repeat("ж", 65), content)
+	diagnostics = lintSkill(t, s)
+	if got := findRule(diagnostics, "SPEC-002"); len(got) != 1 {
+		t.Fatalf("diagnostic = %#v", got)
+	}
+	if patches, err := ApplyFixes(s, diagnostics); err != nil || len(patches) != 0 {
+		t.Fatalf("overlong patches = %#v, %v", patches, err)
+	}
+}
+
+func TestFixLowercaseEntryFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "myskill")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nname: MySkill\ndescription: " + validDescription + "\n---\nbody\n"
+	if err := os.WriteFile(filepath.Join(dir, skill.LowercaseFileName), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := skill.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.RelPath = "skills/myskill"
+	diagnostics := Lint(s, baseReport(t, s), defaultLintConfig())
+	patches, err := ApplyFixes(s, diagnostics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(patches) != 1 || patches[0].File != skill.LowercaseFileName || !strings.Contains(string(patches[0].Content), "name: myskill") {
+		t.Fatalf("patches = %#v", patches)
 	}
 }

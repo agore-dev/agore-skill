@@ -1,0 +1,12 @@
+{
+  "title": "命令与配置参考",
+  "icon": "Terminal",
+  "defaultOpen": true,
+  "pages": [
+    "cli",
+    "config",
+    "lint-rules",
+    "release-format",
+    "json-schemas"
+  ]
+}

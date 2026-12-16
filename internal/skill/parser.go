@@ -13,8 +13,23 @@ import (
 	"strings"
 )
 
-// FileName is part of the public package API.
+// FileName is the canonical marker and entry point of every skill.
 const FileName = "SKILL.md"
+// LowercaseFileName is the accepted lowercase spelling of the entry point.
+const LowercaseFileName = "skill.md"
+// ErrEntryFileNotFound reports a skill directory without SKILL.md or skill.md.
+var ErrEntryFileNotFound = errors.New("skill entry file not found")
+// IsEntryFileName reports whether name is a recognised skill entry point.
+func IsEntryFileName(name string) bool { return name == FileName || name == LowercaseFileName }
+// FindEntryFile returns the entry file name inside dir. The canonical
+// uppercase SKILL.md wins when both spellings exist.
+func FindEntryFile(dir string) (string, error) {
+	for _, name := range []string{FileName, LowercaseFileName} {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err == nil && !info.IsDir() { return name, nil }
+	}
+	return "", fmt.Errorf("%w: %s not found in skill directory %q", ErrEntryFileNotFound, FileName, dir)
+}
 
 // Frontmatter is part of the public package API.
 type Frontmatter struct {
@@ -31,11 +46,13 @@ type Skill struct {
 	Dir            string
 	RelPath        string
 	Path           string
+	FileName       string
 	Raw            []byte
 	Frontmatter    Frontmatter
 	Body           string
 	HasFrontmatter bool
 	FrontmatterErr error
+	EntryMissing   bool
 	References     []string
 	UnknownFields  []string
 }
@@ -47,20 +64,34 @@ var (
 	allowedFields  = map[string]struct{}{"name": {}, "description": {}, "license": {}, "compatibility": {}, "allowed-tools": {}, "metadata": {}}
 )
 
-// Load is part of the public package API.
+// Load reads and parses the entry file in dir, preferring SKILL.md over
+// skill.md. When neither exists it returns a shell marked EntryMissing together
+// with ErrEntryFileNotFound.
 func Load(dir string) (*Skill, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil { return nil, fmt.Errorf("resolve skill directory %s: %w", dir, err) }
-	s := ParseFile(filepath.Join(abs, FileName))
+	name, err := FindEntryFile(abs)
+	if err != nil {
+		s := ParseFile(filepath.Join(abs, FileName))
+		s.Dir, s.RelPath, s.FileName, s.EntryMissing = abs, filepath.ToSlash(filepath.Base(abs)), "", true
+		return s, err
+	}
+	s := ParseFile(filepath.Join(abs, name))
 	s.Dir, s.RelPath = abs, filepath.ToSlash(filepath.Base(abs))
 	data, readErr := os.ReadFile(s.Path)
 	if readErr != nil { return s, fmt.Errorf("read %s: %w", s.Path, readErr) }
 	parsed := ParseContent(data)
-	parsed.Root, parsed.Dir, parsed.RelPath, parsed.Path = s.Root, abs, s.RelPath, s.Path
+	parsed.Root, parsed.Dir, parsed.RelPath, parsed.Path, parsed.FileName = s.Root, abs, s.RelPath, s.Path, name
 	return parsed, nil
 }
-// ParseFile is part of the public package API.
-func ParseFile(skillPath string) *Skill { return &Skill{Path: skillPath, Dir: filepath.Dir(skillPath)} }
+// ParseFile builds a skill shell for an explicit entry file path.
+func ParseFile(skillPath string) *Skill { return &Skill{Path: skillPath, FileName: filepath.Base(skillPath), Dir: filepath.Dir(skillPath)} }
+// EntryFileName returns the actual entry file name, falling back to the
+// canonical SKILL.md for skills built without a file path.
+func (s *Skill) EntryFileName() string {
+	if s != nil && s.FileName != "" { return s.FileName }
+	return FileName
+}
 // ParseContent is part of the public package API.
 func ParseContent(content []byte) *Skill {
 	s := &Skill{Raw: content}

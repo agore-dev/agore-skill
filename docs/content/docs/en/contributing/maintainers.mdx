@@ -1,0 +1,123 @@
+---
+title: Maintainers
+description: mise tasks, GitHub Actions workflows, docs site and VHS demo maintenance, dual-track releases, and OpenSSF security controls.
+---
+
+Day-to-day repository maintenance lives in `mise.toml` and `.github/workflows/`. Use this reference for tasks, CI workflows, docs & VHS upkeep, binary vs. skill releases, and supply-chain hardening.
+
+## `mise` tasks
+
+`mise.toml` pins Go 1.26.12 (above the `go 1.26.0` module floor to keep `govulncheck` stdlib findings at zero), Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint 1.7.12, shellcheck 0.12.0, GoReleaser 2.20.3, govulncheck 1.10.0, act 0.2.87, and VHS 0.12.1 (`activate_aggressive`, `NEXT_TELEMETRY_DISABLED=1`). Always run through `mise` rather than global Homebrew/pip tools.
+
+| Task | Depends on | Runs |
+| --- | --- | --- |
+| `setup` | — | `go mod download` and `pnpm --dir docs install --frozen-lockfile` |
+| `build` | — | `go build -trimpath -o bin/agore-skill ./cmd/agore-skill` |
+| `vet` | — | `go vet ./...` |
+| `test` | — | `go test ./...` |
+| `test:race` | — | `go test -race ./...` |
+| `cover` | — | `sh scripts/coverage.sh` (fails below 90.0%; `COVERAGE_MIN` / `COVERAGE_PROFILE`) |
+| `lint` | — | `golangci-lint run ./...`, `actionlint`, `shellcheck scripts/*.sh`, `goreleaser check` |
+| `security` | — | `govulncheck ./...` |
+| `docs:install` | — | `pnpm --dir docs install --frozen-lockfile` |
+| `docs:build` | — | `pnpm --dir docs build` |
+| `docs:vhs` | — | Renders `docs/vhs/*.tape` into `docs/public/demos/` |
+| `e2e` | — | `sh scripts/e2e.sh` |
+| `ci` | `build`, `vet`, `test`, `test:race`, `cover` | CI-equivalent Go gate |
+| `check` | `ci`, `lint`, `security`, `docs:build`, `e2e` | Full local PR gate |
+| `ci:act` | — | `sh scripts/act-ci.sh` (Docker + act) |
+| `release:act-dry-run` | — | `sh scripts/act-release-dry-run.sh` (GoReleaser snapshot via act) |
+
+## Repository conventions & CI workflows
+
+- `go.mod` sets the language floor to `go 1.26.0`; `docs/package.json` versions the docs site independently.
+- PRs target `main` using `.github/PULL_REQUEST_TEMPLATE.md` and commit prefixes `feat:`, `fix:`, `docs:`, `test:`, `chore:` (Dependabot uses `chore(deps)` and `chore(ci)`).
+- Five workflows live in `.github/workflows/`, with every third-party GitHub Action pinned to a commit SHA:
+
+<Mermaid
+  ariaLabel="The five CI workflows and their triggers"
+  chart={`
+flowchart LR
+    PUSH["push / PR to main"] --> CI["ci.yml"]
+    PUSH --> DEPREV["dependency-review.yml (PR only)"]
+    CI --> GO["go: matrix ubuntu/macos/windows"]
+    CI --> QUALITY["quality: build, vet, test, race, coverage gate"]
+    CI --> LINT["lint: golangci-lint, actionlint, shellcheck, goreleaser check"]
+    CI --> SEC["security: govulncheck"]
+    CI --> DOCS["docs: pnpm --dir docs build"]
+    CODEQL["codeql.yml: weekly cron + push/PR"] --> ANALYZE["analyze: Go + javascript-typescript, SARIF"]
+    SCORE["scorecard.yml: weekly cron + push"] --> SARIF2["scorecard results as SARIF (publish off while private)"]
+    TAG["push tag v* (never skill tags)"] --> REL["release.yml: GoReleaser"]
+    REL -- "dry_run true by default" --> SNAP["snapshot artifacts, no signing"]
+    REL -- "tag push" --> SIGN["publish + cosign keyless signing"]
+`}
+/>
+
+| Workflow | Triggers | Key permissions & jobs |
+| --- | --- | --- |
+| `ci.yml` | push/PR to `main`, `workflow_dispatch` | `contents: read`; `go` matrix (ubuntu/macos/windows), `quality` (14-day `coverage.out` artifact, skipped in `act`), `lint`, `security`, `docs` |
+| `codeql.yml` | push/PR to `main`, Monday `03:24 UTC` | Analyzes Go (`go build ./...`) and `javascript-typescript`, uploads SARIF |
+| `dependency-review.yml` | PR to `main` | `fail-on-severity: high`, posts summary comment |
+| `release.yml` | `v*` tag push, `workflow_dispatch` (`dry_run` default `true`) | `contents: write`, `id-token: write`; non-cancelling concurrency |
+| `scorecard.yml` | `branch_protection_rule`, push to `main`, Monday `04:40 UTC` | Uploads `results.sarif`; `publish_results: false` while repository is private |
+
+## Docs site & VHS demos
+
+The docs app under `docs/` runs **Next.js 16 (App Router, static `output: 'export'`) + Fumadocs + Tailwind CSS v4 + React 19**. `docs/content/docs/en/` and `docs/content/docs/zh/` stay structurally identical (same paths, headings, and verified facts) while written natively in each language.
+
+```bash
+pnpm --dir docs dev                # http://localhost:3000
+pnpm --dir docs types:check        # next typegen && tsc --noEmit
+pnpm --dir docs build              # static export + postbuild-export.mjs (.md twins)
+node docs/scripts/verify-site.mjs  # validates sitemap, .md twins, canonicals, hreflang, links
+```
+
+Global MDX components registered in `docs/components/mdx.tsx` (usable without imports): `FileTree`, `Terminal`/`TerminalLine`, `CommandTabs`, `Mermaid`, `VhsDemo`, plus Fumadocs built-ins (`Callout`, `Card`/`Cards`, `Steps`/`Step`, `Tabs`/`Tab`, `TypeTable`).
+
+### Re-rendering VHS recordings
+
+Whenever CLI help text or output changes, re-render from the **repository root** (requires pinned VHS 0.12.1, `ttyd`, `ffmpeg`):
+
+```bash
+mise run build
+mise run docs:vhs
+```
+
+Eight tapes live in `docs/vhs/` (`workflow-init`, `workflow-create`, `workflow-inspect`, `workflow-lint`, `workflow-release`, `help`, `create`, `lint-release`) and output into `docs/public/demos/` (`create.tape` outputs both GIF and MP4). Tape conventions:
+
+- Rebuild an isolated `/tmp/agore-vhs-*` workspace inside `Hide` / `Show`; never leak home-directory paths.
+- Set `export PATH="$PWD/bin:$PATH"`, `export PS1='$ '`, `Env COLORTERM "truecolor"`, `Env TERM "xterm-256color"`, and `Env NO_COLOR ""`.
+- Use `Theme "Catppuccin Mocha"`, `1280×640`, `FontSize 18`, `Framerate 24`, `TypingSpeed 25ms`, `CursorBlink false`.
+- Keep GIFs under 6 MB (currently ~50–200 KB) and spot-check frames with `ffmpeg -ss 5 -i docs/public/demos/create.gif -vframes 1 /tmp/frame.png`.
+
+## Dual-track releases
+
+Two independent tag namespaces coexist:
+
+| Namespace | Format | Pipeline |
+| --- | --- | --- |
+| **CLI binary** | `vX.Y.Z` (e.g. `v0.5.1`) | `.github/workflows/release.yml` + GoReleaser 2.20.3 |
+| **Skills** | `<skill>/vX.Y.Z` (e.g. `diataxis/v1.2.0`) | `agore-skill release` |
+
+### Cutting a CLI binary release
+
+1. Verify `mise run check` is green on `main`, the working tree is clean, and rehearse with `mise run release:act-dry-run`.
+2. Tag and push:
+
+```bash
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
+
+3. GoReleaser runs `go mod verify`, builds 12 static binaries (`CGO_ENABLED=0`, `-trimpath`, `-s -w -X main.version={{.Version}}` for darwin/linux/windows × amd64/arm64), archives tar.gz (zip for Windows), writes SHA-256 `checksums.txt`, groups `feat:`/`fix:` changelog entries, and signs checksums keyless with `cosign sign-blob` (`.sig` / `.pem` via `id-token: write`).
+
+### Cutting a skill release
+
+Rehearse with `agore-skill release --skill <skill> --snapshot --clean`, then tag `<skill>/vX.Y.Z`, push, and run `agore-skill release` (see [Bundle & Release](../guides/release.mdx)).
+
+## OpenSSF security & Dependabot
+
+- **OpenSSF Scorecard**: keep `publish_results: false` while private; flip to `true` upon going public and register at [bestpractices.dev](https://www.bestpractices.dev/).
+- **Supply chain**: SHA-pinned Actions, keyless cosign signatures on binary releases, and `govulncheck ./...` in CI.
+- **Dependabot (`.github/dependabot.yml`)**: runs weekly on Mondays (`06:00` / `06:15` / `06:30 UTC`) for `gomod` (label `go`), `npm` (`docs/`), and `github-actions`, max 5 open PRs each, minor/patch grouped.
+- **Branch protection**: require PR review, up-to-date branches, and green `go`, `quality`, `lint`, `security`, and `docs` checks on `main`.

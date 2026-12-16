@@ -1,0 +1,220 @@
+---
+title: Lint rules
+description: All ten deterministic lint rules with severity, exact trigger logic, message templates, and auto-fix boundaries.
+---
+
+`agore-skill lint` runs ten rules per skill in fixed order. Severities are `Error` and `Warning`; rules listed in `skill.lint.ignore` are skipped completely. Message templates below match the exact `%`-formatted output from the implementation.
+
+## Summary table
+
+| Rule ID | Severity | Trigger (condensed) | Auto-fix |
+| --- | --- | --- | --- |
+| [`SPEC-001`](#spec-001) | Error | Missing entry file, invalid frontmatter, or unknown top-level fields | `allowed_tools` → `allowed-tools` only |
+| [`SPEC-002`](#spec-002) | Error | Invalid or mismatched `name` | Lowercase to NFKC directory name only |
+| [`SPEC-003`](#spec-003) | Error | Empty/oversized `description` or oversized `compatibility` | none |
+| [`LAYOUT-001`](#layout-001) | Error | Directory nested deeper than depth 2 | none |
+| [`TRIG-001`](#trig-001) | Warning | Under 40 runes or missing word-bounded trigger wording | none |
+| [`CTX-001`](#ctx-001) | Warning | L1/L2 token or line budget exceeded | none |
+| [`CTX-002`](#ctx-002) | Error | Referenced file missing (directly or via `references/*.md`) | none |
+| [`CTX-003`](#ctx-003) | Warning | Unreachable file in `references/` or `scripts/` | none |
+| [`SEC-001`](#sec-001) | Error | Hardcoded secret or local absolute path (text files only) | none |
+| [`SEC-002`](#sec-002) | Warning | Script missing `+x` or `#!` shebang | `+x` only when shebang exists |
+
+Only provably safe repairs carry an attached `fix` applied by `--fix` (and previewed by `--fix-dry-run`). Everything else stays manual on purpose.
+
+## Rules
+
+### SPEC-001
+
+**Severity**: Error (valid frontmatter)
+
+The entry file is `SKILL.md`, or `skill.md` when only the lowercase spelling exists (`SKILL.md` wins when both exist).
+
+**Triggers when** the skill directory has neither entry file, the entry file does not start with `---\n`, lacks a closing `---` line, fails YAML parsing, **or** contains unknown top-level fields outside `name`, `description`, `license`, `compatibility`, `allowed-tools`, `metadata` (for example `allowed_tools`). Unknown keys are reported sorted and comma-joined, and messages name the actual entry file that was read.
+
+When the entry file is missing or its frontmatter cannot be parsed, `SPEC-001` is the only diagnostic for that skill; field rules do not cascade.
+
+```text
+%s not found in skill directory "%s"
+```
+
+```text
+%s must start with a valid YAML frontmatter block delimited by ---
+```
+
+```text
+unknown frontmatter field(s) %s (allowed: name, description, license, compatibility, allowed-tools, metadata)
+```
+
+**Automatic fix**: Partial. When `allowed_tools` is the sole unknown top-level field and no `allowed-tools` key exists, renames the key token in place while preserving comments, quotes, indentation, CRLF, and BOM. Skipped for flow-style mappings, quoted or tagged keys, duplicate keys, other unknown fields, or unlocatable raw bytes.
+
+---
+
+### SPEC-002
+
+**Severity**: Error (name validity)
+
+**Triggers when** frontmatter `name` is empty after trimming whitespace, longer than 64 characters after NFKC normalization, not lowercase under Unicode case rules, starts or ends with `-`, contains `--`, contains a character outside Unicode letters, Unicode numbers, and `-`, or differs from the skill directory's base name after both are NFKC-normalized.
+
+Lengths count Unicode code points rather than bytes (so 64 CJK characters are valid). NFKC normalization makes precomposed and decomposed spellings such as `café` equivalent and normalizes full-width directory names before comparison.
+
+```text
+frontmatter name is required
+```
+
+```text
+frontmatter name "%s" must be at most 64 characters (got %d)
+```
+
+```text
+frontmatter name "%s" must be lowercase
+```
+
+```text
+frontmatter name "%s" must not start or end with a hyphen
+```
+
+```text
+frontmatter name "%s" must not contain consecutive hyphens
+```
+
+```text
+frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
+```
+
+```text
+frontmatter name "%s" must match directory name "%s"
+```
+
+**Automatic fix**: Partial. Lowercases the trimmed, NFKC-normalized `name` with `strings.ToLower` only when the value changes and the result passes all `SPEC-002` checks, including equality with the NFKC-normalized directory base name. Both ASCII and Unicode names (including Kelvin sign and full-width letters) can be repaired while preserving scalar quotes; the result is re-parsed to verify the `SPEC-002` postcondition without modifying other fields. Leading/trailing/consecutive hyphens, underscores or disallowed characters, mismatched directory names, empty names, and names over 64 code points are never repaired, and directories are never renamed.
+
+---
+
+### SPEC-003
+
+**Severity**: Error (description bounds)
+
+**Triggers when** trimmed `description` is empty, original `description` exceeds 1024 characters, or `compatibility` exceeds 500 characters. Both limits count Unicode code points rather than bytes; `description` is trimmed only to check emptiness and measured as written.
+
+```text
+description must not be empty
+```
+
+```text
+description must be at most 1024 characters (got %d)
+```
+
+```text
+compatibility must be at most 500 characters (got %d)
+```
+
+**Automatic fix**: None.
+
+---
+
+### LAYOUT-001
+
+**Severity**: Error (discoverable depth)
+
+**Triggers when** the skill's path relative to the workspace root has more than two segments (depth `<= 2` is accepted: `.`, one segment `<name>`, or two segments `<parent>/<skill-name>`):
+
+```text
+skill directory "%s" is nested too deeply for skills.sh discovery (use root, <name>, or skills/<name>)
+```
+
+**Automatic fix**: None.
+
+---
+
+### TRIG-001
+
+**Severity**: Warning (trigger description)
+
+**Triggers when** trimmed `description` is shorter than 40 Unicode code points **or** it does not match the word-bounded trigger pattern `(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b` and does not contain `适用于` or `当`. Word boundaries avoid false positives such as `before` or `platform`; length is counted in runes, not bytes:
+
+```text
+description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
+```
+
+**Automatic fix**: None.
+
+---
+
+### CTX-001
+
+**Severity**: Warning (context budget)
+
+**Triggers when** L1 tokens exceed `description_max_tokens`, L2 tokens exceed `body_max_tokens`, or L2 lines exceed `body_max_lines` (values `<= 0` fall back to 120 / 2500 / 300):
+
+```text
+context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
+```
+
+**Automatic fix**: None.
+
+---
+
+### CTX-002
+
+**Severity**: Error (dead reference)
+
+**Triggers per broken reference**: a relative path reachable from `SKILL.md` (via Markdown links or explicit `references/`, `scripts/`, `assets/` path mentions, tolerating optional `./` prefixes and stripping trailing sentence punctuation) that does not exist in the skill directory. Reachability walks `references/*.md` transitively breadth-first (cycle-safe), so missing multi-hop links (`SKILL.md` → `references/a.md` → `references/b.md`) are reported too:
+
+```text
+referenced file "%s" does not exist in skill directory
+```
+
+**Automatic fix**: None.
+
+---
+
+### CTX-003
+
+**Severity**: Warning (disclosure orphan)
+
+**Triggers per orphan**: a file under `references/` or `scripts/` (`assets/` is exempt) never reachable from `SKILL.md` directly or transitively through `references/*.md`:
+
+```text
+file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
+```
+
+**Automatic fix**: None.
+
+---
+
+### SEC-001
+
+**Severity**: Error (secrets and local paths)
+
+**Triggers per match** across `SKILL.md` and every existing text attached file matching:
+
+```regex
+(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)
+```
+
+Covers OpenAI `sk-` keys, GitHub PATs (`ghp_`), AWS Access Key IDs (`AKIA`), and `/Users/`, `/home/`, or Windows `C:\Users\` absolute paths. Binary files (NUL byte in the first 512 bytes) and funnel-skipped files are excluded; duplicates within a file report once:
+
+```text
+potential hardcoded secret or local absolute path detected in %s: %s
+```
+
+**Automatic fix**: None.
+
+---
+
+### SEC-002
+
+**Severity**: Warning (script hygiene)
+
+**Triggers per script file** under `scripts/` lacking execute permission bits (`0111`) **or** lacking a `#!` shebang on line 1:
+
+```text
+script "%s" should have executable permissions (+x) and a #! shebang line
+```
+
+**Automatic fix**: Partial. Adds `0111` (preserving other mode bits) to a regular, non-symlinked file under `scripts/` that already starts with `#!`. Never invents a shebang; disabled on Windows; read-only files are refused at write time.
+
+## Related
+
+- CI integration and per-rule fix recipes: [Lint, Budgets & CI Gates](../guides/lint-and-budgets.mdx)
+- Adding a new rule in Go: [Extending Commands & Lint Rules](../contributing/extending.mdx)

@@ -1,8 +1,10 @@
 package lint
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -105,7 +107,7 @@ func TestRuleDiagnostics(t *testing.T) {
 		s := baseSkill(t)
 		s.Frontmatter.Description = "   "
 		got := findRule(Lint(s, baseReport(t, s), defaultLintConfig()), "SPEC-003")
-		if len(got) != 1 || !strings.Contains(got[0].Message, "got 0") {
+		if len(got) != 1 || got[0].Message != "description must not be empty" {
 			t.Fatalf("empty = %#v", got)
 		}
 		s = baseSkill(t)
@@ -277,23 +279,255 @@ func TestIgnoreAndHelpers(t *testing.T) {
 	if entryFileName(nil) != skill.FileName || entryFileName(&skill.Skill{Path: "/a/custom.md"}) != "custom.md" {
 		t.Error("entryFileName mismatch")
 	}
+	if entryFileName(&skill.Skill{FileName: skill.LowercaseFileName}) != skill.LowercaseFileName {
+		t.Error("entryFileName FileName precedence mismatch")
+	}
 }
 
 func TestRenderedTemplatesLintClean(t *testing.T) {
-	for _, name := range skill.TemplateNames() {
-		root := t.TempDir()
-		dir := filepath.Join(root, "demo-skill")
-		rendered, err := skill.RenderTemplate(name, "demo-skill", "Use when testing every built-in agore-skill template through the real create path.")
-		if err != nil {
+	for _, templateName := range skill.TemplateNames() {
+		templateName := templateName
+		t.Run(templateName, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "demo-skill")
+			rendered, err := skill.RenderTemplate(templateName, "demo-skill", "Use when testing every built-in agore-skill template through the real create path.")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := skill.WriteTemplate(dir, rendered); err != nil {
+				t.Fatal(err)
+			}
+			s, err := skill.Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.RelPath = "skills/demo-skill"
+			report, err := inspect.Analyze(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			diagnostics := Lint(s, report, defaultLintConfig())
+			if len(diagnostics) != 0 {
+				t.Fatalf("template %s is not clean: %#v", templateName, diagnostics)
+			}
+		})
+	}
+}
+
+func TestSec001SkipsBinaryFiles(t *testing.T) {
+	s := baseSkill(t)
+	if err := os.MkdirAll(filepath.Join(s.Dir, "references"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(s.Dir, "references", "blob.bin")
+	if err := os.WriteFile(path, []byte("key sk-abcdefghijklmnopqrstuvwx\x00binary"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.References = []string{"references/blob.bin"}
+	report := baseReport(t, s)
+	if len(report.Files) != 1 || !report.Files[0].Binary {
+		t.Fatalf("files = %#v", report.Files)
+	}
+	if got := findRule(Lint(s, report, defaultLintConfig()), "SEC-001"); len(got) != 0 {
+		t.Fatalf("SEC-001 ran on a binary file: %#v", got)
+	}
+}
+
+func TestSec001RawReadFallbacks(t *testing.T) {
+	s := baseSkill(t)
+	secret := "\nkey /Users/someone/file\n"
+	path := filepath.Join(s.Dir, "SKILL.md")
+	if err := os.WriteFile(path, []byte("---\nname: demo-skill\ndescription: "+validDescription+"\n---\n"+secret), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.Raw = nil
+	s.Path = path
+	report := baseReport(t, s)
+	got := findRule(Lint(s, report, defaultLintConfig()), "SEC-001")
+	if len(got) == 0 {
+		t.Fatal("expected secret from SKILL.md read fallback")
+	}
+	s.Path = filepath.Join(s.Dir, "missing.md")
+	s.Raw = nil
+	if got := findRule(Lint(s, nil, defaultLintConfig()), "SEC-001"); len(got) != 0 {
+		t.Fatalf("missing SKILL.md should be skipped: %#v", got)
+	}
+	s = baseSkill(t)
+	report = baseReport(t, s)
+	report.Files = append(report.Files, inspect.FileStat{RelPath: "references/gone.md", Category: "references", Exists: true})
+	got = findRule(Lint(s, report, defaultLintConfig()), "SEC-001")
+	if len(got) != 0 {
+		t.Fatalf("missing attached file should be skipped: %#v", got)
+	}
+}
+
+func lintNameFixture(t *testing.T, dirName, name string) []Diagnostic {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "skills", dirName)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nname: " + strconv.Quote(name) + "\ndescription: " + strconv.Quote(validDescription) + "\n---\n\n# Demo\n"
+	if err := os.WriteFile(filepath.Join(dir, skill.FileName), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := skill.ParseContent([]byte(content))
+	s.Dir = dir
+	s.RelPath = "skills/" + dirName
+	return Lint(s, nil, defaultLintConfig())
+}
+
+func lintDescriptionFixture(t *testing.T, description, compatibility string) []Diagnostic {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "skills", "demo-skill")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nname: demo-skill\ndescription: " + strconv.Quote(description)
+	if compatibility != "" {
+		content += "\ncompatibility: " + strconv.Quote(compatibility)
+	}
+	content += "\n---\n\n# Demo\n"
+	if err := os.WriteFile(filepath.Join(dir, skill.FileName), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := skill.ParseContent([]byte(content))
+	s.Dir = dir
+	s.RelPath = "skills/demo-skill"
+	return Lint(s, nil, defaultLintConfig())
+}
+
+func TestSpec002UnicodeAndNormalization(t *testing.T) {
+	cases := []struct {
+		label     string
+		dirName   string
+		name      string
+		want      string
+		wantValid bool
+	}{
+		{label: "chinese", dirName: "技能", name: "技能", wantValid: true},
+		{label: "russian", dirName: "мой-навык", name: "мой-навык", wantValid: true},
+		{label: "nfc composed", dirName: "café", name: "café", wantValid: true},
+		{label: "nfd decomposed", dirName: "café", name: "cafe\u0301", wantValid: true},
+		{label: "fullwidth directory", dirName: "ｃａｆｅ", name: "cafe", wantValid: true},
+		{label: "trimmed name", dirName: "spaced-name", name: "  spaced-name  ", wantValid: true},
+		{label: "64 cjk characters", dirName: strings.Repeat("技", 64), name: strings.Repeat("技", 64), wantValid: true},
+		{label: "65 cjk characters", dirName: strings.Repeat("技", 65), name: strings.Repeat("技", 65), want: "at most 64 characters"},
+		{label: "uppercase russian", dirName: "Мой-навык", name: "Мой-навык", want: "must be lowercase"},
+		{label: "consecutive hyphens", dirName: "my--skill", name: "my--skill", want: "consecutive hyphens"},
+		{label: "leading hyphen", dirName: "-leading", name: "-leading", want: "start or end with a hyphen"},
+		{label: "underscore", dirName: "my_skill", name: "my_skill", want: "Unicode letters, numbers, and hyphens"},
+		{label: "directory mismatch", dirName: "demo-skill", name: "other-name", want: "must match directory name"},
+		{label: "missing", dirName: "demo-skill", name: "", want: "name is required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.label, func(t *testing.T) {
+			got := findRule(lintNameFixture(t, tc.dirName, tc.name), "SPEC-002")
+			if tc.wantValid {
+				if len(got) != 0 {
+					t.Fatalf("SPEC-002 = %#v, want none", got)
+				}
+				return
+			}
+			if len(got) != 1 || !strings.Contains(got[0].Message, tc.want) {
+				t.Fatalf("SPEC-002 = %#v, want message containing %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSpec003CountsRunes(t *testing.T) {
+	cases := []struct {
+		label         string
+		description   string
+		compatibility string
+		want          []string
+	}{
+		{label: "1024 cjk description", description: strings.Repeat("测", 1024)},
+		{label: "1025 cjk description", description: strings.Repeat("测", 1025), want: []string{"description must be at most 1024 characters (got 1025)"}},
+		{label: "500 cjk compatibility", description: validDescription, compatibility: strings.Repeat("兼", 500)},
+		{label: "501 cjk compatibility", description: validDescription, compatibility: strings.Repeat("兼", 501), want: []string{"compatibility must be at most 500 characters (got 501)"}},
+		{
+			label:         "empty description and oversized compatibility",
+			description:   "",
+			compatibility: strings.Repeat("兼", 501),
+			want: []string{
+				"description must not be empty",
+				"compatibility must be at most 500 characters (got 501)",
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.label, func(t *testing.T) {
+			got := findRule(lintDescriptionFixture(t, tc.description, tc.compatibility), "SPEC-003")
+			if len(got) != len(tc.want) {
+				t.Fatalf("SPEC-003 = %#v, want %d message(s)", got, len(tc.want))
+			}
+			for i, want := range tc.want {
+				if got[i].Message != want {
+					t.Fatalf("SPEC-003[%d] = %q, want %q", i, got[i].Message, want)
+				}
+			}
+		})
+	}
+}
+
+func TestParseFailuresReportOnlySpec001(t *testing.T) {
+	cases := []struct {
+		label   string
+		content string
+	}{
+		{label: "no frontmatter", content: "# no frontmatter\n"},
+		{label: "unclosed", content: "---\nname: demo-skill\ndescription: broken\n"},
+		{label: "invalid yaml", content: "---\nname: [\ndescription: broken\n---\n"},
+		{label: "non mapping", content: "---\n- name\n---\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.label, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "demo-skill")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, skill.FileName), []byte(tc.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := skill.ParseContent([]byte(tc.content))
+			s.Dir = dir
+			s.RelPath = "skills/demo-skill"
+			diagnostics := Lint(s, nil, defaultLintConfig())
+			if len(diagnostics) != 1 || diagnostics[0].RuleID != "SPEC-001" {
+				t.Fatalf("diagnostics = %#v, want SPEC-001 only", diagnostics)
+			}
+		})
+	}
+	t.Run("missing entry file", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "demo-skill")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := skill.WriteTemplate(dir, rendered); err != nil {
-			t.Fatal(err)
+		s, err := skill.Load(dir)
+		if !errors.Is(err, skill.ErrEntryFileNotFound) {
+			t.Fatalf("Load error = %v", err)
 		}
-		s, _ := skill.Load(dir)
-		s.RelPath = "skills/demo-skill"
-		if diagnostics := Lint(s, baseReport(t, s), defaultLintConfig()); len(diagnostics) != 0 {
-			t.Errorf("template %s not clean: %#v", name, diagnostics)
+		diagnostics := Lint(s, nil, defaultLintConfig())
+		if len(diagnostics) != 1 || diagnostics[0].RuleID != "SPEC-001" {
+			t.Fatalf("diagnostics = %#v, want SPEC-001 only", diagnostics)
 		}
+		if !strings.Contains(diagnostics[0].Message, "SKILL.md not found in skill directory") {
+			t.Fatalf("message = %q", diagnostics[0].Message)
+		}
+	})
+}
+
+func TestDiagnosticsUseActualEntryFileName(t *testing.T) {
+	s := skill.ParseContent([]byte("# no frontmatter\n"))
+	s.Dir = t.TempDir()
+	s.FileName = skill.LowercaseFileName
+	got := findRule(Lint(s, nil, defaultLintConfig()), "SPEC-001")
+	if len(got) != 1 || got[0].File != skill.LowercaseFileName {
+		t.Fatalf("SPEC-001 = %#v", got)
+	}
+	if !strings.Contains(got[0].Message, skill.LowercaseFileName) {
+		t.Fatalf("message = %q", got[0].Message)
 	}
 }

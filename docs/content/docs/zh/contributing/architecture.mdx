@@ -1,0 +1,121 @@
+---
+title: 代码架构
+description: agore-skill 的仓库目录、十个 internal 包职责、纯 Charm v2 UI、惰性 lint 修复器与依赖注入设计，以及离线优先与字节级确定性的工程取舍。
+---
+
+`agore-skill` 只有一个二进制入口 `cmd/agore-skill/main.go` 和十个单向分层的 `internal/` 包。所有外部副作用收敛在 `cli.App` 结构体中，领域逻辑保持纯函数、离线运行与确定性输出。UI 完全基于 Charm v2（`charm.land/lipgloss/v2`、`bubbles/v2`、`huh/v2`、`bubbletea/v2`），不包含任何 Charm v1 依赖。
+
+## 仓库目录结构
+
+<FileTree title="agore-skill">
+  <FileTree.Folder name="cmd/agore-skill" note="唯一入口：组装 App 并通过 fang 执行命令树">
+    <FileTree.File name="main.go" />
+    <FileTree.File name="main_test.go" />
+  </FileTree.Folder>
+  <FileTree.Folder name="internal" note="CLI 核心十个包">
+    <FileTree.Folder name="cli" note="5 个 Cobra 命令 + App 依赖注入面" />
+    <FileTree.Folder name="config" note="agore.yaml 模型、默认值、加载器与校验" />
+    <FileTree.Folder name="workspace" note="Skill 目录发现与变更文件过滤" />
+    <FileTree.Folder name="git" note="Git CLI 适配层：diff、Tag、工作区状态与 remote" />
+    <FileTree.Folder name="skill" note="SKILL.md/skill.md 解析器 + go:embed 嵌入式模板" />
+    <FileTree.Folder name="filefilter" note="共享三层文件过滤管道" />
+    <FileTree.Folder name="inspect" note="离线 Token 估算、L1/L2/L3 分析、传递可达性与版本徽章" />
+    <FileTree.Folder name="lint" note="10 条确定性规则、Diagnostic、惰性 fix.go 自动修复与 SARIF" />
+    <FileTree.Folder name="release" note="Tag 解析、打包归档、Changelog 与 GitHub/ClawHub 发布器" />
+    <FileTree.Folder name="ui" note="纯 Charm v2 Lipgloss 主题与终端渲染器" />
+  </FileTree.Folder>
+  <FileTree.Folder name="docs" note="Fumadocs + 原生 shadcn（@agore 注册表）文档站" />
+  <FileTree.Folder name="scripts" note="coverage、e2e 与 act 辅助脚本" />
+  <FileTree.Folder name=".github" note="CI 工作流、本地 act 环境、Dependabot 与模板" />
+  <FileTree.File name="mise.toml" note="锁定工具链与任务定义" />
+  <FileTree.File name=".goreleaser.yaml" note="CLI 二进制发版配置" />
+</FileTree>
+
+文档站采用原生 shadcn 配置（`docs/components.json` 使用 `base-nova` 风格）并叠加在 Fumadocs 之上，直接消费共享的 `docs/styles/agore-tokens.css` 与 `@agore` 注册表组件（`docs/components/agore/*`）。
+
+## 依赖方向与执行流
+
+包依赖严格单向：`cmd/agore-skill` 调用 `cli`；`cli` 编排各领域包与 `ui`；任何领域包都不得反向导入 `cli` 或 `ui`。`filefilter` 作为叶子包同时被 `inspect` 和 `release` 导入，从代码层面保证了“检查所见即发布所得”。`internal/git` 是唯一调用 `git` 二进制的适配层，供 `workspace`、`inspect`、`release` 与 `cli` 复用。
+
+<Mermaid
+  ariaLabel="internal 包单向依赖关系图"
+  chart={`
+flowchart TD
+    MAIN["cmd/agore-skill"] --> CLI["cli"]
+    CLI --> CONFIG["config"]
+    CLI --> WORKSPACE["workspace"]
+    CLI --> SKILL["skill"]
+    CLI --> INSPECT["inspect"]
+    CLI --> LINT["lint"]
+    CLI --> RELEASE["release"]
+    CLI --> UI["ui"]
+    CLI --> GIT["git"]
+    WORKSPACE --> SKILL
+    WORKSPACE --> GIT
+    RELEASE --> SKILL
+    RELEASE --> LINT
+    RELEASE --> FILEFILTER["filefilter"]
+    RELEASE --> GIT
+    INSPECT --> SKILL
+    INSPECT --> FILEFILTER
+    INSPECT --> GIT
+    LINT --> SKILL
+    NOTE["严格单向依赖：领域包绝不导入 cli 或 ui"] -.-> CLI
+    NOTE -.-> UI
+`}
+/>
+
+以 `agore-skill inspect --changed` 为例，一次命令执行经过六个阶段：
+
+1. **命令分发（`internal/cli`）**：Cobra 解析全局与子命令参数；任意返回错误由 `charmbracelet/fang` 统一渲染为 `ERROR` 横幅并映射为退出码 `1`。
+2. **加载配置（`internal/config`）**：读取 `agore.yaml` 或内置默认值，容忍未知顶层子域；不存在旧版 exclude 兼容别名。
+3. **目录发现（`internal/workspace`）**：展开 `skill.paths`，识别直接包含 `SKILL.md` 或 `skill.md` 的目录（`SKILL.md` 优先；根 Skill 固定首位，其余按相对路径字典序）；传入 `--changed` 时通过 `App.Git.ChangedFiles`（底层为 `internal/git`）合并 `git diff --name-only <base>...HEAD` 与 `git status --porcelain`。
+4. **解析入口（`internal/skill`）**：选择入口文件（优先 `SKILL.md`，其次 `skill.md`），拆分 frontmatter 与正文，提取本地相对引用（处理 `./` 前缀与句尾标点），并收集未知顶层键供 `SPEC-001` 报告。
+5. **分析文件（`internal/inspect` + `internal/filefilter` + `internal/git`）**：经由共享过滤管道筛选文件，离线估算 Token，对 `references/*.md` 执行防环广度优先可达性遍历，识别前 512 字节含 NUL 的二进制文件，并通过 `internal/git` 读取最新 Tag 计算 `latest_version` 与 `unreleased_commits`。
+6. **输出结果（`internal/ui`）**：渲染纯 Charm v2 Lipgloss 面板（含版本徽章与进度条），或在 `--json` 下直接序列化结构体。
+
+## 各包核心文件职责
+
+| 包 | 核心文件与职责 |
+| --- | --- |
+| `cmd/agore-skill` | `main.go`（构建 `App` 并由 `fang.Execute` 执行）、`main_test.go` |
+| `internal/cli` | `root.go`（`App` 结构体、`NewRootCmd`、目标解析）、`init.go`、`create.go`、`inspect.go`、`lint.go`、`release.go`、`cli_test.go` |
+| `internal/config` | `config.go`（`Config` 及子结构定义、默认补全、加载与发布器类型校验）、`config_test.go` |
+| `internal/workspace` | `discover.go`（`Discover`、`Select`、`Target`、确定性排序、`ChangedFiles`）、`discover_test.go` |
+| `internal/git` | `git.go`（`ChangedFiles`、`DescribeTag`、`IsCleanTree`、`RemoteURL`、`SkillTagPointsAt`、`PreviousTag`、`ChangelogCommits`）、`git_test.go` |
+| `internal/skill` | `parser.go`（`Skill` / `Frontmatter` 与引用提取）、`templates.go` + `templates/{minimal,progressive,scripted}/`（`go:embed` + `text/template` 与 YAML 安全转义 helper） |
+| `internal/filefilter` | `filefilter.go`（三层文件过滤管道：点路径 / `dist/` / `agore.yaml` → `.gitignore` → 排除 Glob） |
+| `internal/inspect` | `analyzer.go`（`EstimateTokens`、`Analyze`/`AnalyzeWithOptions`、`Report` / `FileStat`、广度优先可达性、二进制检测与版本状态查询） |
+| `internal/lint` | `linter.go`（`Diagnostic`、固定顺序规则引擎与级联中止）、`rules.go`（10 条规则及精确模板）、`fix.go`（惰性 `FixFunc` 修复与 `ApplyFixes` 规划）、`sarif.go` |
+| `internal/release` | `tag.go`（`ParseReleaseTag`、`IsSemver`、`PreviousTag`、`ChangelogCommits`、`RepoSlug`）、`bundle.go`（`BuildBundle`、zip / tar.gz / 校验和 / Changelog、直传文件收集）、`github.go`（GitHub REST API）、`clawhub.go`（ClawHub 直传流式 API） |
+| `internal/ui` | `theme.go`（纯 Charm v2 Lipgloss 配色与样式）、`render.go`（`RenderReports`、`RenderLint`） |
+
+## 依赖注入与可测试性（`cli.App`）
+
+为了避免命令代码散落 `os.Getenv`、`exec.Command` 或直接访问终端与网络，所有有副作用的能力全部集中为 `internal/cli/root.go` 中 `App` 结构体的字段：
+
+| `App` 字段 | 对应的真实外部能力 |
+| --- | --- |
+| `Out`, `Err` | 标准输出 / 标准错误流（`IsTTY` 控制交互表单） |
+| `WorkDir` | 配置与目标解析的工作目录 |
+| `Git`（`GitOps`） | 通过 `internal/git` 提供 `ChangedFiles`、`DescribeTag`、`WorkingTreeClean`、`RemoteURL`、`SkillTagPointsAt` |
+| `PromptInit`, `PromptCreate` | `huh` v2 交互表单 |
+| `PublishGitHub` | GitHub REST API 发布器（`GITHUB_TOKEN`） |
+| `PublishClawhub` | ClawHub 目录直传发布器（`CLAWHUB_TOKEN`） |
+
+生产环境由 `NewApp()` 注入真实实现；`cli_test.go` 只需构造带假实现的 `App`，就能在毫秒级、无 TTY、无网络、无真实 Git 仓库的条件下跑通全部正常流程与错误分支，支撑起 90.0%+ 的语句覆盖率门禁。
+
+## 离线优先与确定性设计
+
+所有检查和打包输出都是针对“内容本身”的声明，不应因机器、时间或网络环境而漂移：
+
+- **模板编译进二进制**：三套模板通过 `go:embed` 打包在 `internal/skill/templates/`，执行 `create` 无需联网拉取模板仓。
+- **纯算术 Token 估算**：ASCII 按 1/4、非 ASCII 按 1.5，放弃精确模型分词器以换取零依赖与跨机绝对一致。
+- **固定排序与固定时间戳**：发现顺序确定（根 Skill 优先 + 字典序），归档时间戳锁定为 `1980-01-01 00:00:00 UTC` 且保留文件权限位，确保重复打包哈希一致。
+- **固定规则集**：10 条内置纯函数规则，而不是开放第三方动态插件，保证 `lint` 输出只取决于 Skill 目录与 `agore.yaml`。
+- **唯一的网络边界**：除正式（非快照）模式下调用 `github` / `clawhub` 在线发布器外，CLI 全程不产生任何网络请求。
+
+## 相关阅读
+
+- 如何扩展命令与规则：[扩展 CLI 命令与 Lint 规则](./extending.mdx)
+- 本地测试与覆盖率门禁：[本地开发、测试与首次贡献](./dev-setup.mdx)
