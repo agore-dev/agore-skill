@@ -92,12 +92,6 @@ type ruleContext struct {
 	report *inspect.Report
 	cfg    config.LintConfig
 }
-func (c *ruleContext) skillName() string {
-	if c.skill == nil {
-		return ""
-	}
-	return c.skill.Frontmatter.Name
-}
 func (c *ruleContext) entryName() string {
 	if c.skill == nil { return skill.FileName }
 	return c.skill.EntryFileName()

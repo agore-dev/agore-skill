@@ -50,7 +50,7 @@ description = "Run the unit tests with the race detector"
 run = "go test -race ./..."
 
 [tasks.cover]
-description = "Run tests with coverage and fail below 90.0%"
+description = "Run race tests with coverage and fail below 90.0%"
 run = "sh scripts/coverage.sh"
 
 [tasks.lint]
@@ -79,15 +79,15 @@ description = "Run the CLI lifecycle against built archives in a temp dir"
 run = "sh scripts/e2e.sh"
 
 [tasks.ci]
-description = "Build, vet, test (with race) and enforce the coverage gate"
-depends = ["build", "vet", "test", "test:race", "cover"]
+description = "Build, vet, race tests and enforce the coverage gate"
+depends = ["build", "vet", "cover"]
 
 [tasks.check]
 description = "Full local gate: ci, lint, security, docs build and e2e"
 depends = ["ci", "lint", "security", "docs:build", "e2e"]
 
 [tasks."ci:act"]
-description = "Run CI locally with act: Go on ubuntu, quality, lint and security"
+description = "Run the fast CI gate locally with act"
 run = "sh scripts/act-ci.sh"
 
 [tasks."release:act-dry-run"]

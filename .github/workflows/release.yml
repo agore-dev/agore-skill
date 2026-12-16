@@ -35,6 +35,14 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           cache: true
+      - name: Verify tag is on release branch
+        if: github.event_name == 'push'
+        # Full validation already ran on the PR into `release`; publishing a
+        # tag only proves the commit came through that branch.
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin release
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/release
       - name: Install cosign
         # Tag pushes and an explicit dry_run=false dispatch publish normally.
         # A manual run defaults to dry_run=true and never touches OIDC/cosign.

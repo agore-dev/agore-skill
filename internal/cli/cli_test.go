@@ -913,7 +913,7 @@ func TestNoColorFlagThroughRootCmd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer devNull.Close()
+	defer func() { _ = devNull.Close() }()
 	defer ui.SetNoColor(false)
 	app := NewApp()
 	app.Out, app.Err, app.WorkDir = devNull, devNull, t.TempDir()

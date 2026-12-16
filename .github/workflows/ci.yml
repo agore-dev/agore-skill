@@ -1,5 +1,9 @@
 name: CI
 
+# Fast gate on main / PRs: one Ubuntu job with cached static checks and unit
+# tests. Expensive validation (race + coverage, lint/security/e2e, full docs
+# build, Windows/macOS matrix) runs in release-gate.yml against `release`.
+
 on:
   push:
     branches:
@@ -17,105 +21,99 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  go:
-    name: Go (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
-          - windows-latest
+  fast:
+    name: Fast gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect changed paths
+        id: changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            if git cat-file -e "$base^{commit}" 2>/dev/null; then
+              changed=$(git diff --name-only "$base" "${{ github.sha }}")
+            fi
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            base="${{ github.event.before }}"
+            if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+              changed=$(git diff --name-only "$base" "${{ github.sha }}")
+            fi
+          fi
+
+          go=false
+          docs=false
+          if [ -z "$changed" ]; then
+            # Manual dispatch or an unknown diff base: validate both sides.
+            go=true
+            docs=true
+          else
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                docs/*) docs=true ;;
+                .github/ISSUE_TEMPLATE/*) ;;
+                README*|CHANGELOG*|LICENSE*|*.md) ;;
+                *) go=true ;;
+              esac
+            done <<< "$changed"
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          printf 'changed scope: go=%s docs=%s\n' "$go" "$docs"
+
       - name: Install pinned tools
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           cache: true
-      - name: Build
-        run: mise run build
-      - name: Test
+
+      - name: Cache Go build and module cache
+        if: steps.changes.outputs.go == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}-${{ github.sha }}-${{ github.job }}
+          restore-keys: |
+            ${{ runner.os }}-go-${{ hashFiles('go.sum') }}-
+
+      - name: Vet
+        if: steps.changes.outputs.go == 'true'
+        run: mise run vet
+
+      - name: Unit tests
+        if: steps.changes.outputs.go == 'true'
         run: mise run test
 
-  quality:
-    name: Race and coverage
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install pinned tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          cache: true
-      - name: Build, vet, test, race and coverage gate
-        run: mise run ci
-      - name: Upload coverage profile
-        # act's artifact server does not implement the upload-artifact v7
-        # protocol yet (unknown mime_type field). Skip this step only in local
-        # act runs; GitHub-hosted CI always uploads the profile.
-        if: ${{ !env.ACT }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage
-          path: coverage.out
-          if-no-files-found: error
-          retention-days: 14
+      - name: Build
+        if: steps.changes.outputs.go == 'true'
+        run: mise run build
 
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install pinned tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          cache: true
-      - name: Lint Go, workflows, shell and goreleaser config
+      - name: Lint
+        if: steps.changes.outputs.go == 'true'
         run: mise run lint
 
-  security:
-    name: Vulnerability scan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install pinned tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Cache pnpm store
+        if: steps.changes.outputs.docs == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          cache: true
-      - name: govulncheck
-        run: mise run security
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('docs/pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.job }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-${{ hashFiles('docs/pnpm-lock.yaml') }}-
 
-  docs:
-    name: Docs site
-    runs-on: ubuntu-latest
-    env:
-      # Keep this in sync with .nvmrc and the Cloudflare Pages project's
-      # NODE_VERSION, so CI and production build on the same Node major.
-      NODE_VERSION: '24'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The docs site embeds the VHS demo GIF/MP4 assets, which are
-          # stored in Git LFS, so this job needs the real media files.
-          lfs: true
-      - name: Install pinned tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          cache: true
-      - name: Show toolchain
-        run: node --version && pnpm --version
-      - name: Install docs dependencies
-        run: pnpm --dir docs install --frozen-lockfile
-      - name: Typecheck docs
-        run: pnpm --dir docs typecheck
-      - name: Build docs
-        run: pnpm --dir docs build
-      - name: Full-site check
-        # Every sitemap URL, every `{url}.md`, canonical uniqueness,
-        # en/zh/x-default hreflang and every internal link.
-        run: node docs/scripts/verify-site.mjs
+      - name: Docs typecheck
+        if: steps.changes.outputs.docs == 'true'
+        run: |
+          pnpm --dir docs install --frozen-lockfile
+          pnpm --dir docs typecheck

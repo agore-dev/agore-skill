@@ -18,9 +18,8 @@ pushed.
 ## Commands
 
 ```sh
-mise run ci:act             # ubuntu Go leg + quality + lint + security
+mise run ci:act             # fast CI gate (Ubuntu fast job, docs typecheck included)
 mise run release:act-dry-run # workflow_dispatch with dry_run=true
-ACT_INCLUDE_DOCS=1 mise run ci:act # add the docs job after docs v2 lands
 ```
 
 act reads `.actrc` for the `ubuntu-latest` image and keeps the local checkout
@@ -40,8 +39,7 @@ is removed on exit.
 - Local runs use linux/arm64 (native) rather than GitHub's linux/amd64
   `ubuntu-latest`. The workflows are architecture-independent, but the macOS
   and Windows matrix legs remain GitHub-only.
-- The docs job is excluded until docs v2 lands; set `ACT_INCLUDE_DOCS=1` to run
-  it with the rest.
+- The fast gate runs docs typecheck as well when dispatched manually (empty diff runs all scopes). Full docs build and the release gate remain GitHub/release-branch concerns.
 - act emulates `actions/checkout` by copying the local working tree into the
   container, so the `lfs: true` option is inert locally and the copied
   `docs/public/demos/*.gif|mp4` files are already real media. GitHub Actions

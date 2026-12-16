@@ -22,7 +22,7 @@ mise run build    # go build -trimpath -o bin/agore-skill ./cmd/agore-skill
 mise run vet      # go vet ./...
 mise run test     # go test ./...
 mise run test:race
-mise run cover    # tests with coverage; fails below 90.0%
+mise run cover    # race tests with coverage; fails below 90.0%
 ```
 
 The coverage gate (`scripts/coverage.sh`) currently sits at 93.0% total with a 90.0% minimum. It honors `COVERAGE_PROFILE` and `COVERAGE_MIN` if you need to override either locally.
@@ -67,6 +67,7 @@ mise run release:act-dry-run   # release workflow as a GoReleaser snapshot, no p
 ## Branch, commit and PR conventions
 
 - **Branches**: work in a feature branch off `main`; keep it up to date.
+- **CI and releases**: PRs to `main` run the fast gate only (Go vet/unit tests/build/lint, plus docs typecheck when `docs/` changes). Before a release, batch `main` into a PR targeting the `release` branch: that PR runs the full gate (race + coverage, security, e2e, full docs build, Windows/macOS matrix). Tag releases only from validated `release` commits; the release workflow verifies the tag is reachable from `release` before publishing.
 - **Commits**: conventional-commit prefixes, matching the GoReleaser changelog groups — `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`. Dependency PRs from Dependabot use `chore(deps)` and workflow updates `chore(ci)`.
 - **Pull requests**: use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md); keep one logical change per PR; all checklist items must pass.
 - **Actions**: every GitHub Action is pinned to a full commit SHA with a version comment; keep that format when touching workflows.
@@ -80,7 +81,7 @@ Every PR needs at least one review from a code owner (see [`CODEOWNERS`](.github
 - User-facing behavior changes need unit tests (table-driven where possible) and, where they touch the lifecycle, coverage in `scripts/e2e.sh`.
 - A new lint rule needs rule-level tests plus a check that the built-in templates still lint clean.
 - Statement coverage must stay at or above **90%** — `mise run ci` fails otherwise.
-- Docs-only changes skip the Go gates but must keep `mise run docs:build` green.
+- Docs-only changes skip the Go gates; run `mise run docs:build` locally, and the `release` branch gate still enforces the full docs build before release.
 
 ## Security reporting
 
