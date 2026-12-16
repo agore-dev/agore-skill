@@ -1,0 +1,51 @@
+name: Skill Lifecycle
+on:
+  pull_request:
+  push:
+    branches: ["__BASE__"]
+    tags:
+      - "*/v*"
+      - "v*"
+permissions:
+  contents: write
+jobs:
+  verify:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
+      - name: Install agore-skill
+        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
+      - name: Inspect changed skills
+        if: github.event_name == 'pull_request'
+        run: agore-skill inspect --changed
+      - name: Lint changed skills
+        if: github.event_name == 'pull_request'
+        run: agore-skill lint --changed --strict
+      - name: Inspect skills
+        if: github.event_name == 'push'
+        run: agore-skill inspect
+      - name: Lint skills
+        if: github.event_name == 'push'
+        run: agore-skill lint --strict
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
+      - name: Install agore-skill
+        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
+      - name: Release skill
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"

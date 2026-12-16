@@ -24,8 +24,8 @@
 
 Two invariants hold everywhere:
 
-- **Git tags are the single source of truth for versions.** A skill's version lives in a git tag (`<skill-name>/vX.Y.Z`), never in a file.
-- **`SKILL.md` is never modified.** No command rewrites it, including `release`.
+- **Git tags are the single source of truth for versions.** A skill's version lives in a git tag (`<skill-name>/vX.Y.Z` or, in a single-skill repo, `vX.Y.Z`); `release` never rewrites `SKILL.md` to bump it.
+- **`lint --fix` is the one repair path.** It atomically repairs safe frontmatter and script-permission issues; no other command modifies skill files.
 
 ## Demo
 
@@ -35,14 +35,15 @@ Two invariants hold everywhere:
 
 ## Features
 
-- **Six commands**: `init`, `create`, `inspect`, `lint`, `eval`, `release` — nothing else at the top level.
+- **Five SDLC commands**: `init`, `create`, `inspect`, `lint`, `release` — nothing else at the top level. Evaluation is provided by the separate [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI.
 - **L1/L2/L3 inspection**: L1 metadata (name + description) tokens, L2 `SKILL.md` body tokens and lines, L3 progressive-disclosure tree over `references/`, `scripts/` and `assets/` with per-file token counts, orphan files and dead references marked.
-- **10 deterministic lint rules** (`SPEC-001` … `SEC-002`): fully offline, fixed severity (`Error`/`Warning`), per-skill `ignore` lists, `--strict` and `--json` modes. Templates scaffolded by `create` lint clean out of the box.
+- **10 deterministic lint rules** (`SPEC-001` … `SEC-002`): fully offline, fixed severity (`Error`/`Warning`), per-skill `ignore` lists, `--strict`, `--json` and SARIF 2.1.0 (`--sarif`) output. Templates scaffolded by `create` lint clean out of the box.
+- **Lazy, atomic autofix**: `lint --fix` applies safe single-round fixes (frontmatter key/name normalization and script `+x`) with atomic writes and byte-preserved Markdown bodies; `--fix-dry-run` previews a concise unified diff without writing.
 - **Independent tags**: every skill in a monorepo is versioned by its own tag; a single-skill root repository may use plain `vX.Y.Z`.
-- **Bundle publisher**: `.zip` + `.tar.gz` archives with a `<skill-name>/` top-level directory, `exclude` filters, SHA-256 checksums and a path-level changelog.
-- **GitHub publisher**: creates a release and uploads the bundle artifacts (via the `gh` CLI or the GitHub REST API with `GITHUB_TOKEN`).
-- **Snapshot mode**: `release --snapshot` bundles locally as `v0.0.0-snapshot` — no git tag, no clean-tree requirement, no GitHub upload.
-- **Zero-config**: no `mode` field; skill paths default to `.` and `skills/*`, and `inspect`/`lint` run without an `agore.yaml`.
+- **Deterministic bundles**: `.zip` + `.tar.gz` archives with a `<skill-name>/` top-level directory, `skill.exclude` filters, SHA-256 checksums and a path-level changelog always built during `release`.
+- **GitHub publisher**: creates a release and uploads the raw bundle artifacts through the GitHub REST API with `GITHUB_TOKEN`. An opt-in ClawHub publisher streams the filtered skill directory directly with `CLAWHUB_TOKEN`.
+- **Snapshot mode**: `release --snapshot` bundles locally as `v0.0.0-snapshot` — no git tag, no clean-tree requirement, no upload, and works without an `agore.yaml`.
+- **Zero-config**: no `mode` field; skill paths default to `.` and `skills/*`, and `inspect`, `lint` and `release --snapshot` run without an `agore.yaml`. Evaluation is not part of this CLI; install `agore-eval` separately.
 - **Bilingual docs**: English and Chinese, organized as two audiences (User, Contributor) × the Diátaxis four quadrants.
 
 ## Installation
@@ -85,11 +86,10 @@ The full documentation is bilingual and lives in the Fumadocs site under `docs/`
 | `agore-skill init` | Create an `agore.yaml` for this repository. |
 | `agore-skill create [name]` | Scaffold a new Agent Skill (`minimal`, `progressive`, `scripted` templates). |
 | `agore-skill inspect [target...]` | Show the context footprint of one or more skills. |
-| `agore-skill lint [target...]` | Run deterministic static checks on one or more skills. |
-| `agore-skill eval [args...]` | Run the separately distributed `agore-eval` engine. |
+| `agore-skill lint [target...]` | Run deterministic static checks on one or more skills; `--fix`/`--fix-dry-run` apply or preview safe fixes. |
 | `agore-skill release` | Lint, bundle and publish one skill release. |
 
-Every command accepts `--config` (path to `agore.yaml`) and `--verbose`; see the CLI reference in the [user docs](docs/content/docs/en/user/reference/cli.mdx) for the full flag matrix.
+Evaluation is intentionally **not** a subcommand: install and run the standalone [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI directly. Every command accepts `--config` (path to `agore.yaml`), `--verbose` and `--no-color`; non-TTY output and `NO_COLOR` automatically render plain text. See the CLI reference in the [user docs](docs/content/docs/en/user/reference/cli.mdx) for the full flag matrix.
 
 ### Configuration
 
@@ -106,6 +106,10 @@ skill:
   paths:
     - .
     - skills/*
+  exclude:
+    - evals/**
+    - tests/**
+    - '**/*_test.*'
   lint:
     strict: false
     ignore: []
@@ -114,12 +118,7 @@ skill:
       body_max_tokens: 2500
       body_max_lines: 300
   release:
-    exclude:
-      - evals/**
-      - tests/**
-      - '**/*_test.*'
     publishers:
-      - type: bundle
       - type: github
 ```
 
@@ -143,7 +142,7 @@ All tooling is pinned in [`mise.toml`](mise.toml) and used through mise tasks:
 | `mise run release:act-dry-run` | Run the release workflow locally as a GoReleaser snapshot. |
 | `mise run docs:vhs` | Render the VHS terminal recordings in `docs/vhs/` into `docs/public/demos/`. |
 
-Current state: test coverage is **93.0%** with a **90.0%** gate (`scripts/coverage.sh`), the Go module floor is `go 1.25.0` and mise pins the newest security-patched toolchain (**Go 1.26.11**) so `govulncheck` has no reachable standard-library findings; the docs site uses **Node 24** and **pnpm 10**. `mise run check` runs the full local gate (ci, lint, security, docs:build, e2e). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Current state: test coverage is above the **90.0%** gate (`scripts/coverage.sh`), the Go module floor is `go 1.26.0` and mise pins the newest security-patched toolchain (**Go 1.26.12**) so `govulncheck` has no reachable standard-library findings; the docs site uses **Node 24** and **pnpm 10**. `mise run check` runs the full local gate (ci, lint, security, docs:build, e2e). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Releases
 

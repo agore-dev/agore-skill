@@ -9,7 +9,7 @@ description: The package map of the repository and the data flow through the CLI
   <FileTree.Folder name="cmd/agore-skill" note="entry point">
     <FileTree.File name="main.go" />
   </FileTree.Folder>
-  <FileTree.Folder name="internal" note="the nine packages of the CLI" />
+  <FileTree.Folder name="internal" note="the ten packages of the CLI" />
   <FileTree.Folder name="docs" note="the Fumadocs documentation site" />
   <FileTree.Folder name="scripts" note="coverage, e2e and act helper scripts" />
   <FileTree.Folder name=".github" note="workflows, act environment, dependabot, templates" />
@@ -21,20 +21,21 @@ description: The package map of the repository and the data flow through the CLI
 
 `cmd/agore-skill/main.go` is the only `main` package. It wires an `App`
 (the process dependency surface) into the cobra command tree and hands it
-to `charmbracelet/fang` for execution and styling. Any returned error
+to `github.com/charmbracelet/fang` for execution and styling, with the Charm v2 stack (`charm.land/lipgloss/v2`, `bubbles/v2`, `huh/v2`). Any returned error
 becomes exit code `1`; otherwise `0`. `main_test.go` covers the wiring.
 
 ## Package map
 
 <FileTree title="internal">
-  <FileTree.Folder name="cli" note="six cobra commands + the App dependency surface" />
+  <FileTree.Folder name="cli" note="five cobra commands + the App dependency surface" />
   <FileTree.Folder name="config" note="agore.yaml model, defaults, loader, validation" />
   <FileTree.Folder name="workspace" note="skill discovery and git change filtering" />
   <FileTree.Folder name="skill" note="SKILL.md parser + embedded scaffold templates" />
   <FileTree.Folder name="filefilter" note="the shared file funnel: hidden paths, dist/, .gitignore, exclude globs" />
   <FileTree.Folder name="inspect" note="token estimation, the L1/L2/L3 analysis, reference reachability and version state" />
-  <FileTree.Folder name="lint" note="ten deterministic rules and the Diagnostic type" />
-  <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub publisher" />
+  <FileTree.Folder name="lint" note="ten deterministic rules, Diagnostic type, SARIF 2.1.0 and lazy atomic fixer" />
+  <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub and ClawHub publishers" />
+  <FileTree.Folder name="git" note="unified git commands, tag queries, ChangedFiles origin/&lt;base&gt; fallback" />
   <FileTree.Folder name="ui" note="lipgloss theme and terminal renderers" />
 </FileTree>
 
@@ -74,8 +75,8 @@ Taking `agore-skill inspect --changed` as the example:
    (`--config`, `--verbose`, `--changed`, targets).
 2. **Config load** (`config`) — `agore.yaml` or the built-in defaults;
    unknown top-level sub-domains are tolerated. The exclusion list comes
-   from `skill.exclude` (a legacy `skill.release.exclude` value is
-   promoted at load time; both are merged when both are set).
+   from `skill.exclude`; the pre-1.0 `skill.release.exclude` compatibility
+   field is removed.
 3. **Discovery** (`workspace`) — the configured path patterns expand to
    directories that directly contain `SKILL.md`; the root skill sorts
    first. `--changed` then filters via `App.ChangedFiles`, which merges
@@ -105,8 +106,9 @@ is the funnel-filtered report the analysis produced; `release` resolves
 the tag (`--tag`, then `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, then release
 tags pointing at `HEAD`, then `release.ParseReleaseTag` to name the
 skill and version), gates on lint, bundles (`release.BuildBundle`,
-filtered by the same funnel), and optionally publishes (`release` GitHub
-publisher through `App.PublishGitHub`).
+filtered by the same funnel), and optionally publishes (`release` GitHub and
+ClawHub publishers through injected `App` callbacks; ClawHub streams the
+filtered skill directory directly without zip extraction).
 
 ## Cross-cutting invariants
 
@@ -114,7 +116,8 @@ publisher through `App.PublishGitHub`).
   archive timestamps, pure token estimator.
 - **Offline-first** — no network except the GitHub publisher in a real
   release.
-- **SKILL.md is read-only** — no code path writes into a skill directory.
+- **Release never rewrites SKILL.md** — only the opt-in `lint --fix` path
+  writes skill files, atomically and after validating the result.
 - **Injection** — every effect is an `App` field; fakes replace it in
   tests (see [Testability and injection](../explanation/testability-and-injection.mdx)).
 

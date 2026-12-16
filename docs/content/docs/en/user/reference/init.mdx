@@ -54,54 +54,63 @@ After the config, `init` completes the repository setup:
 
 ```yaml
 name: Skill Lifecycle
-
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ["main"]
     tags:
       - "*/v*"
       - "v*"
-
 permissions:
   contents: write
-
 jobs:
   verify:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
       - name: Install agore-skill
-        run: brew install agore-dev/tap/agore-skill
+        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
       - name: Inspect changed skills
+        if: github.event_name == 'pull_request'
         run: agore-skill inspect --changed
       - name: Lint changed skills
+        if: github.event_name == 'pull_request'
         run: agore-skill lint --changed --strict
-      - name: Evaluate skills
-        run: agore-skill eval
-
+      - name: Inspect skills
+        if: github.event_name == 'push'
+        run: agore-skill inspect
+      - name: Lint skills
+        if: github.event_name == 'push'
+        run: agore-skill lint --strict
   release:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
       - name: Install agore-skill
-        run: brew install agore-dev/tap/agore-skill
+        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
       - name: Release skill
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
 ```
 
-Two jobs result: **verify** runs on pull requests and pushes to `main` —
-it installs `agore-skill` via Homebrew, then runs
-`inspect --changed`, `lint --changed --strict` and `eval`; **release** runs
-on tag pushes (`*/v*` and `v*`) and executes
+Two jobs result: **verify** uses `--changed` on pull requests and full
+`inspect` + `lint --strict` on pushes to `workspace.base` (the generated
+workflow substitutes the configured base branch); actions are pinned by
+commit SHA and there is no `eval` step. **release** runs on tag pushes
+(`*/v*` and `v*`) and executes
 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"` with `GITHUB_TOKEN`.
 
 ## Error cases

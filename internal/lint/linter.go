@@ -1,155 +1,114 @@
-// Package lint implements the deterministic static checks for skills.
 package lint
-
 import (
+	"path/filepath"
 	"github.com/agore-dev/agore-skill/internal/config"
 	"github.com/agore-dev/agore-skill/internal/inspect"
-	"github.com/agore-dev/agore-skill/internal/lint/fix"
 	"github.com/agore-dev/agore-skill/internal/skill"
 )
-
-// Severity values used by every rule.
+// SeverityError and SeverityWarning are the fixed diagnostic severities.
 const (
 	SeverityError   = "Error"
 	SeverityWarning = "Warning"
 )
-
-// Diagnostic is one rule violation.
-//
-// Line, Column, Fixable and Fix are optional. They stay absent for rules
-// without a candidate repair, so the historical JSON output is unchanged
-// byte for byte.
+// Diagnostic is part of the public package API.
 type Diagnostic struct {
-	RuleID   string   `json:"rule_id"`
-	Severity string   `json:"severity"`
-	Skill    string   `json:"skill"`
-	File     string   `json:"file,omitempty"`
-	Message  string   `json:"message"`
-	Line     int      `json:"line,omitempty"`
-	Column   int      `json:"column,omitempty"`
-	Fixable  bool     `json:"fixable,omitempty"`
-	Fix      *fix.Fix `json:"fix,omitempty"`
+	RuleID   string `json:"rule_id"`
+	Severity string `json:"severity"`
+	Skill    string `json:"skill"`
+	SkillDir string `json:"skill_dir,omitempty"`
+	File     string `json:"file,omitempty"`
+	Message  string `json:"message"`
+	Line     int    `json:"line,omitempty"`
+	Column   int    `json:"column,omitempty"`
 }
-
-// Result groups diagnostics for one skill.
-type Result struct {
-	SkillName   string       `json:"skill_name"`
-	SkillDir    string       `json:"skill_dir"`
-	Diagnostics []Diagnostic `json:"diagnostics"`
-	Errors      int          `json:"errors"`
-	Warnings    int          `json:"warnings"`
+// FixContext is part of the public package API.
+type FixContext struct {
+	Skill      *skill.Skill
+	Diagnostic Diagnostic
 }
-
-// Lint runs all enabled rules in specification order.
+// FixFunc is part of the public package API.
+type FixFunc func(FixContext) (*FilePatch, error)
+type ruleDef struct {
+	id  string
+	run func(*ruleContext) []Diagnostic
+	fix FixFunc
+}
+var registry = []ruleDef{
+	{id: "SPEC-001", run: ruleSpec001, fix: fixSpec001},
+	{id: "SPEC-002", run: ruleSpec002, fix: fixSpec002},
+	{id: "SPEC-003", run: ruleSpec003},
+	{id: "LAYOUT-001", run: ruleLayout001},
+	{id: "TRIG-001", run: ruleTrig001},
+	{id: "CTX-001", run: ruleCtx001},
+	{id: "CTX-002", run: ruleCtx002},
+	{id: "CTX-003", run: ruleCtx003},
+	{id: "SEC-001", run: ruleSec001},
+	{id: "SEC-002", run: ruleSec002, fix: fixSec002},
+}
+// Lint is part of the public package API.
 func Lint(s *skill.Skill, report *inspect.Report, cfg config.LintConfig) []Diagnostic {
-	ignored := make(map[string]struct{}, len(cfg.Ignore))
+	ignored := map[string]struct{}{}
 	for _, id := range cfg.Ignore {
 		ignored[id] = struct{}{}
 	}
-	ctx := &ruleContext{skill: s, report: report, cfg: cfg}
-	rules := []struct {
-		id string
-		fn func(*ruleContext) []Diagnostic
-	}{
-		{"SPEC-001", ruleSpec001},
-		{"SPEC-002", ruleSpec002},
-		{"SPEC-003", ruleSpec003},
-		{"LAYOUT-001", ruleLayout001},
-		{"TRIG-001", ruleTrig001},
-		{"CTX-001", ruleCtx001},
-		{"CTX-002", ruleCtx002},
-		{"CTX-003", ruleCtx003},
-		{"SEC-001", ruleSec001},
-		{"SEC-002", ruleSec002},
+	if s == nil {
+		ctx := &ruleContext{cfg: cfg}
+		return []Diagnostic{ctx.diagAt("SPEC-001", SeverityError, skill.FileName, "SKILL.md must start with a valid YAML frontmatter block delimited by ---", 1)}
 	}
+	ctx := &ruleContext{skill: s, report: report, cfg: cfg}
 	var diagnostics []Diagnostic
-	for _, rule := range rules {
-		if _, skip := ignored[rule.id]; skip {
-			continue
+	for _, rule := range registry {
+		if _, skip := ignored[rule.id]; !skip {
+			diagnostics = append(diagnostics, rule.run(ctx)...)
 		}
-		diagnostics = append(diagnostics, rule.fn(ctx)...)
 	}
 	return diagnostics
 }
-
-// Run lints one skill and returns the grouped result.
-func Run(s *skill.Skill, report *inspect.Report, cfg config.LintConfig) Result {
-	diagnostics := Lint(s, report, cfg)
-	name := ""
-	dir := ""
-	if s != nil {
-		name = s.Frontmatter.Name
-		if name == "" {
-			name = s.Dir
-		}
-		dir = s.RelPath
-	}
-	result := Result{SkillName: name, SkillDir: dir, Diagnostics: diagnostics}
-	if result.Diagnostics == nil {
-		result.Diagnostics = []Diagnostic{}
-	}
-	for _, diagnostic := range diagnostics {
-		switch diagnostic.Severity {
-		case SeverityError:
-			result.Errors++
-		case SeverityWarning:
-			result.Warnings++
-		}
-	}
-	return result
-}
-
-// HasError reports whether any diagnostic is an Error.
+// HasError is part of the public package API.
 func HasError(diagnostics []Diagnostic) bool {
-	for _, diagnostic := range diagnostics {
-		if diagnostic.Severity == SeverityError {
+	for _, d := range diagnostics {
+		if d.Severity == SeverityError {
 			return true
 		}
 	}
 	return false
 }
-
-// HasWarning reports whether any diagnostic is a Warning.
+// HasWarning is part of the public package API.
 func HasWarning(diagnostics []Diagnostic) bool {
-	for _, diagnostic := range diagnostics {
-		if diagnostic.Severity == SeverityWarning {
+	for _, d := range diagnostics {
+		if d.Severity == SeverityWarning {
 			return true
 		}
 	}
 	return false
 }
-
 type ruleContext struct {
 	skill  *skill.Skill
 	report *inspect.Report
 	cfg    config.LintConfig
 }
-
 func (c *ruleContext) skillName() string {
 	if c.skill == nil {
 		return ""
 	}
 	return c.skill.Frontmatter.Name
 }
-
 func (c *ruleContext) diag(ruleID, severity, file, message string) Diagnostic {
-	return Diagnostic{
-		RuleID:   ruleID,
-		Severity: severity,
-		Skill:    c.skillName(),
-		File:     file,
-		Message:  message,
-	}
+	return c.diagAt(ruleID, severity, file, message, 0)
 }
-
-// diagWithFix attaches a candidate repair and its source position.
-func (c *ruleContext) diagWithFix(ruleID, severity, file, message string, line, column int, candidate *fix.Fix) Diagnostic {
-	diagnostic := c.diag(ruleID, severity, file, message)
-	diagnostic.Line = line
-	diagnostic.Column = column
-	if candidate != nil {
-		diagnostic.Fixable = true
-		diagnostic.Fix = candidate
+func (c *ruleContext) diagAt(ruleID, severity, file, message string, line int) Diagnostic {
+	var name, dir string
+	if c.skill != nil {
+		name = c.skill.Frontmatter.Name
+		if c.skill.RelPath != "" {
+			dir = filepath.ToSlash(filepath.Clean(c.skill.RelPath))
+		}
 	}
-	return diagnostic
+	column := 0
+	if line > 0 {
+		column = 1
+	} else {
+		line = 0
+	}
+	return Diagnostic{RuleID: ruleID, Severity: severity, Skill: name, SkillDir: dir, File: file, Message: message, Line: line, Column: column}
 }

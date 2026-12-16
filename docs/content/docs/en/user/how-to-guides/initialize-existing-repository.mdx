@@ -29,8 +29,9 @@ Besides `agore.yaml`, `init` sets up the rest of the lifecycle:
 - **`.gitignore`** — created with `dist/` and `.DS_Store` when missing; an
   existing file gets a `dist/` line appended when it does not already have one.
 - **`.github/workflows/agore-skill.yml`** — a GitHub Actions workflow: the
-  `verify` job runs `inspect --changed`, `lint --changed --strict` and `eval`
-  on pull requests and pushes to `main`; the `release` job runs
+  `verify` job runs `inspect --changed` + `lint --changed --strict` on pull
+  requests and full `inspect` + `lint --strict` on pushes to the base branch;
+  the `release` job runs
   `agore-skill release --clean --tag "${GITHUB_REF_NAME}"` on `v*` tag pushes.
   An existing workflow file is preserved unless you pass `--force`; pass
   `--no-ci` to skip the workflow entirely.

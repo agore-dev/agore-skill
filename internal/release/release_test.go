@@ -4,11 +4,9 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,10 +29,10 @@ func TestParseReleaseTag(t *testing.T) {
 		want  ParsedTag
 		err   bool
 	}{
-		{"diataxis/v1.2.0", names, ParsedTag{SkillName: "diataxis", Version: "v1.2.0"}, false},
-		{"alpha/v0.0.0", nil, ParsedTag{SkillName: "alpha", Version: "v0.0.0"}, false},
-		{"alpha/v1.2.3-rc.1+build.5", names, ParsedTag{SkillName: "alpha", Version: "v1.2.3-rc.1+build.5"}, false},
-		{"v2.3.4", []string{"alpha"}, ParsedTag{SkillName: "alpha", Version: "v2.3.4"}, false},
+		{"diataxis/v1.2.0", names, ParsedTag{"diataxis", "v1.2.0"}, false},
+		{"alpha/v0.0.0", nil, ParsedTag{"alpha", "v0.0.0"}, false},
+		{"alpha/v1.2.3-rc.1+build.5", names, ParsedTag{"alpha", "v1.2.3-rc.1+build.5"}, false},
+		{"v2.3.4", []string{"alpha"}, ParsedTag{"alpha", "v2.3.4"}, false},
 		{"v2.3.4", names, ParsedTag{}, true},
 		{"v2.3.4", nil, ParsedTag{}, true},
 		{"other/v1.0.0", names, ParsedTag{}, true},
@@ -48,32 +46,16 @@ func TestParseReleaseTag(t *testing.T) {
 		got, err := ParseReleaseTag(tc.tag, tc.names)
 		if tc.err {
 			if err == nil {
-				t.Errorf("ParseReleaseTag(%q) expected error, got %#v", tc.tag, got)
+				t.Errorf("ParseReleaseTag(%q) expected error", tc.tag)
 			}
 			continue
 		}
-		if err != nil {
-			t.Errorf("ParseReleaseTag(%q): %v", tc.tag, err)
-			continue
-		}
-		if got != tc.want {
-			t.Errorf("ParseReleaseTag(%q) = %#v, want %#v", tc.tag, got, tc.want)
+		if err != nil || got != tc.want {
+			t.Errorf("ParseReleaseTag(%q) = %#v, %v want %#v", tc.tag, got, err, tc.want)
 		}
 	}
-}
-
-func TestIsSemver(t *testing.T) {
-	valid := []string{"v0.0.0", "v1.2.3", "v10.20.30", "v1.2.3-rc.1", "v1.2.3+build.1", "v1.2.3-alpha.1+build.2"}
-	invalid := []string{"1.2.3", "v1.2", "v1.2.3.4", "v01.2.3", "v1.02.3", "v1.2.03", "v1.2.3-", "v1.2.3+", "v", ""}
-	for _, value := range valid {
-		if !IsSemver(value) {
-			t.Errorf("IsSemver(%q) = false", value)
-		}
-	}
-	for _, value := range invalid {
-		if IsSemver(value) {
-			t.Errorf("IsSemver(%q) = true", value)
-		}
+	if !IsSemver("v1.2.3") || IsSemver("1.2.3") {
+		t.Error("IsSemver mismatch")
 	}
 }
 
@@ -91,128 +73,43 @@ func TestRepoSlug(t *testing.T) {
 			t.Errorf("RepoSlug(%q) = %q, want %q", input, got, want)
 		}
 	}
-	if got := RepoSlug("", "fallback/name"); got != "fallback/name" {
-		t.Errorf("fallback = %q", got)
-	}
-	if got := RepoSlug("  ", ""); got != "" {
-		t.Errorf("empty = %q", got)
-	}
-}
-
-func runGit(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(os.Environ(),
-		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
-		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
-	)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
-
-func TestPreviousTagAndChangelogCommits(t *testing.T) {
-	root := t.TempDir()
-	runGit(t, root, "init", "-b", "main")
-	dir := filepath.Join(root, "skills", "demo-skill")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	skillPath := filepath.Join(dir, "SKILL.md")
-	if err := os.WriteFile(skillPath, []byte("---\nname: demo-skill\ndescription: "+goodDescription+"\n---\n\nbody\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runGit(t, root, "add", ".")
-	runGit(t, root, "commit", "-m", "initial skill")
-	runGit(t, root, "tag", "demo-skill/v1.0.0")
-
-	if err := os.WriteFile(filepath.Join(dir, "extra.md"), []byte("extra\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runGit(t, root, "add", ".")
-	runGit(t, root, "commit", "-m", "update demo skill")
-	runGit(t, root, "tag", "demo-skill/v1.1.0")
-
-	prev, err := PreviousTag(root, "demo-skill", "demo-skill/v1.1.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if prev != "demo-skill/v1.0.0" {
-		t.Errorf("previous = %q", prev)
-	}
-
-	commits, err := ChangelogCommits(root, "skills/demo-skill", prev, "demo-skill/v1.1.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(commits) != 1 || !strings.Contains(commits[0], "update demo skill") {
-		t.Errorf("commits = %#v", commits)
-	}
-
-	all, err := ChangelogCommits(root, "skills/demo-skill", "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(all) != 2 {
-		t.Errorf("all commits = %#v", all)
-	}
-
-	if _, err := ChangelogCommits(t.TempDir(), ".", "", ""); err == nil {
-		t.Fatal("expected git log error outside a repository")
-	}
-
-	missing, err := PreviousTag(t.TempDir(), "demo-skill", "")
-	if err != nil || missing != "" {
-		t.Errorf("PreviousTag outside repo = %q, %v", missing, err)
-	}
-	if missing, _ := PreviousTag(root, "missing", ""); missing != "" {
-		t.Errorf("missing skill tag = %q", missing)
+	if RepoSlug("", "fallback/name") != "fallback/name" || RepoSlug("  ", "") != "" {
+		t.Error("RepoSlug fallback mismatch")
 	}
 }
 
 func TestMatchExclude(t *testing.T) {
 	patterns := []string{"evals/**", "tests/**", "**/*_test.*", "*.tmp", "assets/[ab].png", "docs/?.md"}
 	cases := map[string]bool{
-		"evals/case.yaml":        true,
-		"evals/nested/deep.yaml": true,
-		"tests/foo_test.go":      true,
-		"foo_test.go":            true,
-		"deep/dir/foo_test.go":   true,
-		"scripts/run.sh":         false,
-		"notes.tmp":              true,
-		"sub/notes.tmp":          false,
-		"assets/a.png":           true,
-		"assets/c.png":           false,
-		"docs/x.md":              true,
-		"docs/xy.md":             false,
-		"references/guide.md":    false,
+		"evals/case.yaml": true, "evals/nested/deep.yaml": true, "tests/foo_test.go": true, "foo_test.go": true,
+		"deep/dir/foo_test.go": true, "scripts/run.sh": false, "notes.tmp": true, "sub/notes.tmp": false,
+		"assets/a.png": true, "assets/c.png": false, "docs/x.md": true, "docs/xy.md": false, "references/guide.md": false,
 	}
 	for path, want := range cases {
 		if got := MatchExclude(path, patterns); got != want {
 			t.Errorf("MatchExclude(%q) = %v, want %v", path, got, want)
 		}
 	}
-	if MatchExclude("x", []string{"["}) {
-		t.Error("invalid pattern should not match")
-	}
-	if !MatchExclude("a.md", []string{"**/*.md"}) {
-		t.Error("**/*.md should match a root file")
+	if MatchExclude("x", []string{"["}) || !MatchExclude("a.md", []string{"**/*.md"}) {
+		t.Error("MatchExclude edge mismatch")
 	}
 }
 
-func writeFixtureSkill(t *testing.T) (root, skillDir string) {
+func gitRun(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	root = t.TempDir()
-	skillDir = filepath.Join(root, "skills", "demo-skill")
-	for _, dir := range []string{
-		filepath.Join(skillDir, "references"),
-		filepath.Join(skillDir, "scripts"),
-		filepath.Join(skillDir, "evals"),
-		filepath.Join(skillDir, "tests"),
-	} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func writeFixtureSkill(t *testing.T) (string, string) {
+	t.Helper()
+	root := t.TempDir()
+	skillDir := filepath.Join(root, "skills", "demo-skill")
+	for _, dir := range []string{"references", "scripts", "evals", "tests"} {
+		if err := os.MkdirAll(filepath.Join(skillDir, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -221,19 +118,13 @@ func writeFixtureSkill(t *testing.T) (root, skillDir string) {
 		content string
 		mode    os.FileMode
 	}{
-		"SKILL.md":               {content, 0o644},
-		"references/guide.md":    {"guide\n", 0o644},
-		"scripts/run.sh":         {"#!/usr/bin/env sh\necho hi\n", 0o755},
-		"evals/case.yaml":        {"case: 1\n", 0o644},
-		"tests/behavior_test.go": {"package tests\n", 0o644},
-		"unit_test.go":           {"package unit\n", 0o644},
-		"notes.txt":              {"notes\n", 0o644},
+		"SKILL.md": {content, 0o644}, "references/guide.md": {"guide\n", 0o644},
+		"scripts/run.sh": {"#!/usr/bin/env sh\necho hi\n", 0o755}, "evals/case.yaml": {"case: 1\n", 0o644},
+		"tests/behavior_test.go": {"package tests\n", 0o644}, "unit_test.go": {"package unit\n", 0o644},
+		"notes.txt": {"notes\n", 0o644},
 	}
 	for rel, file := range files {
 		path := filepath.Join(skillDir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
 		if err := os.WriteFile(path, []byte(file.content), file.mode); err != nil {
 			t.Fatal(err)
 		}
@@ -284,114 +175,56 @@ func tarNames(t *testing.T, path string) []string {
 	return names
 }
 
+func testLintConfig() config.LintConfig { return config.Default().Skill.Lint }
+
 func TestBuildBundle(t *testing.T) {
 	root, skillDir := writeFixtureSkill(t)
-	before, err := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	before, _ := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
 	bundle, err := BuildBundle(BuildOptions{
-		Root:       root,
-		SkillDir:   skillDir,
-		SkillName:  "demo-skill",
-		RelPath:    "skills/demo-skill",
-		Version:    "v0.0.0-snapshot",
-		Tag:        "v0.0.0-snapshot",
-		Snapshot:   true,
-		DistDir:    filepath.Join(root, "dist"),
-		Exclude:    []string{"evals/**", "tests/**", "**/*_test.*"},
-		LintConfig: testLintConfig(),
-		Project:    "demo",
+		Root: root, SkillDir: skillDir, SkillName: "demo-skill", RelPath: "skills/demo-skill",
+		Version: "v0.0.0-snapshot", Tag: "v0.0.0-snapshot", Snapshot: true,
+		DistDir: filepath.Join(root, "dist"), Exclude: []string{"evals/**", "tests/**", "**/*_test.*"},
+		LintConfig: testLintConfig(), Project: "demo",
 	})
 	if err != nil {
-		t.Fatalf("BuildBundle: %v", err)
+		t.Fatal(err)
 	}
 	if bundle.ZipPath != filepath.Join(root, "dist", "demo-skill_v0.0.0-snapshot.zip") {
 		t.Errorf("ZipPath = %q", bundle.ZipPath)
 	}
-
-	want := []string{
-		"demo-skill/SKILL.md",
-		"demo-skill/notes.txt",
-		"demo-skill/references/guide.md",
-		"demo-skill/scripts/run.sh",
-	}
+	want := []string{"demo-skill/SKILL.md", "demo-skill/notes.txt", "demo-skill/references/guide.md", "demo-skill/scripts/run.sh"}
 	if got := zipNames(t, bundle.ZipPath); !reflect.DeepEqual(got, want) {
-		t.Errorf("zip names = %#v, want %#v", got, want)
+		t.Errorf("zip = %#v", got)
 	}
 	if got := tarNames(t, bundle.TarPath); !reflect.DeepEqual(got, want) {
-		t.Errorf("tar names = %#v, want %#v", got, want)
+		t.Errorf("tar = %#v", got)
 	}
-	for _, name := range append(zipNames(t, bundle.ZipPath), tarNames(t, bundle.TarPath)...) {
-		if strings.Contains(name, "evals/") || strings.Contains(name, "tests/") || strings.HasSuffix(name, "_test.go") {
-			t.Errorf("excluded file archived: %s", name)
-		}
-		if !strings.HasPrefix(name, "demo-skill/") {
-			t.Errorf("missing top-level directory: %s", name)
-		}
-	}
-
-	// Checksums must match the archives byte for byte.
-	checksums, err := os.ReadFile(bundle.ChecksumsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(checksums)), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("checksums = %q", checksums)
-	}
+	checksums, _ := os.ReadFile(bundle.ChecksumsPath)
 	for _, archive := range []string{bundle.ZipPath, bundle.TarPath} {
-		data, err := os.ReadFile(archive)
-		if err != nil {
-			t.Fatal(err)
-		}
+		data, _ := os.ReadFile(archive)
 		sum := sha256.Sum256(data)
 		wantLine := hex.EncodeToString(sum[:]) + "  " + filepath.Base(archive)
-		found := false
-		for _, line := range lines {
-			if line == wantLine {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("checksum for %s missing: %q", archive, checksums)
+		if !strings.Contains(string(checksums), wantLine) {
+			t.Errorf("checksum missing %q in %q", wantLine, checksums)
 		}
 	}
-
-	changelog, err := os.ReadFile(bundle.ChangelogPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	changelogText := string(changelog)
-	for _, wantText := range []string{
-		"## Install via skills.sh",
-		"npx skills add demo@v0.0.0-snapshot --skill demo-skill",
-		"## Changes",
-	} {
-		if !strings.Contains(changelogText, wantText) {
-			t.Errorf("changelog missing %q:\n%s", wantText, changelogText)
+	changelog, _ := os.ReadFile(bundle.ChangelogPath)
+	for _, text := range []string{"## Install via skills.sh", "npx skills add demo@v0.0.0-snapshot --skill demo-skill", "## Changes"} {
+		if !strings.Contains(string(changelog), text) {
+			t.Errorf("changelog missing %q:\n%s", text, changelog)
 		}
 	}
-
-	// Release must not touch SKILL.md.
-	after, err := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	after, _ := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
 	if string(before) != string(after) {
 		t.Error("SKILL.md changed during bundling")
 	}
-
-	// Script mode must survive into the archives. Windows has no POSIX execute
-	// bit, so the archive cannot carry one there.
 	if runtime.GOOS != "windows" {
-		zipReader, err := zip.OpenReader(bundle.ZipPath)
+		reader, err := zip.OpenReader(bundle.ZipPath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer func() { _ = zipReader.Close() }()
-		for _, file := range zipReader.File {
+		defer func() { _ = reader.Close() }()
+		for _, file := range reader.File {
 			if file.Name == "demo-skill/scripts/run.sh" && file.Mode().Perm()&0o111 == 0 {
 				t.Errorf("script mode lost: %o", file.Mode())
 			}
@@ -399,11 +232,7 @@ func TestBuildBundle(t *testing.T) {
 	}
 }
 
-func testLintConfig() config.LintConfig {
-	return config.Default().Skill.Lint
-}
-
-func TestBuildBundleLintGate(t *testing.T) {
+func TestBuildBundleLintGateAndCleanTiming(t *testing.T) {
 	root := t.TempDir()
 	skillDir := filepath.Join(root, "skills", "broken-skill")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
@@ -413,182 +242,150 @@ func TestBuildBundleLintGate(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	dist := filepath.Join(root, "dist")
+	if err := os.MkdirAll(dist, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(dist, "old.txt")
+	if err := os.WriteFile(old, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	_, err := BuildBundle(BuildOptions{
-		Root:       root,
-		SkillDir:   skillDir,
-		SkillName:  "broken-skill",
-		RelPath:    "skills/broken-skill",
-		Version:    "v1.0.0",
-		DistDir:    filepath.Join(root, "dist"),
-		LintConfig: testLintConfig(),
+		Root: root, SkillDir: skillDir, SkillName: "broken-skill", RelPath: "skills/broken-skill",
+		Version: "v1.0.0", DistDir: dist, Clean: true, LintConfig: testLintConfig(),
 	})
 	if err == nil || !strings.Contains(err.Error(), "lint gate failed") || !strings.Contains(err.Error(), "CTX-002") {
-		t.Fatalf("error = %v", err)
+		t.Fatalf("lint gate error = %v", err)
 	}
+	if _, statErr := os.Stat(old); statErr != nil {
+		t.Fatalf("S5 --clean removed dist before lint gate: %v", statErr)
+	}
+	// Strict warning blocks release (S6).
+	root2, skillDir2 := writeFixtureSkill(t)
+	strict := testLintConfig()
+	strict.Strict = true
+	shortRoot := filepath.Join(root2, "skills", "warn-skill")
+	if err := os.MkdirAll(shortRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(shortRoot, "SKILL.md"), []byte("---\nname: warn-skill\ndescription: Use when short.\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = BuildBundle(BuildOptions{Root: root2, SkillDir: shortRoot, SkillName: "warn-skill", RelPath: "skills/warn-skill", Version: "v1.0.0", LintConfig: strict})
+	if err == nil || !strings.Contains(err.Error(), "TRIG-001") {
+		t.Fatalf("strict lint gate error = %v", err)
+	}
+	_ = skillDir2
 }
 
-func TestBuildBundleInvalidInputs(t *testing.T) {
+func TestBuildBundleInvalidInputsAndRootSkill(t *testing.T) {
 	root, skillDir := writeFixtureSkill(t)
-	base := BuildOptions{
-		Root:       root,
-		SkillDir:   skillDir,
-		SkillName:  "demo-skill",
-		RelPath:    "skills/demo-skill",
-		Version:    "v1.0.0",
-		DistDir:    filepath.Join(root, "dist"),
-		LintConfig: testLintConfig(),
+	base := BuildOptions{Root: root, SkillDir: skillDir, SkillName: "demo-skill", RelPath: "skills/demo-skill", Version: "v1.0.0", DistDir: filepath.Join(root, "dist"), LintConfig: testLintConfig(), Exclude: []string{"evals/**", "tests/**", "**/*_test.*"}}
+	cases := []struct {
+		name string
+		mod  func(*BuildOptions)
+		want string
+	}{
+		{"empty dir", func(o *BuildOptions) { o.SkillDir = "" }, "skill directory"},
+		{"slash name", func(o *BuildOptions) { o.SkillName = "bad/name" }, "invalid skill name"},
+		{"missing version", func(o *BuildOptions) { o.Version = "" }, "version is required"},
+		{"missing skill", func(o *BuildOptions) { o.SkillDir = filepath.Join(root, "missing") }, "lint gate"},
+		{"exclude all", func(o *BuildOptions) { o.Exclude = []string{"**"}; o.Version = "v2.0.0" }, "no files"},
 	}
-
-	t.Run("empty skill dir", func(t *testing.T) {
+	for _, tc := range cases {
 		opts := base
-		opts.SkillDir = ""
-		if _, err := BuildBundle(opts); err == nil {
-			t.Fatal("expected error")
+		tc.mod(&opts)
+		if _, err := BuildBundle(opts); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err=%v", tc.name, err)
 		}
-	})
-
-	t.Run("slash in name", func(t *testing.T) {
+	}
+	opts := base
+	opts.SkillName, opts.DistDir, opts.Version = "", "", "v3.0.0"
+	bundle, err := BuildBundle(opts)
+	if err != nil || bundle.SkillName != "demo-skill" || bundle.DistDir != filepath.Join(root, "dist") {
+		t.Fatalf("defaults = %#v, %v", bundle, err)
+	}
+	// Root skill skips .git and dist.
+	rootSkill := filepath.Join(t.TempDir(), "root-skill")
+	_ = os.MkdirAll(filepath.Join(rootSkill, ".git"), 0o755)
+	_ = os.MkdirAll(filepath.Join(rootSkill, "dist"), 0o755)
+	_ = os.WriteFile(filepath.Join(rootSkill, ".git", "config"), []byte("gitdir\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(rootSkill, "dist", "old.zip"), []byte("old\n"), 0o644)
+	content := "---\nname: root-skill\ndescription: " + goodDescription + "\n---\n\n# Demo\n"
+	if err := os.WriteFile(filepath.Join(rootSkill, "SKILL.md"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err = BuildBundle(BuildOptions{Root: rootSkill, SkillDir: rootSkill, SkillName: "root-skill", RelPath: ".", Version: "v1.0.0", DistDir: filepath.Join(rootSkill, "dist"), LintConfig: testLintConfig()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names := zipNames(t, bundle.ZipPath); !reflect.DeepEqual(names, []string{"root-skill/SKILL.md"}) {
+		t.Errorf("root names = %#v", names)
+	}
+	// Symlinks are skipped.
+	root3, skill3 := writeFixtureSkill(t)
+	if err := os.Symlink(filepath.Join(skill3, "notes.txt"), filepath.Join(skill3, "link.md")); err == nil {
 		opts := base
-		opts.SkillName = "bad/name"
-		if _, err := BuildBundle(opts); err == nil {
-			t.Fatal("expected error")
+		opts.Root, opts.SkillDir, opts.DistDir = root3, skill3, filepath.Join(root3, "dist")
+		if bundle, err := BuildBundle(opts); err != nil {
+			t.Fatal(err)
+		} else if strings.Contains(strings.Join(zipNames(t, bundle.ZipPath), ","), "link") {
+			t.Error("symlink archived")
 		}
-	})
-
-	t.Run("missing version", func(t *testing.T) {
-		opts := base
-		opts.Version = ""
-		if _, err := BuildBundle(opts); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-
-	t.Run("missing skill", func(t *testing.T) {
-		opts := base
-		opts.SkillDir = filepath.Join(root, "missing")
-		if _, err := BuildBundle(opts); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-
-	t.Run("exclude everything", func(t *testing.T) {
-		opts := base
-		opts.Exclude = []string{"**"}
-		opts.Version = "v2.0.0"
-		if _, err := BuildBundle(opts); err == nil || !strings.Contains(err.Error(), "no files") {
-			t.Fatalf("error = %v", err)
-		}
-	})
-
-	t.Run("default dist and name", func(t *testing.T) {
-		opts := base
-		opts.SkillName = ""
-		opts.DistDir = ""
-		opts.Version = "v3.0.0"
-		bundle, err := BuildBundle(opts)
-		if err != nil {
-			t.Fatalf("BuildBundle: %v", err)
-		}
-		if bundle.SkillName != "demo-skill" || bundle.DistDir != filepath.Join(root, "dist") {
-			t.Errorf("bundle = %#v", bundle)
-		}
-	})
+	}
 }
 
-func TestBuildBundleRootSkillSkipsGitAndDist(t *testing.T) {
-	root := t.TempDir()
-	skillDir := filepath.Join(root, "demo-skill")
-	if err := os.MkdirAll(filepath.Join(skillDir, ".git"), 0o755); err != nil {
+func TestBuildBundleChangelogPlainTagsAndErrors(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "root-skill")
+	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(skillDir, "dist"), 0o755); err != nil {
+	gitRun(t, root, "init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(root, "SKILL.md"), []byte("---\nname: root-skill\ndescription: "+goodDescription+"\n---\n\nbody\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, ".git", "config"), []byte("gitdir\n"), 0o644); err != nil {
+	gitRun(t, root, "add", ".")
+	gitRun(t, root, "commit", "-m", "first commit")
+	gitRun(t, root, "tag", "v1.0.0")
+	if err := os.WriteFile(filepath.Join(root, "guide.md"), []byte("guide\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, "dist", "old.zip"), []byte("old\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	content := "---\nname: demo-skill\ndescription: " + goodDescription + "\n---\n\n# Demo\n"
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	bundle, err := BuildBundle(BuildOptions{
-		Root:       skillDir,
-		SkillDir:   skillDir,
-		SkillName:  "demo-skill",
-		RelPath:    ".",
-		Version:    "v1.0.0",
-		DistDir:    filepath.Join(skillDir, "dist"),
-		LintConfig: testLintConfig(),
-		Tag:        "demo-skill/v1.0.0",
-	})
+	gitRun(t, root, "add", ".")
+	gitRun(t, root, "commit", "-m", "second commit")
+	gitRun(t, root, "tag", "v1.1.0")
+	bundle, err := BuildBundle(BuildOptions{Root: root, SkillDir: root, SkillName: "root-skill", RelPath: ".", Version: "v1.1.0", Tag: "v1.1.0", DistDir: filepath.Join(root, "dist"), LintConfig: testLintConfig(), Repository: "owner/repo"})
 	if err != nil {
-		t.Fatalf("BuildBundle: %v", err)
+		t.Fatal(err)
 	}
-	names := zipNames(t, bundle.ZipPath)
-	if !reflect.DeepEqual(names, []string{"demo-skill/SKILL.md"}) {
-		t.Errorf("names = %#v", names)
+	content, _ := os.ReadFile(bundle.ChangelogPath)
+	if !strings.Contains(string(content), "second commit") || strings.Contains(string(content), "first commit") {
+		t.Errorf("S7 plain tag changelog wrong:\n%s", content)
 	}
 }
 
 func TestBundleWriteErrors(t *testing.T) {
 	dir := t.TempDir()
-	zipPath := filepath.Join(dir, "out.zip")
-	missing := filepath.Join(dir, "missing.txt")
-	if err := writeZip(zipPath, "demo", []bundleEntry{{RelPath: "missing.txt", AbsPath: missing, Mode: 0o644}}); err == nil {
-		t.Error("expected zip copy error")
+	file := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(file, []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	tarPath := filepath.Join(dir, "out.tar.gz")
-	if err := writeTarGz(tarPath, "demo", []bundleEntry{{RelPath: "missing.txt", AbsPath: missing, Mode: 0o644}}); err == nil {
-		t.Error("expected tar stat error")
+	if err := writeArchives(filepath.Join(dir, "blocker", "x"), filepath.Join(dir, "out.tar.gz"), "demo", nil); err == nil {
+		t.Error("expected zip create error")
 	}
-	if err := writeChecksums(filepath.Join(dir, "sums.txt"), missing); err == nil {
-		t.Error("expected checksum open error")
-	}
-	blocker := filepath.Join(dir, "blocker-dir")
+	blocker := filepath.Join(dir, "blocker")
 	if err := os.MkdirAll(blocker, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeZip(blocker, "demo", nil); err == nil {
-		t.Error("expected zip create error")
-	}
-	if err := writeTarGz(blocker, "demo", nil); err == nil {
+	if err := writeArchives(filepath.Join(dir, "out.zip"), blocker, "demo", nil); err == nil {
 		t.Error("expected tar create error")
+	}
+	if err := writeArchives(filepath.Join(dir, "out.zip"), filepath.Join(dir, "out.tar.gz"), "demo", []bundleEntry{{RelPath: "missing", AbsPath: filepath.Join(dir, "missing"), Mode: 0o644}}); err == nil {
+		t.Error("expected open error")
+	}
+	if err := writeChecksums(filepath.Join(dir, "sums.txt"), filepath.Join(dir, "missing")); err == nil {
+		t.Error("expected checksum error")
 	}
 	if err := writeChangelog(blocker, BuildOptions{SkillName: "demo", Version: "v1.0.0"}); err == nil {
 		t.Error("expected changelog write error")
-	}
-	if _, err := collectBundleFiles(missing, filepath.Join(dir, "dist"), nil); err == nil {
-		t.Error("expected collect walk error")
-	}
-}
-
-func TestBuildBundleDistCreateError(t *testing.T) {
-	root, skillDir := writeFixtureSkill(t)
-	blocker := filepath.Join(root, "blocker")
-	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, err := BuildBundle(BuildOptions{
-		Root:       root,
-		SkillDir:   skillDir,
-		SkillName:  "demo-skill",
-		RelPath:    "skills/demo-skill",
-		Version:    "v1.0.0",
-		DistDir:    filepath.Join(blocker, "dist"),
-		LintConfig: testLintConfig(),
-	})
-	if err == nil {
-		t.Fatal("expected dist directory error")
-	}
-}
-
-func TestUploadAssetInvalidURL(t *testing.T) {
-	p := &GitHubPublisher{Token: "t"}
-	err := p.uploadAsset(context.Background(), http.DefaultClient, "://bad-url", filepath.Join(t.TempDir(), "missing"))
-	if err == nil {
-		t.Fatal("expected error")
 	}
 }

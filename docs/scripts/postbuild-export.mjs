@@ -1,50 +1,71 @@
 /**
- * Postbuild step for the static export (`output: 'export'` in next.config.mjs).
- *
- * With static hosting, the runtime `rewrites()` in next.config.mjs and the
- * `proxy.ts` middleware (both removed for the export) used to serve the
- * LLM-friendly markdown URLs from the `/llms.mdx/**` route:
- *
- *   /en/docs/some-page.md  ->  /llms.mdx/en/docs/some-page.md
- *
- * This script restores those URLs as plain files: every markdown file that
- * the pre-rendered `/llms.mdx/<lang>/docs/**` route produced is copied to the
- * corresponding path under `out/<lang>/docs/**`, so `/en/docs/<page>.md` and
- * `/zh/docs/<page>.md` resolve on any static file server (Cloudflare Pages
- * included).
- *
- * What is intentionally NOT reproduced: the Accept-header negotiation of the
- * old middleware, where an extensionless URL served markdown to clients that
- * asked for `text/markdown`. Static hosts cannot vary the response by
- * `Accept`; such clients should append `.md` to the page URL instead.
+ * Postbuild step for the static export:
+ * 1. publish landing-page Markdown twins from content/site-pages/;
+ * 2. copy out/llms.mdx/<lang>/** to out/<lang>/** so {page-url}.md resolves;
+ * 3. fail (or warn) on Git LFS pointer files and on _redirects shadowing assets.
  */
-import { cp } from 'node:fs/promises';
+import { cp, open, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-const outDir = path.resolve(import.meta.dirname, '..', 'out');
-const sitePagesDir = path.resolve(import.meta.dirname, '..', 'content', 'site-pages');
-const languages = ['en', 'zh'];
+const root = path.resolve(import.meta.dirname, '..');
+const outDir = path.join(root, 'out');
+const sitePagesDir = path.join(root, 'content', 'site-pages');
+const strict = /^(1|true|yes)$/i.test(process.env.STATIC_EXPORT_STRICT ?? '');
 
-// Landing pages are React, not MDX, so their Markdown twins are authored in
-// `content/site-pages/`: `index.md` for `/`, `en.md` for `/en`, `zh.md` for
-// `/zh`. Copying them keeps `{page-url}.md` true for every sitemap URL.
-const sitePages = ['index.md', 'en.md', 'zh.md'];
+for (const file of ['index.md', 'en.md', 'zh.md']) {
+  await cp(path.join(sitePagesDir, file), path.join(outDir, file), { force: true });
+}
 
-await Promise.all(
-  sitePages.map((file) =>
-    cp(path.join(sitePagesDir, file), path.join(outDir, file), { force: true }),
-  ),
-);
-console.log('postbuild-export: copied content/site-pages/*.md -> out/*.md');
+for (const lang of ['en', 'zh']) {
+  await cp(path.join(outDir, 'llms.mdx', lang), path.join(outDir, lang), {
+    recursive: true,
+    force: true,
+  });
+}
 
-await Promise.all(
-  languages.map(async (lang) => {
-    // Destination directories may already exist (the HTML export creates
-    // out/<lang>), so recursive copy with force is the right mode.
-    await cp(path.join(outDir, 'llms.mdx', lang), path.join(outDir, lang), {
-      recursive: true,
-      force: true,
-    });
-    console.log(`postbuild-export: copied out/llms.mdx/${lang}/** -> out/${lang}/**`);
-  }),
-);
+async function walk(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...(await walk(full)));
+    else if (entry.isFile()) files.push(full);
+  }
+  return files;
+}
+
+const files = await walk(outDir);
+const pointers = [];
+for (const file of files) {
+  const handle = await open(file, 'r');
+  try {
+    const buffer = Buffer.alloc(120);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    if (buffer.subarray(0, bytesRead).toString('utf8').startsWith('version https://git-lfs.github.com/spec/v1')) {
+      pointers.push(path.relative(outDir, file));
+    }
+  } finally {
+    await handle.close();
+  }
+}
+if (pointers.length > 0) {
+  const message = `[postbuild] ${pointers.length} Git LFS pointer file(s) in out/: ${pointers.join(', ')}`;
+  if (strict) throw new Error(message);
+  console.warn(`${message} (run git lfs pull)`);
+}
+
+const redirectRules = (await readFile(path.join(outDir, '_redirects'), 'utf8'))
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith('#'))
+  .map((line) => line.split(/\s+/)[0]);
+const matchesRule = (rule, value) =>
+  new RegExp(`^${rule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(value);
+const assets = files
+  .map((file) => `/${path.relative(outDir, file).split(path.sep).join('/')}`)
+  .filter((file) => file.startsWith('/docs/') && /\.(png|gif|svg|webp)$/i.test(file));
+const shadowed = assets.filter((asset) => redirectRules.some((rule) => matchesRule(rule, asset)));
+if (shadowed.length > 0) {
+  throw new Error(`[postbuild] _redirects shadows exported assets: ${shadowed.join(', ')}`);
+}
+console.log(`[postbuild] ok: ${assets.length} docs assets checked, ${pointers.length} LFS pointer(s)`);

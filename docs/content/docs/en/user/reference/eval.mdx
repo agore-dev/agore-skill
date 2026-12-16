@@ -1,54 +1,31 @@
 ---
-title: eval
-description: Reference for agore-skill eval — the passthrough contract and missing-binary behavior.
+title: Evaluation with agore-eval
+description: Evaluation lives in the separate agore-eval CLI; agore-skill has no eval command.
 ---
 
-## Usage
+## Evaluation is a separate CLI
 
-<Terminal title="Usage">
-  <TerminalLine type="output" tone="muted">agore-skill eval [args...]</TerminalLine>
-</Terminal>
+`agore-skill` intentionally exposes exactly five SDLC commands:
+`init`, `create`, `inspect`, `lint` and `release`. It has **no `eval`
+subcommand** and no passthrough wrapper.
 
-Takes arbitrary arguments. Flag parsing is disabled: every argument after
-`eval` is passed through verbatim.
-
-## Flags
-
-None. `eval` has no flags of its own; `--config` and `--verbose` are **not**
-recognized here — a leading `--verbose` would be forwarded to `agore-eval`
-as a plain argument.
-
-## Behavior
-
-`eval` looks up `agore-eval` on `PATH`:
-
-- **Found** — it executes `agore-eval <args...>` with stdin, stdout and
-  stderr inherited from the current process. The exit path is
-  `agore-eval failed: <err>` if the child fails.
-- **Not found** — it prints the hint below and exits `0`.
-
-## Missing-binary message
-
-The exact text:
-
-<Terminal title="agore-skill eval" tone="muted">
-  <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
-</Terminal>
-
-The message is informational: a missing engine is not a failure, and
-automation that unconditionally runs `eval` keeps succeeding.
-
-## Notes
-
-- The evaluation engine is a **separate distribution**. This CLI only mounts
-  it; it contains no evaluation logic itself.
-- Because arguments are forwarded untouched, quoting rules of your shell
-  apply as they would when calling `agore-eval` directly.
-
-## Examples
+Evaluation of skill behavior is provided by the standalone
+[`agore-eval`](https://github.com/agore-dev/agore-eval) CLI. Install or
+build `agore-eval` separately and invoke it directly:
 
 ```bash
-agore-skill eval                                    # status check / hint
-agore-skill eval run --skill demo-skill             # forwarded verbatim
-agore-skill eval -- --json some-arg                 # even "--json" is forwarded
+agore-eval --help
+agore-eval eval evaluation.yaml
 ```
+
+The two tools stay decoupled: upgrading `agore-skill` never changes
+evaluation behavior, and `agore-skill init` no longer adds an evaluation
+step to the generated GitHub Actions workflow. Run `agore-eval` in its own
+CI step or workflow if you want evaluation gates alongside the lint and
+release gates.
+
+## Related
+
+- CLI surface: [CLI overview](./cli.mdx)
+- Why evaluation is separate:
+  [Production-side vs consumption-side](../explanation/production-consumption-boundary.mdx)

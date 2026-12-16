@@ -89,16 +89,15 @@ skill:
       body_max_lines: 300
   release:
     publishers:
-      - type: bundle
       - type: github
 ```
 
-注意 `project.name` 按目录名（`demo-repo`）填写，`repository` 为空，因为这个仓库还没有 `origin` remote。预算等默认值与零配置默认值一致，删除这个文件后大多数命令仍能工作，只有 `release` 必须有它。
+注意 `project.name` 按目录名（`demo-repo`）填写，`repository` 为空，因为这个仓库还没有 `origin` remote。预算等默认值与零配置默认值一致，删除这个文件后大多数命令仍能工作，只有非快照 `release` 必须有它；`release --snapshot` 可零配置运行。
 
 `init` 还静默地铺好了生命周期的其余部分：
 
 - 创建了包含 `dist/` 和 `.DS_Store` 的 `.gitignore`。
-- 生成了 `.github/workflows/agore-skill.yml`，一个 GitHub Actions 工作流：在 pull request 上 inspect、lint、eval Skill，在 `v*` Tag 推送时执行发布。不想要它就给 `init` 加 `--no-ci`。
+- 生成了 `.github/workflows/agore-skill.yml`，一个 GitHub Actions 工作流：在 pull request 上执行 `inspect --changed` 与 `lint --changed --strict`，push 到 base 分支时执行全量检查，在 `v*` Tag 推送时执行发布。不想要它就给 `init` 加 `--no-ci`。
 
 上面显示的 `skill.paths` 默认值是 `init` 对空仓库的探测结果：存在根目录 `SKILL.md` 时收窄为 `["."]`，存在 `skills/` 目录时则是 `["skills/*"]`。完整规则见[配置参考](../reference/config.mdx)。
 

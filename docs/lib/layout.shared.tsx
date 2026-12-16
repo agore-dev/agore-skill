@@ -1,7 +1,6 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { uiTranslations } from 'fumadocs-ui/i18n';
-import { BrandLogo } from '@/components/brand-logo';
-import { AgoreMark } from '@/components/ui/agore-mark';
+import { AgoreMark } from '@/components/agore/agore-mark';
 import { gitConfig } from './shared';
 import { i18n } from './i18n';
 
@@ -118,7 +117,18 @@ function ecosystemItems(locale: string) {
 export function baseOptions(locale: string): BaseLayoutProps {
   return {
     nav: {
-      title: <BrandLogo />,
+      title: (
+        <span className="inline-flex items-center gap-2">
+          <AgoreMark className="size-5 translate-y-px" />
+          <span className="inline-flex items-baseline gap-2">
+            <span className="text-[15px] leading-none font-semibold tracking-tight">agore</span>
+            <span aria-hidden className="h-3 w-px self-center translate-y-px bg-foreground/25" />
+            <span className="text-[11px] leading-none font-bold tracking-[0.22em] text-primary">
+              SKILL
+            </span>
+          </span>
+        </span>
+      ),
       url: `/${locale}`,
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,

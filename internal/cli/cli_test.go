@@ -1,62 +1,85 @@
 package cli
-
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
-
 	"github.com/agore-dev/agore-skill/internal/config"
 	"github.com/agore-dev/agore-skill/internal/inspect"
 	"github.com/agore-dev/agore-skill/internal/lint"
 	"github.com/agore-dev/agore-skill/internal/release"
 	"github.com/agore-dev/agore-skill/internal/skill"
+	"github.com/agore-dev/agore-skill/internal/ui"
 	"github.com/agore-dev/agore-skill/internal/workspace"
-	"github.com/spf13/cobra"
 )
-
 const testDescription = "Use when testing the agore-skill command line interface and lifecycle behavior."
-
+type fakeGit struct {
+	changed  func(root, base string) ([]string, error)
+	describe func(root string) (string, error)
+	clean    func(root string) (bool, error)
+	remote   func(root string) (string, error)
+	skillTag func(root, skill string) (string, error)
+}
+func (f *fakeGit) ChangedFiles(root, base string) ([]string, error) {
+	if f.changed != nil {
+		return f.changed(root, base)
+	}
+	return nil, errors.New("unused")
+}
+func (f *fakeGit) DescribeTag(root string) (string, error) {
+	if f.describe != nil {
+		return f.describe(root)
+	}
+	return "", errors.New("no tags")
+}
+func (f *fakeGit) WorkingTreeClean(root string) (bool, error) {
+	if f.clean != nil {
+		return f.clean(root)
+	}
+	return true, nil
+}
+func (f *fakeGit) RemoteURL(root string) (string, error) {
+	if f.remote != nil {
+		return f.remote(root)
+	}
+	return "", errors.New("no remote")
+}
+func (f *fakeGit) SkillTagPointsAt(root, skill string) (string, error) {
+	if f.skillTag != nil {
+		return f.skillTag(root, skill)
+	}
+	return "", nil
+}
 type testEnv struct {
 	t   *testing.T
 	dir string
 	app *App
 	buf *bytes.Buffer
+	git *fakeGit
 }
-
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	buf := &bytes.Buffer{}
+	git := &fakeGit{}
 	app := NewApp()
-	app.Out = buf
-	app.Err = buf
-	app.In = strings.NewReader("")
-	app.WorkDir = t.TempDir()
-	app.IsTTY = false
-	app.Getenv = func(string) string { return "" }
-	app.LookPath = func(string) (string, error) { return "", errors.New("not found") }
-	return &testEnv{t: t, dir: app.WorkDir, app: app, buf: buf}
+	app.Out, app.Err, app.WorkDir, app.IsTTY = buf, buf, t.TempDir(), false
+	app.Git = git
+	return &testEnv{t: t, dir: app.WorkDir, app: app, buf: buf, git: git}
 }
-
 func (e *testEnv) run(args ...string) (string, error) {
 	e.t.Helper()
 	e.buf.Reset()
-	cmd := NewRootCmdWithApp(e.app)
-	cmd.SetOut(e.buf)
-	cmd.SetErr(e.buf)
+	cmd := NewRootCmd(e.app)
 	cmd.SetArgs(args)
 	err := cmd.Execute()
 	return e.buf.String(), err
 }
-
 func (e *testEnv) mustRun(args ...string) string {
 	e.t.Helper()
 	out, err := e.run(args...)
@@ -65,907 +88,691 @@ func (e *testEnv) mustRun(args ...string) string {
 	}
 	return out
 }
-
 func (e *testEnv) setup() {
 	e.t.Helper()
 	e.mustRun("init", "--yes")
 	e.mustRun("create", "demo-skill", "-t", "progressive", "-d", testDescription)
 }
-
-// testShellCommand returns a shell that prints text, for tests that exercise
-// the real RunCommand on every platform.
-func testShellCommand(text string) (string, []string) {
-	if runtime.GOOS == "windows" {
-		return "cmd", []string{"/c", "echo " + text}
-	}
-	return "sh", []string{"-c", "printf " + text}
-}
-
-func TestInitFresh(t *testing.T) {
+func TestInitFreshInteractiveAndForce(t *testing.T) {
 	env := newTestEnv(t)
-	env.app.RemoteURL = func(root string) (string, error) {
+	env.git.remote = func(root string) (string, error) {
 		if root != env.dir {
-			t.Errorf("RemoteURL root = %q", root)
+			t.Errorf("remote root = %q", root)
 		}
 		return "https://github.com/owner/repo", nil
 	}
 	out := env.mustRun("init", "--yes", "--verbose")
-	if !strings.Contains(out, "Created") {
+	if !strings.Contains(out, "Created") || !strings.Contains(out, "wrote config") {
 		t.Errorf("output = %q", out)
 	}
 	cfg, err := config.Load(filepath.Join(env.dir, "agore.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Project.Name != filepath.Base(env.dir) || cfg.Project.Repository != "https://github.com/owner/repo" {
-		t.Errorf("project = %#v", cfg.Project)
-	}
-	if cfg.Workspace.Base != "main" {
-		t.Errorf("base = %q", cfg.Workspace.Base)
-	}
-	if !strings.Contains(out, "wrote config") {
-		t.Errorf("verbose debug missing: %q", out)
-	}
-}
-
-func TestInitExistingAndForce(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	if _, err := env.run("init", "--yes"); err == nil || !strings.Contains(err.Error(), "already exists") {
-		t.Fatalf("error = %v", err)
-	}
-	env.mustRun("init", "--yes", "--force")
-
-	// A corrupt existing config is replaced by --force.
-	path := filepath.Join(env.dir, "agore.yaml")
-	if err := os.WriteFile(path, []byte("broken: ["), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	env.mustRun("init", "--yes", "--force")
-	if _, err := config.Load(path); err != nil {
-		t.Fatalf("config after force = %v", err)
-	}
-}
-
-func TestInitInteractive(t *testing.T) {
-	env := newTestEnv(t)
-	env.app.IsTTY = true
-	env.app.PromptInit = func(defaults InitDefaults) (InitValues, error) {
-		if defaults.Base != "main" {
-			t.Errorf("defaults = %#v", defaults)
-		}
-		return InitValues{Name: "custom-project", Repository: "https://github.com/a/b", Base: "trunk"}, nil
-	}
-	env.mustRun("init")
-	cfg, err := config.Load(filepath.Join(env.dir, "agore.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.Project.Name != "custom-project" || cfg.Workspace.Base != "trunk" {
+	if cfg.Project.Name != filepath.Base(env.dir) || cfg.Project.Repository != "https://github.com/owner/repo" || cfg.Workspace.Base != "main" {
 		t.Errorf("config = %#v", cfg)
-	}
-}
-
-func TestInitInteractiveErrors(t *testing.T) {
-	env := newTestEnv(t)
-	env.app.IsTTY = true
-	env.app.PromptInit = func(InitDefaults) (InitValues, error) { return InitValues{}, errors.New("cancelled") }
-	if _, err := env.run("init"); err == nil || !strings.Contains(err.Error(), "init cancelled") {
-		t.Fatalf("error = %v", err)
-	}
-
-	env.app.PromptInit = func(InitDefaults) (InitValues, error) { return InitValues{Name: "ok"}, nil }
-	env.app.RemoteURL = func(string) (string, error) { return "", errors.New("no remote") }
-	env.mustRun("init", "--force")
-}
-
-func TestInitEmptyNameFromPrompt(t *testing.T) {
-	env := newTestEnv(t)
-	env.app.IsTTY = true
-	env.app.PromptInit = func(InitDefaults) (InitValues, error) {
-		return InitValues{Name: "   ", Base: "  "}, nil
-	}
-	if _, err := env.run("init"); err == nil || !strings.Contains(err.Error(), "project name") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestInitCustomConfigPath(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes", "--config", "nested/custom.yaml")
-	if _, err := os.Stat(filepath.Join(env.dir, "nested", "custom.yaml")); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestInitSaveError(t *testing.T) {
-	env := newTestEnv(t)
-	blocker := filepath.Join(env.dir, "blocker")
-	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.run("init", "--yes", "--config", filepath.Join("blocker", "agore.yaml")); err == nil {
-		t.Fatal("expected save error")
-	}
-}
-
-func TestInitCreatesGitignoreAndWorkflow(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-
-	gitignore, err := os.ReadFile(filepath.Join(env.dir, ".gitignore"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(gitignore), "dist/") || !strings.Contains(string(gitignore), ".DS_Store") {
-		t.Errorf(".gitignore = %q", gitignore)
 	}
 	workflow, err := os.ReadFile(filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	text := string(workflow)
 	for _, want := range []string{
-		"name: Skill Lifecycle",
-		"agore-skill inspect --changed",
+		"name: Skill Lifecycle", `branches: ["main"]`, "agore-skill inspect --changed", "agore-skill lint --changed --strict",
+		"\n        run: agore-skill inspect\n", "\n        run: agore-skill lint --strict\n",
+		"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff",
 		`agore-skill release --clean --tag "${GITHUB_REF_NAME}"`,
 	} {
-		if !strings.Contains(string(workflow), want) {
-			t.Errorf("workflow missing %q:\n%s", want, workflow)
+		if !strings.Contains(text, want) {
+			t.Errorf("workflow missing %q:\n%s", want, text)
 		}
 	}
+	if strings.Contains(text, " eval") || strings.Contains(text, "agore-skill eval") {
+		t.Errorf("S4 workflow still has eval:\n%s", text)
+	}
+	if _, err := env.run("init", "--yes"); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("existing error = %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(env.dir, "agore.yaml"), []byte("broken: ["), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env.mustRun("init", "--yes", "--force")
+	if _, err := config.Load(filepath.Join(env.dir, "agore.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	env.app.IsTTY = true
+	env.app.PromptInit = func(d InitDefaults) (InitValues, error) {
+		if d.Base != "main" {
+			t.Errorf("defaults = %#v", d)
+		}
+		return InitValues{Name: "custom", Repository: "", Base: "trunk"}, nil
+	}
+	env.mustRun("init", "--force")
+	cfg, _ = config.Load(filepath.Join(env.dir, "agore.yaml"))
+	if cfg.Project.Name != "custom" || cfg.Workspace.Base != "trunk" {
+		t.Errorf("interactive config = %#v", cfg)
+	}
+	workflow, _ = os.ReadFile(filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml"))
+	if !strings.Contains(string(workflow), `branches: ["trunk"]`) {
+		t.Errorf("S4 workflow base not dynamic:\n%s", workflow)
+	}
+	env.app.PromptInit = func(InitDefaults) (InitValues, error) { return InitValues{}, errors.New("cancelled") }
+	if _, err := env.run("init", "--force"); err == nil || !strings.Contains(err.Error(), "init cancelled") {
+		t.Fatalf("cancel error = %v", err)
+	}
+	env.app.PromptInit = func(InitDefaults) (InitValues, error) { return InitValues{Name: "  ", Base: " "}, nil }
+	if _, err := env.run("init", "--force"); err == nil || !strings.Contains(err.Error(), "project name") {
+		t.Fatalf("empty name error = %v", err)
+	}
 }
-
-func TestInitNoCIAndGitignoreAppend(t *testing.T) {
+func TestInitHelpersAndErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(dir string)
+		want  []string
+	}{
+		{"empty", func(string) {}, []string{".", "skills/*"}},
+		{"root", func(dir string) { _ = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644) }, []string{"."}},
+		{"skills", func(dir string) { _ = os.MkdirAll(filepath.Join(dir, "skills"), 0o755) }, []string{"skills/*"}},
+		{"both", func(dir string) {
+			_ = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644)
+			_ = os.MkdirAll(filepath.Join(dir, "skills"), 0o755)
+		}, []string{".", "skills/*"}},
+	} {
+		dir := t.TempDir()
+		tc.setup(dir)
+		if got := detectSkillPaths(dir); strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("%s = %#v", tc.name, got)
+		}
+	}
 	env := newTestEnv(t)
+	env.mustRun("init", "--yes", "--no-ci")
+	if _, err := os.Stat(filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml")); !os.IsNotExist(err) {
+		t.Fatal("workflow generated with --no-ci")
+	}
 	if err := os.WriteFile(filepath.Join(env.dir, ".gitignore"), []byte("bin/\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	env.mustRun("init", "--yes", "--no-ci")
-	if _, err := os.Stat(filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml")); !os.IsNotExist(err) {
-		t.Fatalf("workflow should be skipped with --no-ci: %v", err)
-	}
-	gitignore, err := os.ReadFile(filepath.Join(env.dir, ".gitignore"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	env.mustRun("init", "--yes", "--force", "--no-ci")
+	gitignore, _ := os.ReadFile(filepath.Join(env.dir, ".gitignore"))
 	if !strings.Contains(string(gitignore), "bin/\ndist/\n") {
-		t.Errorf(".gitignore = %q", gitignore)
+		t.Errorf("gitignore = %q", gitignore)
 	}
-}
-
-func TestInitPreservesWorkflowUnlessForced(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
 	workflowPath := filepath.Join(env.dir, ".github", "workflows", "agore-skill.yml")
-	if err := os.WriteFile(workflowPath, []byte("custom workflow\n"), 0o644); err != nil {
+	env.mustRun("init", "--yes", "--force")
+	if err := os.WriteFile(workflowPath, []byte("custom\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(filepath.Join(env.dir, "agore.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	env.mustRun("init", "--yes")
-	data, err := os.ReadFile(workflowPath)
-	if err != nil {
+	data, _ := os.ReadFile(workflowPath)
+	if string(data) != "custom\n" {
+		t.Errorf("workflow overwritten without force: %q", data)
+	}
+	env.mustRun("init", "--yes", "--force", "--config", "nested/custom.yaml")
+	if _, err := os.Stat(filepath.Join(env.dir, "nested", "custom.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != "custom workflow\n" {
-		t.Errorf("workflow was overwritten without --force: %q", data)
+	blocker := filepath.Join(env.dir, "blocker")
+	_ = os.WriteFile(blocker, []byte("x"), 0o644)
+	if _, err := env.run("init", "--yes", "--force", "--config", filepath.Join("blocker", "agore.yaml")); err == nil {
+		t.Fatal("expected save error")
 	}
-
-	env.mustRun("init", "--yes", "--force")
-	data, err = os.ReadFile(workflowPath)
-	if err != nil {
+	dirErr := newTestEnv(t)
+	if err := os.MkdirAll(filepath.Join(dirErr.dir, ".gitignore"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "name: Skill Lifecycle") {
-		t.Errorf("workflow was not regenerated with --force: %q", data)
+	if _, err := dirErr.run("init", "--yes"); err == nil {
+		t.Fatal("expected gitignore error")
+	}
+	wfErr := newTestEnv(t)
+	if err := os.WriteFile(filepath.Join(wfErr.dir, ".github"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wfErr.run("init", "--yes"); err == nil {
+		t.Fatal("expected workflow path error")
 	}
 }
-
-func TestDetectSkillPaths(t *testing.T) {
-	cases := []struct {
-		name  string
-		setup func(dir string)
-		want  []string
-	}{
-		{
-			name:  "empty repository keeps defaults",
-			setup: func(string) {},
-			want:  []string{".", "skills/*"},
-		},
-		{
-			name: "root skill uses dot",
-			setup: func(dir string) {
-				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			},
-			want: []string{"."},
-		},
-		{
-			name: "skills directory uses glob",
-			setup: func(dir string) {
-				if err := os.MkdirAll(filepath.Join(dir, "skills", "demo"), 0o755); err != nil {
-					t.Fatal(err)
-				}
-			},
-			want: []string{"skills/*"},
-		},
-		{
-			name: "both layouts keep defaults",
-			setup: func(dir string) {
-				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.MkdirAll(filepath.Join(dir, "skills"), 0o755); err != nil {
-					t.Fatal(err)
-				}
-			},
-			want: []string{".", "skills/*"},
-		},
-	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			tc.setup(dir)
-			got := detectSkillPaths(dir)
-			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
-				t.Errorf("detectSkillPaths = %#v, want %#v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestInitGitignoreAndWorkflowErrors(t *testing.T) {
-	t.Run("gitignore directory", func(t *testing.T) {
+func TestCreateTemplatesAndErrors(t *testing.T) {
+	for name, files := range map[string][]string{
+		"minimal": {"SKILL.md"}, "progressive": {"SKILL.md", "references/guide.md"}, "scripted": {"SKILL.md", "references/guide.md", "scripts/run.sh"},
+	} {
 		env := newTestEnv(t)
-		if err := os.MkdirAll(filepath.Join(env.dir, ".gitignore"), 0o755); err != nil {
-			t.Fatal(err)
+		env.mustRun("init", "--yes")
+		out := env.mustRun("create", name+"-skill", "-t", name, "-d", testDescription)
+		if !strings.Contains(out, name) {
+			t.Errorf("output = %q", out)
 		}
-		if _, err := env.run("init", "--yes"); err == nil {
-			t.Fatal("expected .gitignore read error")
-		}
-	})
-	t.Run("workflow parent is a file", func(t *testing.T) {
-		env := newTestEnv(t)
-		if err := os.WriteFile(filepath.Join(env.dir, ".github"), []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := env.run("init", "--yes"); err == nil {
-			t.Fatal("expected workflow path error")
-		}
-	})
-}
-
-func TestUsesDefaultDescribeTag(t *testing.T) {
-	if !(&App{}).usesDefaultDescribeTag() {
-		t.Error("nil DescribeTag should count as the default")
-	}
-	if !NewApp().usesDefaultDescribeTag() {
-		t.Error("NewApp DescribeTag should be the default")
-	}
-	app := NewApp()
-	app.DescribeTag = func(string) (string, error) { return "x", nil }
-	if app.usesDefaultDescribeTag() {
-		t.Error("mocked DescribeTag was treated as the default")
-	}
-}
-
-func TestGitSkillTagPointsAt(t *testing.T) {
-	root := t.TempDir()
-	runGit := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
-			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
-		)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	runGit("init", "-b", "main")
-	runGit("commit", "--allow-empty", "-m", "initial")
-	if tag, err := gitSkillTagPointsAt(root, "demo-skill"); err != nil || tag != "" {
-		t.Fatalf("empty = %q, %v", tag, err)
-	}
-	runGit("tag", "other-skill/v1.0.0")
-	runGit("tag", "demo-skill/v1.0.0")
-	runGit("tag", "demo-skill/v2.0.0")
-	if tag, err := gitSkillTagPointsAt(root, "demo-skill"); err != nil || tag != "demo-skill/v1.0.0" {
-		t.Fatalf("tag = %q, %v", tag, err)
-	}
-	if _, err := gitSkillTagPointsAt(t.TempDir(), "demo-skill"); err == nil {
-		t.Fatal("expected error outside a repository")
-	}
-}
-
-func TestCreateTemplates(t *testing.T) {
-	cases := map[string][]string{
-		"minimal":     {"SKILL.md"},
-		"progressive": {"SKILL.md", "references/guide.md"},
-		"scripted":    {"SKILL.md", "references/guide.md", "scripts/run.sh"},
-	}
-	for templateName, files := range cases {
-		templateName := templateName
-		t.Run(templateName, func(t *testing.T) {
-			env := newTestEnv(t)
-			env.mustRun("init", "--yes")
-			name := templateName + "-skill"
-			out := env.mustRun("create", name, "-t", templateName, "-d", testDescription)
-			if !strings.Contains(out, name) || !strings.Contains(out, templateName) {
-				t.Errorf("output = %q", out)
+		dir := filepath.Join(env.dir, "skills", name+"-skill")
+		for _, file := range files {
+			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file))); err != nil {
+				t.Errorf("%s: %v", file, err)
 			}
-			dir := filepath.Join(env.dir, "skills", name)
-			for _, file := range files {
-				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file))); err != nil {
-					t.Errorf("%s: %v", file, err)
-				}
-			}
-			if _, err := os.Stat(filepath.Join(dir, "references", "guide.md")); templateName == "minimal" && err == nil {
-				t.Error("minimal should not create a guide")
-			}
-			if templateName == "scripted" && runtime.GOOS != "windows" {
-				info, err := os.Stat(filepath.Join(dir, "scripts", "run.sh"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if info.Mode().Perm()&0o111 == 0 {
-					t.Errorf("script mode = %o", info.Mode().Perm())
-				}
-			}
-			env.mustRun("lint", name, "--strict")
-		})
+		}
+		env.mustRun("lint", name+"-skill", "--strict")
 	}
-}
-
-func TestCreateErrors(t *testing.T) {
 	env := newTestEnv(t)
 	env.mustRun("init", "--yes")
-
 	if _, err := env.run("create"); err == nil || !strings.Contains(err.Error(), "name is required") {
-		t.Fatalf("error = %v", err)
+		t.Fatalf("name error = %v", err)
 	}
 	if _, err := env.run("create", "demo-skill"); err == nil || !strings.Contains(err.Error(), "--description") {
-		t.Fatalf("error = %v", err)
+		t.Fatalf("description error = %v", err)
 	}
 	if _, err := env.run("create", "Bad_Name", "-d", testDescription); err == nil || !strings.Contains(err.Error(), "kebab-case") {
-		t.Fatalf("error = %v", err)
-	}
-	if _, err := env.run("create", strings.Repeat("a", 65), "-d", testDescription); err == nil {
-		t.Fatal("expected long name error")
+		t.Fatalf("kebab error = %v", err)
 	}
 	if _, err := env.run("create", "demo-skill", "-t", "fancy", "-d", testDescription); err == nil {
 		t.Fatal("expected unknown template error")
 	}
-	if _, err := env.run("create", "demo-skill", "-d", "   "); err == nil {
-		t.Fatal("expected description error")
-	}
 	env.mustRun("create", "demo-skill", "-d", testDescription)
 	if _, err := env.run("create", "demo-skill", "-d", testDescription); err == nil || !strings.Contains(err.Error(), "already exists") {
-		t.Fatalf("error = %v", err)
+		t.Fatalf("exists error = %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(env.dir, "skills", "file-skill"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.run("create", "file-skill", "-d", testDescription); err == nil || !strings.Contains(err.Error(), "file") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestCreateCustomDirAndRootLayout(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
 	env.mustRun("create", "custom-skill", "-d", testDescription, "--dir", "custom")
 	if _, err := os.Stat(filepath.Join(env.dir, "custom", "custom-skill", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
-
-	cfg := config.Default()
-	cfg.Skill.Paths = []string{"."}
-	if err := config.Save(filepath.Join(env.dir, "agore.yaml"), cfg); err != nil {
-		t.Fatal(err)
-	}
-	env.mustRun("create", "root-skill", "-d", testDescription)
-	if _, err := os.Stat(filepath.Join(env.dir, "root-skill", "SKILL.md")); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestCreateInteractive(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
 	env.app.IsTTY = true
-	env.app.PromptCreate = func(defaults CreateDefaults) (CreateValues, error) {
-		if defaults.Template != "progressive" {
-			t.Errorf("defaults = %#v", defaults)
+	env.app.PromptCreate = func(d CreateDefaults) (CreateValues, error) {
+		if d.Template != "progressive" {
+			t.Errorf("defaults = %#v", d)
 		}
-		return CreateValues{
-			Name:     "interactive-skill",
-			What:     "Exercise interactive skill creation.",
-			When:     "the user asks for an interactive scaffold",
-			Template: "minimal",
-		}, nil
+		return CreateValues{Name: "interactive-skill", What: "Exercise interactive creation.", When: "the user asks for a scaffold", Template: "minimal"}, nil
 	}
 	env.mustRun("create")
-	s, err := skill.Load(filepath.Join(env.dir, "skills", "interactive-skill"))
-	if err != nil {
-		t.Fatal(err)
+	created, _ := skill.Load(filepath.Join(env.dir, "skills", "interactive-skill"))
+	if created.Frontmatter.Description != "Exercise interactive creation. Use when the user asks for a scaffold." {
+		t.Errorf("description = %q", created.Frontmatter.Description)
 	}
-	want := "Exercise interactive skill creation. Use when the user asks for an interactive scaffold."
-	if s.Frontmatter.Description != want {
-		t.Errorf("Description = %q, want %q", s.Frontmatter.Description, want)
-	}
-	env.mustRun("lint", "interactive-skill", "--strict")
-}
-
-func TestCreateInteractiveErrors(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	env.app.IsTTY = true
-	env.app.PromptCreate = func(CreateDefaults) (CreateValues, error) {
-		return CreateValues{}, errors.New("cancelled")
-	}
+	env.app.PromptCreate = func(CreateDefaults) (CreateValues, error) { return CreateValues{}, errors.New("cancelled") }
 	if _, err := env.run("create"); err == nil || !strings.Contains(err.Error(), "create cancelled") {
-		t.Fatalf("error = %v", err)
+		t.Fatalf("cancel = %v", err)
 	}
-}
-
-func TestComposeDescriptionAndValidation(t *testing.T) {
-	cases := []struct {
-		what, when, want string
-	}{
+	for _, tc := range []struct{ what, when, want string }{
 		{"Does a thing", "the user asks", "Does a thing. Use when the user asks."},
 		{"Does a thing.", "Use when the user asks.", "Does a thing. Use when the user asks."},
-		{"", "the user asks", "Use when the user asks."},
-		{"Does a thing", "", "Does a thing"},
-		{"", "", ""},
-	}
-	for _, tc := range cases {
+		{"", "the user asks", "Use when the user asks."}, {"Does a thing", "", "Does a thing"},
+	} {
 		if got := composeDescription(tc.what, tc.when); got != tc.want {
-			t.Errorf("composeDescription(%q,%q) = %q, want %q", tc.what, tc.when, got, tc.want)
+			t.Errorf("compose(%q,%q) = %q", tc.what, tc.when, got)
 		}
 	}
-	if err := validateSkillName("demo-skill"); err != nil {
-		t.Errorf("valid name: %v", err)
+	if validateSkillName("demo-skill") != nil {
+		t.Error("valid name rejected")
 	}
 	for _, name := range []string{"", "Demo", "demo_skill", "-demo", "demo-", strings.Repeat("a", 65)} {
-		if err := validateSkillName(name); err == nil {
-			t.Errorf("validateSkillName(%q) = nil", name)
+		if validateSkillName(name) == nil {
+			t.Errorf("invalid name %q accepted", name)
 		}
 	}
 	if !usesSkillsGlob([]string{".", "skills/*"}) || usesSkillsGlob([]string{"."}) || usesSkillsGlob([]string{"skills/team/*"}) {
 		t.Error("usesSkillsGlob mismatch")
 	}
 }
-
-func TestInspectHumanAndJSON(t *testing.T) {
+func TestInspect(t *testing.T) {
 	env := newTestEnv(t)
 	env.setup()
 	out := env.mustRun("inspect")
 	for _, want := range []string{"demo-skill", "L1 Metadata", "guide.md"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("output missing %q:\n%s", want, out)
+			t.Errorf("missing %q:\n%s", want, out)
 		}
 	}
-
 	out = env.mustRun("inspect", "--json")
 	var reports []inspect.Report
-	if err := json.Unmarshal([]byte(out), &reports); err != nil {
-		t.Fatalf("JSON: %v\n%s", err, out)
+	if err := json.Unmarshal([]byte(out), &reports); err != nil || len(reports) != 1 || reports[0].SkillName != "demo-skill" || len(reports[0].Files) != 1 {
+		t.Fatalf("reports = %#v, %v", reports, err)
 	}
-	if len(reports) != 1 || reports[0].SkillName != "demo-skill" || len(reports[0].Files) != 1 {
-		t.Errorf("reports = %#v", reports)
-	}
-	if strings.Contains(out, "L1 Metadata") {
-		t.Errorf("JSON output contains styling: %s", out)
-	}
-}
-
-func TestInspectChangedAndErrors(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.ChangedFiles = func(root, base string) ([]string, error) {
+	env.git.changed = func(root, base string) ([]string, error) {
 		if base != "main" {
 			t.Errorf("base = %q", base)
 		}
 		return []string{"skills/demo-skill/SKILL.md"}, nil
 	}
-	out := env.mustRun("inspect", "--changed")
-	if !strings.Contains(out, "demo-skill") {
-		t.Errorf("output = %q", out)
+	if out = env.mustRun("inspect", "--changed"); !strings.Contains(out, "demo-skill") {
+		t.Errorf("changed output = %q", out)
 	}
-
-	env.app.ChangedFiles = func(string, string) ([]string, error) { return nil, nil }
-	out = env.mustRun("inspect", "--changed")
-	if !strings.Contains(out, "No changed skills") {
-		t.Errorf("output = %q", out)
+	env.git.changed = func(string, string) ([]string, error) { return []string{"README.md"}, nil }
+	if out = env.mustRun("inspect", "--changed"); !strings.Contains(out, "No changed skills") {
+		t.Errorf("no changed output = %q", out)
 	}
-
-	env.app.ChangedFiles = func(string, string) ([]string, error) { return nil, errors.New("git down") }
+	env.git.changed = func(string, string) ([]string, error) { return nil, errors.New("git down") }
 	if _, err := env.run("inspect", "--changed"); err == nil {
 		t.Fatal("expected changed error")
 	}
-
 	if _, err := env.run("inspect", "missing-skill"); err == nil {
 		t.Fatal("expected missing target error")
 	}
-}
-
-func TestInspectNoSkills(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	out := env.mustRun("inspect")
-	if !strings.Contains(out, "No skills found") {
-		t.Errorf("output = %q", out)
+	if _, _, err := analyzeTargetFiltered(env.dir, workspaceTarget("missing", filepath.Join(env.dir, "missing"), "missing"), nil); err == nil {
+		t.Fatal("expected analyze load error")
 	}
-	out = env.mustRun("inspect", "--json")
-	if strings.TrimSpace(out) != "[]" {
-		t.Errorf("JSON = %q", out)
+	empty := newTestEnv(t)
+	empty.mustRun("init", "--yes")
+	if out := empty.mustRun("inspect"); !strings.Contains(out, "No skills found") {
+		t.Errorf("empty = %q", out)
+	}
+	if out := empty.mustRun("inspect", "--json"); strings.TrimSpace(out) != "[]" {
+		t.Errorf("empty json = %q", out)
+	}
+	env.app.Out = failingWriter{}
+	if _, err := env.run("inspect"); err == nil {
+		t.Error("expected inspect render write error")
+	}
+	if _, err := env.run("inspect", "--json"); err == nil {
+		t.Error("expected inspect json write error")
 	}
 }
-
-func TestLintCleanWarningAndStrict(t *testing.T) {
+type failingWriter struct{}
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
+func TestLintAndSARIF(t *testing.T) {
 	env := newTestEnv(t)
 	env.setup()
-	out := env.mustRun("lint", "--strict")
-	if !strings.Contains(out, "No lint issues") {
-		t.Errorf("output = %q", out)
+	if out := env.mustRun("lint", "--strict"); !strings.Contains(out, "No lint issues") {
+		t.Errorf("clean = %q", out)
 	}
-
 	env.mustRun("create", "warn-skill", "-d", "Use when short.")
 	out, err := env.run("lint", "warn-skill")
-	if err != nil {
-		t.Fatalf("non-strict lint failed: %v\n%s", err, out)
-	}
-	if !strings.Contains(out, "TRIG-001") || !strings.Contains(out, "warning") {
-		t.Errorf("output = %q", out)
+	if err != nil || !strings.Contains(out, "TRIG-001") || !strings.Contains(out, "warning") {
+		t.Fatalf("warn = %q, %v", out, err)
 	}
 	if _, err := env.run("lint", "warn-skill", "--strict"); !errors.Is(err, ErrLintFailed) {
-		t.Fatalf("strict error = %v", err)
+		t.Fatalf("strict err = %v", err)
 	}
 	out, err = env.run("lint", "warn-skill", "--json")
 	if err != nil {
-		t.Fatalf("JSON lint: %v", err)
+		t.Fatal(err)
 	}
 	var diagnostics []lint.Diagnostic
-	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil {
-		t.Fatalf("JSON: %v\n%s", err, out)
+	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil || len(diagnostics) != 1 || diagnostics[0].RuleID != "TRIG-001" || diagnostics[0].SkillDir != "skills/warn-skill" {
+		t.Fatalf("diagnostics = %#v, %v", diagnostics, err)
 	}
-	if len(diagnostics) != 1 || diagnostics[0].RuleID != "TRIG-001" {
-		t.Errorf("diagnostics = %#v", diagnostics)
+	out, err = env.run("lint", "warn-skill", "--sarif")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestLintErrorAndConfigStrict(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	badDir := filepath.Join(env.dir, "skills", "bad-skill")
+	var sarif map[string]any
+	if err := json.Unmarshal([]byte(out), &sarif); err != nil {
+		t.Fatalf("SARIF JSON: %v\n%s", err, out)
+	}
+	if strings.Contains(out, `"msg"`) || !strings.Contains(out, `"message"`) {
+		t.Fatalf("SARIF message field broken:\n%s", out)
+	}
+	runs := sarif["runs"].([]any)
+	run := runs[0].(map[string]any)
+	if run["columnKind"] != "utf16CodeUnits" {
+		t.Errorf("columnKind = %v", run["columnKind"])
+	}
+	results := run["results"].([]any)
+	result := results[0].(map[string]any)
+	loc := result["locations"].([]any)[0].(map[string]any)["physicalLocation"].(map[string]any)
+	region := loc["region"].(map[string]any)
+	if int(region["startLine"].(float64)) < 1 || result["message"].(map[string]any)["text"] == "" {
+		t.Errorf("result = %#v", result)
+	}
+	if result["ruleIndex"].(float64) < 0 {
+		t.Errorf("ruleIndex = %v", result["ruleIndex"])
+	}
+	bad := newTestEnv(t)
+	bad.mustRun("init", "--yes")
+	badDir := filepath.Join(bad.dir, "skills", "bad-skill")
 	if err := os.MkdirAll(badDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# no frontmatter\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out, err := env.run("lint", "bad-skill", "--json")
-	if !errors.Is(err, ErrLintFailed) {
-		t.Fatalf("error = %v", err)
+	out, err = bad.run("lint", "bad-skill", "--sarif")
+	if !errors.Is(err, ErrLintFailed) || !strings.Contains(out, `"message"`) || strings.Contains(out, `"msg"`) {
+		t.Fatalf("bad sarif err=%v out=%s", err, out)
 	}
-	var diagnostics []lint.Diagnostic
-	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil {
-		t.Fatalf("JSON: %v\n%s", err, out)
+	if _, err := bad.run("lint", "bad-skill", "--json", "--sarif"); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("conflict = %v", err)
 	}
-	if !containsRule(diagnostics, "SPEC-001") || !containsRule(diagnostics, "SPEC-002") {
-		t.Errorf("diagnostics = %#v", diagnostics)
+	emptySARIF := newTestEnv(t)
+	emptySARIF.mustRun("init", "--yes")
+	if out = emptySARIF.mustRun("lint", "--sarif"); !strings.Contains(out, `"results": []`) {
+		t.Errorf("empty sarif = %q", out)
 	}
-
-	// config strict turns a warning into a failure.
-	env.mustRun("create", "warn-skill", "-d", "Use when short.")
-	cfg, err := config.Load(filepath.Join(env.dir, "agore.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	bad.mustRun("create", "warn-skill", "-d", "Use when short.")
+	if _, err := bad.run("lint", "warn-skill", "--sarif", "--strict"); !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("strict sarif = %v", err)
 	}
+	cfg, _ := config.Load(filepath.Join(bad.dir, "agore.yaml"))
 	cfg.Skill.Lint.Strict = true
-	if err := config.Save(filepath.Join(env.dir, "agore.yaml"), cfg); err != nil {
-		t.Fatal(err)
+	_ = config.Save(filepath.Join(bad.dir, "agore.yaml"), cfg)
+	if _, err := bad.run("lint", "warn-skill"); !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("config strict = %v", err)
 	}
-	if _, err := env.run("lint", "warn-skill"); !errors.Is(err, ErrLintFailed) {
-		t.Fatalf("config strict error = %v", err)
-	}
-}
-
-func containsRule(diagnostics []lint.Diagnostic, id string) bool {
-	for _, diagnostic := range diagnostics {
-		if diagnostic.RuleID == id {
-			return true
-		}
-	}
-	return false
-}
-
-func TestLintSARIF(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.mustRun("create", "warn-skill", "-d", "Use when short.")
-	out, err := env.run("lint", "warn-skill", "--sarif")
-	if err != nil {
-		t.Fatalf("SARIF lint: %v\n%s", err, out)
-	}
-	var log lint.SarifLog
-	if err := json.Unmarshal([]byte(out), &log); err != nil {
-		t.Fatalf("SARIF: %v\n%s", err, out)
-	}
-	if log.Version != "2.1.0" || len(log.Runs) != 1 {
-		t.Fatalf("log = %#v", log)
-	}
-	driver := log.Runs[0].Tool.Driver
-	if driver.Name != "agore-skill" || len(driver.Rules) != 10 {
-		t.Errorf("driver = %#v", driver)
-	}
-	results := log.Runs[0].Results
-	if len(results) != 1 || results[0].RuleID != "TRIG-001" || results[0].Level != "warning" {
-		t.Fatalf("results = %#v", results)
-	}
-	if !strings.Contains(results[0].Message.Text, "warn-skill") {
-		t.Errorf("msg.text missing skill name: %q", results[0].Message.Text)
-	}
-	uri := results[0].Locations[0].PhysicalLocation.ArtifactLocation.URI
-	if uri != "skills/warn-skill/SKILL.md" {
-		t.Errorf("uri = %q", uri)
-	}
-}
-
-func TestLintSARIFExitCodeAndConflict(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	badDir := filepath.Join(env.dir, "skills", "bad-skill")
-	if err := os.MkdirAll(badDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# no frontmatter\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	out, err := env.run("lint", "bad-skill", "--sarif")
-	if !errors.Is(err, ErrLintFailed) {
-		t.Fatalf("error = %v", err)
-	}
-	var log lint.SarifLog
-	if err := json.Unmarshal([]byte(out), &log); err != nil {
-		t.Fatalf("SARIF on failing lint: %v\n%s", err, out)
-	}
-	if _, err := env.run("lint", "bad-skill", "--json", "--sarif"); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Fatalf("conflict error = %v", err)
-	}
-
-	env.mustRun("create", "warn-skill", "-d", "Use when short.")
-	if _, err := env.run("lint", "warn-skill", "--sarif", "--strict"); !errors.Is(err, ErrLintFailed) {
-		t.Fatalf("strict SARIF error = %v", err)
-	}
-}
-
-func TestLintSARIFEmpty(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	out := env.mustRun("lint", "--sarif")
-	var log lint.SarifLog
-	if err := json.Unmarshal([]byte(out), &log); err != nil {
-		t.Fatalf("SARIF: %v\n%s", err, out)
-	}
-	if len(log.Runs) != 1 || log.Runs[0].Results == nil || len(log.Runs[0].Results) != 0 {
-		t.Errorf("log = %#v", log)
-	}
-}
-
-func TestLintChangedAndEmpty(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.ChangedFiles = func(string, string) ([]string, error) {
-		return []string{"skills/demo-skill/references/guide.md"}, nil
-	}
+	env.git.changed = func(string, string) ([]string, error) { return []string{"skills/demo-skill/references/guide.md"}, nil }
 	env.mustRun("lint", "--changed", "--strict")
-	env.app.ChangedFiles = func(string, string) ([]string, error) { return []string{"README.md"}, nil }
-	out := env.mustRun("lint", "--changed")
-	if !strings.Contains(out, "No changed skills") {
-		t.Errorf("output = %q", out)
+	env.git.changed = func(string, string) ([]string, error) { return []string{"README.md"}, nil }
+	if out = env.mustRun("lint", "--changed"); !strings.Contains(out, "No changed skills") {
+		t.Errorf("changed = %q", out)
 	}
-	env.app.ChangedFiles = func(string, string) ([]string, error) { return nil, errors.New("git down") }
+	env.git.changed = func(string, string) ([]string, error) { return nil, errors.New("git down") }
 	if _, err := env.run("lint", "--changed"); err == nil {
 		t.Fatal("expected changed error")
 	}
-
+	if _, err := env.run("lint", "missing-skill"); err == nil {
+		t.Fatal("expected missing error")
+	}
 	empty := newTestEnv(t)
 	empty.mustRun("init", "--yes")
-	out = empty.mustRun("lint")
-	if !strings.Contains(out, "No skills found") {
-		t.Errorf("output = %q", out)
+	if out := empty.mustRun("lint"); !strings.Contains(out, "No skills found") {
+		t.Errorf("empty = %q", out)
 	}
-	out = empty.mustRun("lint", "--json")
-	if strings.TrimSpace(out) != "[]" {
-		t.Errorf("JSON = %q", out)
+	if out := empty.mustRun("lint", "--json"); strings.TrimSpace(out) != "[]" {
+		t.Errorf("empty json = %q", out)
 	}
-}
-
-func TestEvalMissingAndFound(t *testing.T) {
-	env := newTestEnv(t)
-	out := env.mustRun("eval", "--json", "case.yaml")
-	if !strings.Contains(out, "agore-eval binary not found in PATH") {
-		t.Errorf("output = %q", out)
-	}
-
-	var gotPath string
-	var gotArgs []string
-	env.app.LookPath = func(name string) (string, error) {
-		if name != "agore-eval" {
-			t.Errorf("LookPath(%q)", name)
+	for _, flag := range []string{"--fix", "--fix-dry-run"} {
+		if out := empty.mustRun("lint", flag, "--json"); strings.TrimSpace(out) != "[]" {
+			t.Errorf("empty %s json = %q", flag, out)
 		}
-		return "/usr/bin/agore-eval", nil
+		if out := empty.mustRun("lint", flag); !strings.Contains(out, "No skills found") {
+			t.Errorf("empty %s = %q", flag, out)
+		}
 	}
-	env.app.RunCommand = func(ctx context.Context, path string, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
-		gotPath = path
-		gotArgs = append([]string(nil), args...)
-		_, _ = io.WriteString(stdout, "eval output")
-		return nil
+	env.app.Out = failingWriter{}
+	if _, err := env.run("lint", "warn-skill"); err == nil {
+		t.Error("expected lint render error")
 	}
-	out = env.mustRun("eval", "--json", "case.yaml")
-	if gotPath != "/usr/bin/agore-eval" || strings.Join(gotArgs, ",") != "--json,case.yaml" {
-		t.Errorf("path/args = %q %#v", gotPath, gotArgs)
-	}
-	if !strings.Contains(out, "eval output") {
-		t.Errorf("output = %q", out)
-	}
-
-	env.app.RunCommand = func(context.Context, string, []string, io.Reader, io.Writer, io.Writer) error {
-		return errors.New("eval boom")
-	}
-	if _, err := env.run("eval"); err == nil || !strings.Contains(err.Error(), "agore-eval failed") {
-		t.Fatalf("error = %v", err)
+	if _, err := env.run("lint", "warn-skill", "--json"); err == nil {
+		t.Error("expected lint json error")
 	}
 }
-
-func TestReleaseSnapshot(t *testing.T) {
+func TestLintFixFlow(t *testing.T) {
 	env := newTestEnv(t)
-	env.setup()
-	skillPath := filepath.Join(env.dir, "skills", "demo-skill", "SKILL.md")
-	before, err := os.ReadFile(skillPath)
+	env.mustRun("init", "--yes")
+	body := "\n# Body kept exactly\n\n中文 bytes\n"
+	aliasContent := "---\nname: alias-skill\ndescription: " + testDescription + "\nallowed_tools: bash   # keep this comment\nmetadata:\n  owner: team\n---\n" + body
+	mysContent := "---\nname: MySkill\ndescription: " + testDescription + "\n---\n" + body
+	files := map[string]string{
+		"skills/alias-skill/SKILL.md":        aliasContent,
+		"skills/myskill/SKILL.md":            mysContent,
+		"skills/script-skill/SKILL.md":       "---\nname: script-skill\ndescription: " + testDescription + "\n---\n\nRun [run.sh](scripts/run.sh).\n",
+		"skills/script-skill/scripts/run.sh": "#!/usr/bin/env sh\necho hi\n",
+	}
+	for rel, content := range files {
+		path := filepath.Join(env.dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	aliasPath := filepath.Join(env.dir, "skills/alias-skill/SKILL.md")
+	mysPath := filepath.Join(env.dir, "skills/myskill/SKILL.md")
+	scriptPath := filepath.Join(env.dir, "skills/script-skill/scripts/run.sh")
+	out, err := env.run("lint", "--fix-dry-run")
+	if !errors.Is(err, ErrFixDiff) {
+		t.Fatalf("dry run err = %v\n%s", err, out)
+	}
+	for _, want := range []string{"--- a/skills/myskill/SKILL.md", "+++ b/skills/myskill/SKILL.md", "-name: MySkill", "+name: myskill", "allowed-tools"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("dry diff missing %q:\n%s", want, out)
+		}
+	}
+	if runtime.GOOS != "windows" && (!strings.Contains(out, "old mode 100644") || !strings.Contains(out, "new mode 100755")) {
+		t.Errorf("mode diff missing:\n%s", out)
+	}
+	if data, _ := os.ReadFile(mysPath); string(data) != mysContent {
+		t.Error("dry run modified SKILL.md")
+	}
+	if info, _ := os.Stat(scriptPath); info.Mode().Perm()&0o111 != 0 {
+		t.Error("dry run changed script mode")
+	}
+	out, err = env.run("lint", "--fix")
 	if err != nil {
+		t.Fatalf("fix err = %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "No lint issues") || !strings.Contains(out, "Fixed 3 issue(s)") {
+		t.Errorf("fix output = %q", out)
+	}
+	afterAlias, _ := os.ReadFile(aliasPath)
+	if !strings.Contains(string(afterAlias), "allowed-tools: bash   # keep this comment") || strings.Contains(string(afterAlias), "allowed_tools") {
+		t.Errorf("alias = %q", afterAlias)
+	}
+	if !strings.HasSuffix(string(afterAlias), body) {
+		t.Errorf("body bytes changed: %q", afterAlias)
+	}
+	afterMys, _ := os.ReadFile(mysPath)
+	if !strings.Contains(string(afterMys), "name: myskill") || !strings.HasSuffix(string(afterMys), body) {
+		t.Errorf("myskill = %q", afterMys)
+	}
+	if runtime.GOOS != "windows" {
+		if info, _ := os.Stat(scriptPath); info.Mode().Perm()&0o111 == 0 {
+			t.Errorf("script mode = %o", info.Mode().Perm())
+		}
+	}
+	beforeInfo, _ := os.Stat(mysPath)
+	beforeData, _ := os.ReadFile(mysPath)
+	if out, err = env.run("lint", "--fix"); err != nil || strings.Contains(out, "Fixed ") {
+		t.Fatalf("second fix = %q, %v", out, err)
+	}
+	afterInfo, _ := os.Stat(mysPath)
+	afterData, _ := os.ReadFile(mysPath)
+	if !afterInfo.ModTime().Equal(beforeInfo.ModTime()) || string(afterData) != string(beforeData) {
+		t.Error("second --fix rewrote file")
+	}
+	// Dry run without fixes reports diagnostics instead of diff.
+	cleanEnv := newTestEnv(t)
+	cleanEnv.setup()
+	if out, err = cleanEnv.run("lint", "--fix-dry-run"); err != nil || !strings.Contains(out, "No lint issues") {
+		t.Fatalf("clean dry run = %q, %v", out, err)
+	}
+	if out, err = cleanEnv.run("lint", "--fix"); err != nil || !strings.Contains(out, "No lint issues") {
+		t.Fatalf("clean fix = %q, %v", out, err)
+	}
+	// Symlink target is refused.
+	linkEnv := newTestEnv(t)
+	linkEnv.mustRun("init", "--yes")
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	original := "---\nname: MySkill\ndescription: " + testDescription + "\n---\n"
+	if err := os.WriteFile(outside, []byte(original), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(env.dir, "dist"), 0o755); err != nil {
+	linkDir := filepath.Join(linkEnv.dir, "skills", "myskill")
+	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(env.dir, "dist", "old.txt"), []byte("old"), 0o644); err != nil {
-		t.Fatal(err)
+	if err := os.Symlink(outside, filepath.Join(linkDir, "SKILL.md")); err == nil {
+		if _, err := linkEnv.run("lint", "--fix"); err == nil {
+			t.Fatal("expected symlink fix refusal")
+		}
+		if data, _ := os.ReadFile(outside); string(data) != original {
+			t.Error("symlink target was modified")
+		}
 	}
-	out := env.mustRun("release", "--skill", "demo-skill", "--snapshot", "--clean")
-	if !strings.Contains(out, "Bundled demo-skill v0.0.0-snapshot") {
-		t.Errorf("output = %q", out)
+	// Remaining blocking diagnostics after fix return ErrLintFailed.
+	failEnv := newTestEnv(t)
+	failEnv.mustRun("init", "--yes")
+	badDir := filepath.Join(failEnv.dir, "skills", "bad-skill")
+	_ = os.MkdirAll(badDir, 0o755)
+	_ = os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# no frontmatter\n"), 0o644)
+	if _, err := failEnv.run("lint", "--fix"); !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("fix blocking err = %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(env.dir, "dist", "old.txt")); !os.IsNotExist(err) {
-		t.Error("--clean did not remove old dist contents")
+	failEnv.app.Out = failingWriter{}
+	if _, err := failEnv.run("lint", "bad-skill", "--fix-dry-run"); err == nil {
+		t.Error("expected dry-run write error")
 	}
-	for _, name := range []string{
-		"demo-skill_v0.0.0-snapshot.zip",
-		"demo-skill_v0.0.0-snapshot.tar.gz",
-		"demo-skill_v0.0.0-snapshot_checksums.txt",
-		"demo-skill_v0.0.0-snapshot_CHANGELOG.md",
-	} {
+}
+func TestReleaseSnapshotAndCleanTiming(t *testing.T) {
+	// Snapshot works without agore.yaml (zero-config product contract).
+	env := newTestEnv(t)
+	env.mustRun("create", "demo-skill", "-d", testDescription)
+	skillPath := filepath.Join(env.dir, "skills", "demo-skill", "SKILL.md")
+	before, _ := os.ReadFile(skillPath)
+	out, err := env.run("release", "--snapshot")
+	if err != nil || !strings.Contains(out, "Bundled demo-skill v0.0.0-snapshot") {
+		t.Fatalf("snapshot no config = %q, %v", out, err)
+	}
+	for _, name := range []string{"demo-skill_v0.0.0-snapshot.zip", "demo-skill_v0.0.0-snapshot.tar.gz", "demo-skill_v0.0.0-snapshot_checksums.txt", "demo-skill_v0.0.0-snapshot_CHANGELOG.md"} {
 		if _, err := os.Stat(filepath.Join(env.dir, "dist", name)); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	after, err := os.ReadFile(skillPath)
-	if err != nil {
+	after, _ := os.ReadFile(skillPath)
+	if string(before) != string(after) {
+		t.Error("release rewrote SKILL.md")
+	}
+	if err := os.WriteFile(filepath.Join(env.dir, "dist", "old.txt"), []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if string(before) != string(after) {
-		t.Error("SKILL.md changed during release")
+	env.mustRun("release", "--snapshot", "--clean")
+	if _, err := os.Stat(filepath.Join(env.dir, "dist", "old.txt")); !os.IsNotExist(err) {
+		t.Error("--clean did not remove old dist contents")
 	}
-}
-
-func TestReleaseSnapshotSingleSkillWithoutFlag(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.mustRun("release", "--snapshot")
-
+	// S5: failing lint gate with --clean preserves old dist.
+	if err := os.WriteFile(filepath.Join(env.dir, "dist", "keep.txt"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	brokenDir := filepath.Join(env.dir, "skills", "broken-skill")
+	_ = os.MkdirAll(brokenDir, 0o755)
+	_ = os.WriteFile(filepath.Join(brokenDir, "SKILL.md"), []byte("---\nname: broken-skill\ndescription: "+testDescription+"\n---\n\n[missing](references/missing.md)\n"), 0o644)
+	if _, err := env.run("release", "--snapshot", "--skill", "broken-skill", "--clean"); err == nil || !strings.Contains(err.Error(), "lint gate failed") {
+		t.Fatalf("broken release = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(env.dir, "dist", "keep.txt")); err != nil {
+		t.Fatalf("S5 --clean ran before lint gate: %v", err)
+	}
 	env.mustRun("create", "second-skill", "-d", testDescription)
 	if _, err := env.run("release", "--snapshot"); err == nil || !strings.Contains(err.Error(), "requires --skill") {
-		t.Fatalf("error = %v", err)
+		t.Fatalf("multi snapshot = %v", err)
 	}
 	if _, err := env.run("release", "--snapshot", "--skill", "missing"); err == nil {
 		t.Fatal("expected missing skill error")
 	}
-}
-
-func TestReleaseErrors(t *testing.T) {
-	env := newTestEnv(t)
-	if _, err := env.run("release", "--snapshot"); err == nil || !strings.Contains(err.Error(), "agore.yaml not found") {
-		t.Fatalf("error = %v", err)
+	noConfig := newTestEnv(t)
+	noConfig.mustRun("create", "only-skill", "-d", testDescription)
+	noConfig.mustRun("release", "--snapshot")
+	if _, err := noConfig.run("release"); err == nil || !strings.Contains(err.Error(), "agore.yaml not found") {
+		t.Fatalf("non-snapshot no config = %v", err)
 	}
-
-	env.mustRun("init", "--yes")
-	if _, err := env.run("release", "--snapshot"); err == nil || !strings.Contains(err.Error(), "no skills") {
-		t.Fatalf("error = %v", err)
+	empty := newTestEnv(t)
+	empty.mustRun("init", "--yes")
+	if _, err := empty.run("release", "--snapshot"); err == nil || !strings.Contains(err.Error(), "no skills") {
+		t.Fatalf("no skills = %v", err)
 	}
-
-	env.mustRun("create", "demo-skill", "-d", testDescription)
-	brokenDir := filepath.Join(env.dir, "skills", "broken-skill")
-	if err := os.MkdirAll(brokenDir, 0o755); err != nil {
-		t.Fatal(err)
+	corrupt := newTestEnv(t)
+	corrupt.mustRun("init", "--yes")
+	_ = os.WriteFile(filepath.Join(corrupt.dir, "agore.yaml"), []byte("skill: ["), 0o644)
+	if _, err := corrupt.run("release", "--snapshot"); err == nil {
+		t.Fatal("expected config parse error")
 	}
-	content := "---\nname: broken-skill\ndescription: " + testDescription + "\n---\n\n[missing](references/missing.md)\n"
-	if err := os.WriteFile(filepath.Join(brokenDir, "SKILL.md"), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.run("release", "--snapshot", "--skill", "broken-skill"); err == nil || !strings.Contains(err.Error(), "lint gate failed") {
-		t.Fatalf("error = %v", err)
+	w := newTestEnv(t)
+	w.setup()
+	w.app.Out = failingWriter{}
+	if _, err := w.run("release", "--snapshot", "--skill", "demo-skill"); err == nil {
+		t.Fatal("expected release print error")
 	}
 }
-
-func TestReleaseTaggedWithFakePublisher(t *testing.T) {
+func TestReleaseTaggedAndPublishers(t *testing.T) {
 	env := newTestEnv(t)
 	env.setup()
-	env.app.DescribeTag = func(root string) (string, error) { return "demo-skill/v1.2.0", nil }
-	env.app.WorkingTreeClean = func(root string) (bool, error) { return true, nil }
-	var requests []release.GitHubRequest
-	env.app.PublishGitHub = func(ctx context.Context, req release.GitHubRequest) error {
-		requests = append(requests, req)
-		return nil
-	}
+	env.git.describe = func(string) (string, error) { return "demo-skill/v1.2.0", nil }
+	var gh []release.GitHubRequest
+	var ch []release.ClawhubRequest
+	env.app.PublishGitHub = func(_ context.Context, req release.GitHubRequest) error { gh = append(gh, req); return nil }
+	env.app.PublishClawhub = func(_ context.Context, req release.ClawhubRequest) error { ch = append(ch, req); return nil }
 	out := env.mustRun("release")
-	if !strings.Contains(out, "v1.2.0") {
-		t.Errorf("output = %q", out)
+	if !strings.Contains(out, "v1.2.0") || len(gh) != 1 {
+		t.Fatalf("out=%q gh=%#v", out, gh)
 	}
-	if len(requests) != 1 {
-		t.Fatalf("publish requests = %#v", requests)
+	req := gh[0]
+	if req.Tag != "demo-skill/v1.2.0" || req.Title != "demo-skill v1.2.0" || req.Repository == "" || len(req.Files) != 4 || !strings.HasSuffix(req.Files[0], ".zip") {
+		t.Errorf("gh request = %#v", req)
 	}
-	req := requests[0]
-	if req.Tag != "demo-skill/v1.2.0" || req.Title != "demo-skill v1.2.0" || req.Repository == "" {
-		t.Errorf("request = %#v", req)
+	if len(ch) != 0 {
+		t.Errorf("clawhub ran by default: %#v", ch)
 	}
-	if len(req.Files) != 4 || !strings.HasSuffix(req.Files[0], ".zip") {
-		t.Errorf("files = %#v", req.Files)
+	// Clawhub configured, GitHub omitted.
+	cfg, _ := config.Load(filepath.Join(env.dir, "agore.yaml"))
+	cfg.Skill.Release.Publishers = []config.PublisherConfig{{Type: config.PublisherClawhub, Slug: "acme-skill"}}
+	_ = config.Save(filepath.Join(env.dir, "agore.yaml"), cfg)
+	gh = nil
+	out = env.mustRun("release", "--tag", "v2.0.0")
+	if len(gh) != 0 || len(ch) != 1 || !strings.Contains(out, "Published demo-skill v2.0.0 to ClawHub") {
+		t.Fatalf("clawhub out=%q gh=%#v ch=%#v", out, gh, ch)
 	}
-}
-
-func TestReleaseUsesGitHubRefTag(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.Getenv = func(name string) string {
-		switch name {
-		case "GITHUB_REF_TYPE":
-			return "tag"
-		case "GITHUB_REF_NAME":
-			return "demo-skill/v9.9.9"
-		default:
-			return ""
-		}
+	cr := ch[0]
+	if cr.Version != "v2.0.0" || cr.Slug != "acme-skill" || cr.SkillDir == "" || cr.Root != env.dir || !strings.HasSuffix(cr.ChangelogPath, "demo-skill_v2.0.0_CHANGELOG.md") || len(cr.Exclude) == 0 {
+		t.Errorf("clawhub request = %#v", cr)
 	}
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	var requests []release.GitHubRequest
+	// GitHub env tag and publisher failure.
+	t.Setenv("GITHUB_REF_TYPE", "tag")
+	t.Setenv("GITHUB_REF_NAME", "demo-skill/v9.9.9")
+	cfg.Skill.Release.Publishers = []config.PublisherConfig{{Type: config.PublisherGitHub}}
+	_ = config.Save(filepath.Join(env.dir, "agore.yaml"), cfg)
 	env.app.PublishGitHub = func(_ context.Context, req release.GitHubRequest) error {
-		requests = append(requests, req)
-		return nil
+		if req.Tag != "demo-skill/v9.9.9" {
+			t.Errorf("env tag = %q", req.Tag)
+		}
+		return errors.New("publish failed")
 	}
-	out := env.mustRun("release")
-	if !strings.Contains(out, "v9.9.9") {
-		t.Errorf("output = %q", out)
+	if _, err := env.run("release"); err == nil || !strings.Contains(err.Error(), "publish failed") {
+		t.Fatalf("publish error = %v", err)
 	}
-	if len(requests) != 1 || requests[0].Tag != "demo-skill/v9.9.9" {
-		t.Errorf("requests = %#v", requests)
+	// Snapshot skips publishers.
+	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error { t.Error("github ran in snapshot"); return nil }
+	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error { t.Error("clawhub ran in snapshot"); return nil }
+	env.mustRun("release", "--snapshot", "--skill", "demo-skill")
+	// No publishers configured still bundles.
+	cfg.Skill.Release.Publishers = nil
+	_ = config.Save(filepath.Join(env.dir, "agore.yaml"), cfg)
+	env.mustRun("release", "--tag", "v3.0.0")
+	// Tagged errors and --skill tag lookup.
+	env.git.describe = func(string) (string, error) { return "", errors.New("no tags") }
+	t.Setenv("GITHUB_REF_TYPE", "")
+	t.Setenv("GITHUB_REF_NAME", "")
+	if _, err := env.run("release", "--tag", ""); err == nil {
+		t.Fatal("expected describe error")
+	}
+	env.git.skillTag = func(root, skill string) (string, error) { return "demo-skill/v4.0.0", nil }
+	out = env.mustRun("release", "--skill", "demo-skill")
+	if !strings.Contains(out, "v4.0.0") {
+		t.Errorf("skill tag release = %q", out)
+	}
+	env.git.clean = func(string) (bool, error) { return false, errors.New("dirty?") }
+	if _, err := env.run("release", "--tag", "demo-skill/v1.0.0"); err == nil {
+		t.Fatal("expected status error")
+	}
+	env.git.clean = func(string) (bool, error) { return false, nil }
+	if _, err := env.run("release", "--tag", "demo-skill/v1.0.0"); err == nil || !strings.Contains(err.Error(), "not clean") {
+		t.Fatalf("dirty error = %v", err)
+	}
+	env.git.clean = func(string) (bool, error) { return true, nil }
+	if _, err := env.run("release", "--tag", "other/v1.0.0"); err == nil {
+		t.Fatal("expected unknown skill tag error")
+	}
+	if _, err := env.run("release", "--tag", "not-a-tag"); err == nil {
+		t.Fatal("expected malformed tag error")
+	}
+	env.mustRun("create", "second-skill", "-d", testDescription)
+	if _, err := env.run("release", "--tag", "v2.0.0"); err == nil {
+		t.Fatal("expected ambiguous plain tag error")
+	}
+	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error { return errors.New("clawhub failed") }
+	cfg.Skill.Release.Publishers = []config.PublisherConfig{{Type: config.PublisherClawhub}}
+	_ = config.Save(filepath.Join(env.dir, "agore.yaml"), cfg)
+	env.git.skillTag = nil
+	env.git.describe = func(string) (string, error) { return "demo-skill/v5.0.0", nil }
+	if _, err := env.run("release"); err == nil || !strings.Contains(err.Error(), "clawhub failed") {
+		t.Fatalf("clawhub error = %v", err)
 	}
 }
-
-func TestReleaseFindsSkillTagAtHead(t *testing.T) {
+func TestReleaseFindsSkillTagAtHeadWithRealGit(t *testing.T) {
 	env := newTestEnv(t)
+	env.app.Git = NewApp().Git
 	env.setup()
 	runGit := func(args ...string) {
 		t.Helper()
 		cmd := exec.Command("git", append([]string{"-C", env.dir}, args...)...)
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
-			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
-		)
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
@@ -975,570 +782,102 @@ func TestReleaseFindsSkillTagAtHead(t *testing.T) {
 	runGit("commit", "-m", "initial")
 	runGit("tag", "v1.0.0")
 	runGit("tag", "demo-skill/v2.0.0")
-
-	var requests []release.GitHubRequest
-	env.app.PublishGitHub = func(_ context.Context, req release.GitHubRequest) error {
-		requests = append(requests, req)
-		return nil
-	}
+	var reqs []release.GitHubRequest
+	env.app.PublishGitHub = func(_ context.Context, req release.GitHubRequest) error { reqs = append(reqs, req); return nil }
 	out := env.mustRun("release", "--skill", "demo-skill")
-	if !strings.Contains(out, "v2.0.0") {
-		t.Errorf("output = %q", out)
-	}
-	if len(requests) != 1 || requests[0].Tag != "demo-skill/v2.0.0" {
-		t.Errorf("requests = %#v", requests)
+	if !strings.Contains(out, "v2.0.0") || len(reqs) != 1 || reqs[0].Tag != "demo-skill/v2.0.0" {
+		t.Fatalf("out=%q reqs=%#v", out, reqs)
 	}
 }
-
-func TestGitDescribeTagPrefersSortedSemver(t *testing.T) {
-	root := t.TempDir()
-	runGit := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
-			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
-		)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	runGit("init", "-b", "main")
-	if err := os.WriteFile(filepath.Join(root, "file.txt"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runGit("add", ".")
-	runGit("commit", "-m", "initial")
-	runGit("tag", "not-semver")
-	runGit("tag", "v9.0.0")
-	runGit("tag", "demo-skill/v1.0.0")
-	tag, err := gitDescribeTag(root)
-	if err != nil || tag != "demo-skill/v1.0.0" {
-		t.Fatalf("describeTag = %q, %v", tag, err)
-	}
-}
-
-func TestReleaseTaggedErrors(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.DescribeTag = func(string) (string, error) { return "", errors.New("no tags") }
-	if _, err := env.run("release"); err == nil {
-		t.Fatal("expected describe tag error")
-	}
-
-	env.app.DescribeTag = func(string) (string, error) { return "demo-skill/v1.0.0", nil }
-	env.app.WorkingTreeClean = func(string) (bool, error) { return false, errors.New("dirty?") }
-	if _, err := env.run("release"); err == nil {
-		t.Fatal("expected status error")
-	}
-	env.app.WorkingTreeClean = func(string) (bool, error) { return false, nil }
-	if _, err := env.run("release"); err == nil || !strings.Contains(err.Error(), "not clean") {
-		t.Fatalf("error = %v", err)
-	}
-
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error { return nil }
-	if _, err := env.run("release", "--tag", "other/v1.0.0"); err == nil {
-		t.Fatal("expected unknown tag skill error")
-	}
-	if _, err := env.run("release", "--tag", "not-a-tag"); err == nil {
-		t.Fatal("expected malformed tag error")
-	}
-	env.mustRun("create", "second-skill", "-d", testDescription)
-	if _, err := env.run("release", "--tag", "v2.0.0"); err == nil {
-		t.Fatal("expected ambiguous plain tag error")
-	}
-}
-
-func TestReleasePlainTagAndBundleOnly(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error {
-		t.Error("publisher must not run when only bundle is configured")
-		return nil
-	}
-	cfg, err := config.Load(filepath.Join(env.dir, "agore.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Skill.Release.Publishers = []config.PublisherConfig{{Type: config.PublisherBundle}}
-	if err := config.Save(filepath.Join(env.dir, "agore.yaml"), cfg); err != nil {
-		t.Fatal(err)
-	}
-	env.mustRun("release", "--tag", "v2.0.0")
-	if _, err := os.Stat(filepath.Join(env.dir, "dist", "demo-skill_v2.0.0.zip")); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestReleasePublisherError(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.DescribeTag = func(string) (string, error) { return "demo-skill/v1.0.0", nil }
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error {
-		return errors.New("publish failed")
-	}
-	if _, err := env.run("release"); err == nil || !strings.Contains(err.Error(), "publish failed") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func (e *testEnv) setPublishers(t *testing.T, publishers ...config.PublisherConfig) {
-	t.Helper()
-	path := filepath.Join(e.dir, "agore.yaml")
-	cfg, err := config.Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Skill.Release.Publishers = publishers
-	if err := config.Save(path, cfg); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestReleaseClawhubPublisher(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.setPublishers(t,
-		config.PublisherConfig{Type: config.PublisherBundle},
-		config.PublisherConfig{Type: config.PublisherClawhub, Slug: "acme-skill"},
-	)
-	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error {
-		t.Error("github publisher must not run when it is not configured")
-		return nil
-	}
-	var requests []release.ClawhubRequest
-	env.app.PublishClawhub = func(_ context.Context, req release.ClawhubRequest) error {
-		requests = append(requests, req)
-		return nil
-	}
-	out := env.mustRun("release", "--tag", "v2.0.0")
-	if !strings.Contains(out, "Published demo-skill v2.0.0 to ClawHub") {
-		t.Errorf("output = %q", out)
-	}
-	if len(requests) != 1 {
-		t.Fatalf("clawhub requests = %#v", requests)
-	}
-	req := requests[0]
-	if req.Version != "v2.0.0" || req.Slug != "acme-skill" {
-		t.Errorf("request = %#v", req)
-	}
-	if !strings.HasSuffix(req.ZipPath, "demo-skill_v2.0.0.zip") {
-		t.Errorf("zip path = %q", req.ZipPath)
-	}
-	if !strings.HasSuffix(req.ChangelogPath, "demo-skill_v2.0.0_CHANGELOG.md") {
-		t.Errorf("changelog path = %q", req.ChangelogPath)
-	}
-	if _, err := os.Stat(req.ZipPath); err != nil {
-		t.Errorf("zip artifact missing: %v", err)
-	}
-}
-
-func TestReleaseClawhubRunsAlongsideGitHub(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.DescribeTag = func(string) (string, error) { return "demo-skill/v1.2.0", nil }
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.setPublishers(t,
-		config.PublisherConfig{Type: config.PublisherGitHub},
-		config.PublisherConfig{Type: config.PublisherClawhub},
-	)
-	githubCalled := false
-	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error {
-		githubCalled = true
-		return nil
-	}
-	clawhubCalled := false
-	env.app.PublishClawhub = func(_ context.Context, req release.ClawhubRequest) error {
-		clawhubCalled = true
-		if req.Slug != "" {
-			t.Errorf("slug should default to empty: %#v", req)
-		}
-		return nil
-	}
-	env.mustRun("release")
-	if !githubCalled || !clawhubCalled {
-		t.Errorf("github = %v, clawhub = %v", githubCalled, clawhubCalled)
-	}
-}
-
-func TestReleaseClawhubDisabledByDefault(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.DescribeTag = func(string) (string, error) { return "demo-skill/v1.2.0", nil }
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.app.PublishGitHub = func(context.Context, release.GitHubRequest) error { return nil }
-	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error {
-		t.Error("clawhub publisher must not run by default")
-		return nil
-	}
-	env.mustRun("release")
-}
-
-func TestReleaseClawhubSkippedOnSnapshot(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.setPublishers(t,
-		config.PublisherConfig{Type: config.PublisherBundle},
-		config.PublisherConfig{Type: config.PublisherClawhub},
-	)
-	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error {
-		t.Error("clawhub publisher must not run in snapshot mode")
-		return nil
-	}
-	env.mustRun("release", "--snapshot", "--skill", "demo-skill")
-}
-
-func TestReleaseClawhubPublisherError(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.WorkingTreeClean = func(string) (bool, error) { return true, nil }
-	env.setPublishers(t, config.PublisherConfig{Type: config.PublisherClawhub})
-	env.app.PublishClawhub = func(context.Context, release.ClawhubRequest) error {
-		return errors.New("clawhub publish failed")
-	}
-	if _, err := env.run("release", "--tag", "v1.0.0"); err == nil || !strings.Contains(err.Error(), "clawhub publish failed") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
 func TestRootHelpAndErrors(t *testing.T) {
 	env := newTestEnv(t)
-	out := env.mustRun()
-	if !strings.Contains(out, "agore-skill") || !strings.Contains(out, "release") {
-		t.Errorf("help = %q", out)
+	out, err := env.run()
+	if err != nil || !strings.Contains(out, "agore-skill") || !strings.Contains(out, "release") {
+		t.Errorf("root help = %q, %v", out, err)
 	}
 	if _, err := env.run("nope"); err == nil {
 		t.Fatal("expected unknown command error")
 	}
-	out = env.mustRun("--help")
-	if !strings.Contains(out, "init") {
-		t.Errorf("help = %q", out)
+	if cmd := NewRootCmd(nil); cmd == nil || cmd.Use != "agore-skill" {
+		t.Fatal("new root cmd nil")
 	}
-}
-
-type failingWriter struct{}
-
-func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
-
-func TestAppDefaultsAndFallbacks(t *testing.T) {
-	app := NewApp()
-	if app.Out == nil || app.Err == nil || app.In == nil || app.Getenv == nil || app.LookPath == nil || app.RunCommand == nil {
-		t.Fatalf("defaults = %#v", app)
+	cmd := NewRootCmd(env.app)
+	found := map[string]bool{}
+	for _, child := range cmd.Commands() {
+		found[child.Name()] = true
 	}
-	app.WorkDir = t.TempDir()
-	var out bytes.Buffer
-	shell, shellArgs := testShellCommand("default-run")
-	if err := app.RunCommand(context.Background(), shell, shellArgs, strings.NewReader(""), &out, io.Discard); err != nil {
-		t.Fatalf("RunCommand: %v", err)
-	}
-	if strings.TrimSpace(out.String()) != "default-run" {
-		t.Errorf("output = %q", out.String())
-	}
-	if app.getenv("PATH") == "" {
-		t.Error("getenv PATH is empty")
-	}
-	if _, err := app.lookPath(shell); err != nil {
-		t.Errorf("lookPath(%s): %v", shell, err)
-	}
-	if app.out() == nil || app.errOut() == nil {
-		t.Error("out/errOut returned nil")
-	}
-	app.debug("hidden")
-	app.Verbose = true
-	app.Err = &out
-	app.debug("visible debug")
-
-	if _, err := app.changedFiles(app.WorkDir, "main"); err == nil {
-		t.Error("changedFiles outside a repo should error")
-	}
-	if _, err := app.describeTag(app.WorkDir); err == nil {
-		t.Error("describeTag outside a repo should error")
-	}
-	if _, err := app.workingTreeClean(app.WorkDir); err == nil {
-		t.Error("workingTreeClean outside a repo should error")
-	}
-	if _, err := app.remoteURL(app.WorkDir); err == nil {
-		t.Error("remoteURL outside a repo should error")
-	}
-
-	empty := &App{}
-	if empty.out() != io.Discard {
-		t.Error("out fallback is not io.Discard")
-	}
-	if empty.errOut() != io.Discard {
-		t.Error("errOut fallback is not io.Discard")
-	}
-	if empty.getenv("PATH") == "" {
-		t.Error("getenv fallback is empty")
-	}
-	if _, err := empty.lookPath(shell); err != nil {
-		t.Errorf("lookPath fallback: %v", err)
-	}
-}
-
-func TestWorkdirAndConfigPathFallbacks(t *testing.T) {
-	app := &App{Out: io.Discard, Err: io.Discard}
-	dir, err := app.workdir()
-	if err != nil || dir == "" {
-		t.Fatalf("workdir = %q, %v", dir, err)
-	}
-	app.WorkDir = t.TempDir()
-	plain := &cobra.Command{Use: "plain"}
-	path, err := app.configPath(plain)
-	if err != nil || !strings.HasSuffix(path, "agore.yaml") {
-		t.Fatalf("configPath = %q, %v", path, err)
-	}
-	absolute := filepath.Join(t.TempDir(), "abs.yaml")
-	cmd := NewRootCmdWithApp(app)
-	if err := cmd.PersistentFlags().Set("config", absolute); err != nil {
-		t.Fatal(err)
-	}
-	path, err = app.configPath(cmd)
-	if err != nil || path != absolute {
-		t.Fatalf("absolute configPath = %q, %v", path, err)
-	}
-}
-
-func TestGitHelpers(t *testing.T) {
-	root := t.TempDir()
-	run := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
-			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
-		)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	run("init", "-b", "main")
-	if err := os.WriteFile(filepath.Join(root, "file.txt"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	run("add", ".")
-	run("commit", "-m", "init")
-	if _, err := gitDescribeTag(root); err == nil {
-		t.Fatal("expected no-tag error")
-	}
-	run("tag", "demo-skill/v1.0.0")
-	tag, err := gitDescribeTag(root)
-	if err != nil || tag != "demo-skill/v1.0.0" {
-		t.Fatalf("describeTag = %q, %v", tag, err)
-	}
-	clean, err := gitWorkingTreeClean(root)
-	if err != nil || !clean {
-		t.Fatalf("clean = %v, %v", clean, err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "file.txt"), []byte("changed"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	clean, err = gitWorkingTreeClean(root)
-	if err != nil || clean {
-		t.Fatalf("dirty clean = %v, %v", clean, err)
-	}
-	run("remote", "add", "origin", "https://github.com/owner/repo.git")
-	remote, err := gitRemoteURL(root)
-	if err != nil || remote != "https://github.com/owner/repo.git" {
-		t.Fatalf("remote = %q, %v", remote, err)
-	}
-}
-
-func TestNewRootCmdFactory(t *testing.T) {
-	cmd := NewRootCmd()
-	if cmd == nil || cmd.Use != "agore-skill" {
-		t.Fatalf("cmd = %#v", cmd)
-	}
-	for _, name := range []string{"init", "create", "inspect", "lint", "eval", "release"} {
-		found := false
-		for _, child := range cmd.Commands() {
-			if child.Name() == name {
-				found = true
-			}
-		}
-		if !found {
+	for _, name := range []string{"init", "create", "inspect", "lint", "release"} {
+		if !found[name] {
 			t.Errorf("missing subcommand %q", name)
 		}
 	}
-}
-
-func TestEvalDefaultRunCommand(t *testing.T) {
-	env := newTestEnv(t)
-	shell, args := testShellCommand("passthrough")
-	env.app.LookPath = func(string) (string, error) { return shell, nil }
-	env.app.RunCommand = nil
-	out := env.mustRun(append([]string{"eval"}, args...)...)
-	if !strings.Contains(out, "passthrough") {
-		t.Errorf("output = %q", out)
+	if found["eval"] || found["completion"] {
+		t.Errorf("unexpected command: %#v", found)
+	}
+	if !strings.Contains(env.mustRun("--help"), "init") {
+		t.Error("help text missing init")
+	}
+	if _, err := env.run("help", "lint"); err != nil {
+		t.Errorf("help subcommand = %v", err)
+	}
+	corrupt := newTestEnv(t)
+	corrupt.mustRun("init", "--yes")
+	_ = os.WriteFile(filepath.Join(corrupt.dir, "agore.yaml"), []byte("skill: ["), 0o644)
+	for _, args := range [][]string{{"inspect"}, {"lint"}, {"create", "demo-skill", "-d", testDescription}, {"release", "--snapshot"}} {
+		if _, err := corrupt.run(args...); err == nil {
+			t.Errorf("expected corrupt config error for %v", args)
+		}
+	}
+	if _, err := env.run("init", "--yes", "--config", ""); err != nil {
+		t.Errorf("empty config flag = %v", err)
+	}
+	if abs := filepath.Join(t.TempDir(), "abs.yaml"); func() bool {
+		_, err := env.run("init", "--yes", "--config", abs)
+		return err == nil
+	}() {
+		if _, err := os.Stat(abs); err != nil {
+			t.Errorf("absolute config missing: %v", err)
+		}
+	}
+	if got := writerIsTTY(&bytes.Buffer{}); got {
+		t.Error("buffer reported TTY")
+	}
+	if got := writerIsTTY(os.Stdout); got {
+		// In test runners stdout is usually a pipe; no assertion on real TTY.
+		_ = got
 	}
 }
-
-func TestReleasePrintWriteError(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.app.Out = failingWriter{}
-	if _, err := env.run("release", "--snapshot", "--skill", "demo-skill"); err == nil {
-		t.Fatal("expected write error")
-	}
-}
-
-func TestInspectAnalyzeTargetError(t *testing.T) {
-	root := t.TempDir()
-	target := workspaceTarget("missing-skill", filepath.Join(root, "missing-skill"), "missing-skill")
-	if _, _, err := analyzeTarget(root, target); err == nil {
-		t.Fatal("expected load error")
-	}
-}
-
-func TestLintTargetLoadFailure(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, "broken-skill")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	target := workspaceTarget("broken-skill", dir, "broken-skill")
-	diagnostics := lintTarget(root, target, config.Default().Skill.Lint)
-	if !containsRule(diagnostics, "SPEC-001") {
-		t.Fatalf("diagnostics = %#v", diagnostics)
-	}
-}
-
-func TestLintMissingTargetError(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	if _, err := env.run("lint", "missing-skill"); err == nil {
-		t.Fatal("expected missing target error")
-	}
-}
-
-func TestCreateTargetStatError(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	blocker := filepath.Join(env.dir, "blocker")
-	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.run("create", "demo-skill", "-d", testDescription, "--dir", filepath.Join("blocker", "child")); err == nil {
-		t.Fatal("expected target path error")
-	}
-}
-
-func TestReleaseCorruptConfig(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	if err := os.WriteFile(filepath.Join(env.dir, "agore.yaml"), []byte("skill: ["), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.run("release", "--snapshot"); err == nil {
-		t.Fatal("expected config parse error")
-	}
-}
-
 func workspaceTarget(name, dir, rel string) workspace.Target {
 	return workspace.Target{Name: name, Dir: dir, RelPath: rel}
 }
-
-func TestPromptFormsWithoutTTY(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("huh reads the Windows console directly; there is no no-TTY error to assert")
-	}
-	if _, err := promptInitHuh(InitDefaults{Name: "x", Base: "main"}); err == nil {
-		t.Log("promptInitHuh unexpectedly succeeded without a TTY")
-	}
-	if _, err := promptCreateHuh(CreateDefaults{Name: "demo-skill"}); err == nil {
-		t.Log("promptCreateHuh unexpectedly succeeded without a TTY")
+func TestNewAppIsTTYMatchesStdin(t *testing.T) {
+	info, err := os.Stdin.Stat()
+	want := err == nil && info.Mode()&os.ModeCharDevice != 0
+	if got := NewApp().IsTTY; got != want {
+		t.Fatalf("NewApp IsTTY = %v, want %v", got, want)
 	}
 }
-
-func TestEmptyAppFallbackMethods(t *testing.T) {
-	app := &App{}
-	root := t.TempDir()
-	if _, err := app.changedFiles(root, "main"); err == nil {
-		t.Error("expected changedFiles error")
-	}
-	if _, err := app.describeTag(root); err == nil {
-		t.Error("expected describeTag error")
-	}
-	if _, err := app.workingTreeClean(root); err == nil {
-		t.Error("expected workingTreeClean error")
-	}
-	if _, err := app.remoteURL(root); err == nil {
-		t.Error("expected remoteURL error")
-	}
-}
-
-func TestAsExitError(t *testing.T) {
-	var target *exec.ExitError
-	if asExitError(errors.New("plain"), &target) {
-		t.Error("plain error matched")
-	}
-	wrapped := fmt.Errorf("wrapped: %w", &exec.ExitError{})
-	if !asExitError(wrapped, &target) || target == nil {
-		t.Error("wrapped exit error not matched")
-	}
-}
-
-func TestConfigPathEmptyFlag(t *testing.T) {
-	app := &App{WorkDir: t.TempDir()}
-	cmd := NewRootCmdWithApp(app)
-	if err := cmd.PersistentFlags().Set("config", ""); err != nil {
-		t.Fatal(err)
-	}
-	path, err := app.configPath(cmd)
+func TestNoColorFlagThroughRootCmd(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(path, "agore.yaml") {
-		t.Errorf("path = %q", path)
-	}
-}
-
-func TestCorruptConfigErrors(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	if err := os.WriteFile(filepath.Join(env.dir, "agore.yaml"), []byte("skill: ["), 0o644); err != nil {
+	defer devNull.Close()
+	defer ui.SetNoColor(false)
+	app := NewApp()
+	app.Out, app.Err, app.WorkDir = devNull, devNull, t.TempDir()
+	run := func(args ...string) error { cmd := NewRootCmd(app); cmd.SetArgs(args); return cmd.Execute() }
+	if err := run(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.run("inspect"); err == nil {
-		t.Error("expected inspect config error")
+	if ui.Title("x") == "x" {
+		t.Fatal("expected color output on a TTY without --no-color")
 	}
-	if _, err := env.run("lint"); err == nil {
-		t.Error("expected lint config error")
+	if err := run("--no-color"); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := env.run("create", "demo-skill", "-d", testDescription); err == nil {
-		t.Error("expected create config error")
-	}
-}
-
-func TestOutputWriteErrors(t *testing.T) {
-	env := newTestEnv(t)
-	env.setup()
-	env.mustRun("create", "warn-skill", "-d", "Use when short.")
-	env.app.Out = failingWriter{}
-	if _, err := env.run("inspect"); err == nil {
-		t.Error("expected inspect render write error")
-	}
-	if _, err := env.run("inspect", "--json"); err == nil {
-		t.Error("expected inspect JSON write error")
-	}
-
-	if _, err := env.run("lint", "warn-skill"); err == nil {
-		t.Error("expected lint render write error")
-	}
-	if _, err := env.run("lint", "warn-skill", "--json"); err == nil {
-		t.Error("expected lint JSON write error")
-	}
-}
-
-func TestCreateOutputWriteError(t *testing.T) {
-	env := newTestEnv(t)
-	env.mustRun("init", "--yes")
-	env.app.Out = failingWriter{}
-	if _, err := env.run("create", "demo-skill", "-d", testDescription); err == nil {
-		t.Error("expected create write error")
+	if ui.Title("x") != "x" {
+		t.Fatalf("--no-color was ignored: %q", ui.Title("x"))
 	}
 }

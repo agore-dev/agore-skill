@@ -94,15 +94,13 @@ skill:
       body_max_lines: 300
   release:
     publishers:
-      - type: bundle
       - type: github
 ```
 
 Notice that `project.name` was filled from the directory name (`demo-repo`)
 and `repository` stayed empty because the repository has no `origin` remote
 yet. Defaults like the budgets match the zero-config defaults, so you could
-delete this file and most commands would still work — only `release` requires
-it.
+delete this file and most commands would still work — only a tagged, non-snapshot `release` requires it; `release --snapshot` works with defaults.
 
 `init` also set up the rest of the lifecycle, silently:
 

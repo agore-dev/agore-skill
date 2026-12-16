@@ -6,51 +6,34 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
-// GitHubRequest is a release to publish.
+// GitHubRequest is part of the public package API.
 type GitHubRequest struct {
-	Repository string
-	Tag        string
-	Title      string
-	NotesFile  string
-	Files      []string
+	Repository, Tag, Title, NotesFile string
+	Files                             []string
 }
-
-// GitHubPublisher uploads a release through the GitHub REST API with a
-// bearer token. The HTTP boundary is injectable for tests.
+// GitHubPublisher is part of the public package API.
 type GitHubPublisher struct {
 	Client  *http.Client
 	APIBase string
 	Token   string
-	Stdout  io.Writer
-	Stderr  io.Writer
 }
 
-// NewGitHubPublisher returns a publisher configured for real use.
-func NewGitHubPublisher(token string, stdout, stderr io.Writer) *GitHubPublisher {
-	return &GitHubPublisher{
-		Client:  http.DefaultClient,
-		APIBase: "https://api.github.com",
-		Token:   token,
-		Stdout:  stdout,
-		Stderr:  stderr,
-	}
+// NewGitHubPublisher is part of the public package API.
+func NewGitHubPublisher(token string) *GitHubPublisher {
+	return &GitHubPublisher{Client: http.DefaultClient, APIBase: "https://api.github.com", Token: token}
 }
-
-// Publish creates the GitHub release and uploads every file.
+// Publish is part of the public package API.
 func (p *GitHubPublisher) Publish(ctx context.Context, req GitHubRequest) error {
-	if strings.TrimSpace(req.Repository) == "" {
-		return fmt.Errorf("github publisher: repository is required")
-	}
-	if req.Tag == "" {
-		return fmt.Errorf("github publisher: tag is required")
+	if strings.TrimSpace(req.Repository) == "" || req.Tag == "" {
+		return fmt.Errorf("github publisher: repository and tag are required")
 	}
 	if strings.TrimSpace(p.Token) == "" {
 		return fmt.Errorf("github publisher: GITHUB_TOKEN is not set")
@@ -68,24 +51,20 @@ func (p *GitHubPublisher) publishREST(ctx context.Context, req GitHubRequest) er
 	if err != nil {
 		return fmt.Errorf("read release notes %s: %w", req.NotesFile, err)
 	}
-	payload := map[string]any{
-		"tag_name": req.Tag,
-		"name":     req.Title,
-		"body":     string(notes),
-	}
-	body, err := json.Marshal(payload)
+	body, err := json.Marshal(map[string]any{"tag_name": req.Tag, "name": req.Title, "body": string(notes)})
 	if err != nil {
-		return fmt.Errorf("encode release request: %w", err)
+		return err
 	}
 	base := strings.TrimRight(p.APIBase, "/")
-	releaseURL := fmt.Sprintf("%s/repos/%s/releases", base, req.Repository)
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, releaseURL, bytes.NewReader(body))
+	if base == "" {
+		base = "https://api.github.com"
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/repos/%s/releases", base, req.Repository), bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("create release request: %w", err)
+		return err
 	}
 	p.setHeaders(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
-
 	client := p.Client
 	if client == nil {
 		client = http.DefaultClient
@@ -101,7 +80,7 @@ func (p *GitHubPublisher) publishREST(ctx context.Context, req GitHubRequest) er
 	}
 	var created releaseResponse
 	if err := json.Unmarshal(responseBody, &created); err != nil {
-		return fmt.Errorf("decode GitHub release response: %w", err)
+		return err
 	}
 	for _, file := range req.Files {
 		if err := p.uploadAsset(ctx, client, created.UploadURL, file); err != nil {
@@ -110,7 +89,6 @@ func (p *GitHubPublisher) publishREST(ctx context.Context, req GitHubRequest) er
 	}
 	return nil
 }
-
 func (p *GitHubPublisher) uploadAsset(ctx context.Context, client *http.Client, uploadURL, file string) error {
 	if uploadURL == "" {
 		return fmt.Errorf("upload asset %s: empty upload_url", file)
@@ -118,37 +96,31 @@ func (p *GitHubPublisher) uploadAsset(ctx context.Context, client *http.Client, 
 	if idx := strings.IndexByte(uploadURL, '{'); idx >= 0 {
 		uploadURL = uploadURL[:idx]
 	}
-	separator := "?"
+	sep := "?"
 	if strings.Contains(uploadURL, "?") {
-		separator = "&"
+		sep = "&"
 	}
-	uploadURL += separator + "name=" + url.QueryEscape(filepath.Base(file))
-
+	uploadURL += sep + "name=" + url.QueryEscape(filepath.Base(file))
 	f, err := os.Open(file)
 	if err != nil {
-		return fmt.Errorf("open asset %s: %w", file, err)
+		return err
 	}
 	defer func() { _ = f.Close() }()
-
-	var buf bytes.Buffer
-	writer := multipart.NewWriter(&buf)
-	part, err := writer.CreateFormFile("file", filepath.Base(file))
+	info, err := f.Stat()
 	if err != nil {
-		return fmt.Errorf("encode asset %s: %w", file, err)
+		return err
 	}
-	if _, err := io.Copy(part, f); err != nil {
-		return fmt.Errorf("encode asset %s: %w", file, err)
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("upload asset %s: not a regular file", file)
 	}
-	if err := writer.Close(); err != nil {
-		return fmt.Errorf("encode asset %s: %w", file, err)
-	}
-
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, &buf)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, f)
 	if err != nil {
-		return fmt.Errorf("create asset request %s: %w", file, err)
+		return err
 	}
 	p.setHeaders(httpReq)
-	httpReq.Header.Set("Content-Type", writer.FormDataContentType())
+	httpReq.ContentLength = info.Size()
+	httpReq.Header.Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	httpReq.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return fmt.Errorf("upload asset %s: %w", file, err)
@@ -160,7 +132,6 @@ func (p *GitHubPublisher) uploadAsset(ctx context.Context, client *http.Client, 
 	}
 	return nil
 }
-
 func (p *GitHubPublisher) setHeaders(req *http.Request) {
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Accept", "application/vnd.github+json")

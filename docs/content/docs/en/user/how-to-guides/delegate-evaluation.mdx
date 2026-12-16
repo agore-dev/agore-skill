@@ -1,57 +1,39 @@
 ---
-title: How to delegate evaluation
-description: Use the eval passthrough and understand what happens when the evaluation engine is absent.
+title: How to evaluate skills with agore-eval
+description: Install the separate agore-eval CLI and run evaluation outside agore-skill.
 ---
 
-You want to evaluate a skill's behavior — and you need to know exactly what
-`agore-skill eval` does and does not do.
+You want to evaluate a skill's behavior. Evaluation is not a command of
+`agore-skill`: the producer CLI exposes only `init`, `create`, `inspect`,
+`lint` and `release`. Use the standalone
+[`agore-eval`](https://github.com/agore-dev/agore-eval) CLI instead.
 
-## The passthrough
+## Install and run agore-eval separately
 
-`eval` is deliberately thin. It looks for a binary named `agore-eval` on your
-`PATH` and, when found, hands over the entire invocation with all arguments
-and streams intact:
+Install `agore-eval` from its own repository or release artifacts, then call
+it directly:
 
 ```bash
-agore-skill eval run --skill demo-skill --dataset evals/basic.yaml
+agore-eval --help
+agore-eval eval evaluation.yaml
 ```
 
-Here `run --skill demo-skill --dataset evals/basic.yaml` — everything after
-`eval` — is passed verbatim to `agore-eval` as its arguments. The child
-process inherits stdin, stdout and stderr, so interactive evaluation works
-and you see the engine's output unmodified.
+There is no `agore-skill eval` passthrough, so no command-line flags are
+intercepted or rewritten by `agore-skill`. `agore-eval` owns its own flags,
+datasets, store and exit codes.
 
-Two facts about the contract:
+## Keep evaluation outside the skill lifecycle
 
-- **Flag parsing is disabled** on `eval` itself. Arguments are never
-  interpreted by `agore-skill`, so the engine's own flags (including things
-  like `--json`) reach it untouched.
-- If `agore-eval` itself exits non-zero, `agore-skill eval` fails with
-  `agore-eval failed: ...` and returns that failure to the shell.
-
-## When the engine is not installed
-
-`agore-eval` is a separate distribution. Without it, `eval` prints one line
-and exits `0`:
-
-<Terminal title="agore-skill eval" tone="muted">
-  <TerminalLine type="output" tone="muted">agore-eval binary not found in PATH. The evaluation engine is distributed separately and will be linked in a future release.</TerminalLine>
-</Terminal>
-
-Note the exit code: **zero**. A missing engine is reported as guidance, not
-as a failure — so a script that always runs `eval` will not break in
-environments where evaluation was never set up. If you want the CI to *fail*
-when evaluation is genuinely expected, make the engine's presence explicit
-yourself, for example with `command -v agore-eval`.
-
-## Installing the engine
-
-The evaluation engine ships separately from this CLI. Keep the two versions
-decoupled: upgrading `agore-skill` never changes evaluation behavior, and
-vice versa.
+`agore-skill` handles production-side concerns — scaffolding, context
+footprint, deterministic lint, safe `lint --fix` repairs, tagging and
+bundling/publishing. Evaluation is a third concern with its own cadence, so
+`agore-skill init` no longer injects an evaluation step into its generated
+GitHub Actions workflow. If your repository wants evaluation gates, add a
+separate workflow step that installs and runs `agore-eval` explicitly.
 
 ## Related
 
-- The command contract in full: [eval reference](../reference/eval.mdx)
-- Why evaluation is a separate binary:
-  [Architecture and package layout](../explanation/architecture.mdx)
+- The standalone CLI: [agore-eval](https://github.com/agore-dev/agore-eval)
+- Why evaluation is separate:
+  [Production-side vs consumption-side](../explanation/production-consumption-boundary.mdx)
+- Command surface of this CLI: [CLI overview](../reference/cli.mdx)

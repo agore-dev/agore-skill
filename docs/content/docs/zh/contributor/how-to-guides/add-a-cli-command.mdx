@@ -1,13 +1,12 @@
 ---
 title: 如何添加一条 CLI 命令
-description: 把新的 cobra 命令接入 App 注入的命令树，同时不破坏六命令契约。
+description: 把新的 cobra 命令接入 App 注入的命令树，同时不破坏五命令契约。
 ---
 
-你想扩展命令面。请谨慎：CLI 在规格上定义为**恰好六个项目命令**
-（`init`、`create`、`inspect`、`lint`、`eval`、`release`），该命令面
-作为产品契约写入了文档（`--help` 额外列出的 fang 辅助命令
-`completion` 与 `help` 不属于该契约）。新增命令首先是产品决策，本页
-展示的是决策达成之后的机械化路径。
+你想扩展命令面。请谨慎：CLI 在规格上定义为**恰好五个顶层命令**
+（`init`、`create`、`inspect`、`lint`、`release`），该命令面作为产品契约
+写入了文档（该契约不包含 `eval` 或 `completion`）。新增命令首先是产品决策，
+本页展示的是决策达成之后的机械化路径。
 
 ## 理解结构
 
@@ -20,9 +19,9 @@ git 查询、`PATH` 搜索、TTY 提示、GitHub 发布，都是 `App` 上的一
 
 1. 参照现有文件，创建 `internal/cli/<name>.go`，包含一个接受 `*App` 并
    返回 `*cobra.Command` 的构建函数。
-2. 在 `root.go` 的 `NewRootCmdWithApp` 中注册它。
+2. 在 `root.go` 的 `NewRootCmd` 中注册它。
 3. 任何有副作用的操作都使用 `App` 辅助方法（`app.workdir()`、
-   `app.configPath(cmd)`、`app.lookPath`……），绝不直接使用 `os.Getenv`
+   `app.configPath(cmd)`……），绝不直接使用 `os.Getenv`
    或 `exec.Command`。
 4. 错误：直接返回，入口点会把任何返回的错误映射为退出码 `1`，并通过
    `charmbracelet/fang` 显示 `ERROR` 横幅。
@@ -31,7 +30,7 @@ git 查询、`PATH` 搜索、TTY 提示、GitHub 发布，都是 `App` 上的一
 ## 测试命令
 
 `internal/cli/cli_test.go` 用假实现构建一个 `App`（捕获的 writer、假的
-`RunCommand`、假的 git 辅助方法、无 TTY），并端到端驱动各命令。添加：
+`GitOps` 假依赖、无 TTY），并端到端驱动各命令。添加：
 
 - 一个正常路径用例，
 - 每个错误用例及其精确消息，
@@ -45,7 +44,7 @@ mise run test
 
 - 把命令加入 [CLI 概览](../../user/reference/cli.mdx)，并为它提供自己的
   参考页（`docs/content/docs/en/user/reference/` 及 zh 镜像）。
-- 落地页的“Six commands, one lifecycle”bento 和命令概览位于
+- 落地页的五命令生命周期概览 和命令概览位于
   `docs/app/[lang]/(home)/page.tsx`。
 - `root.go` 中 CLI 的 `Long` 描述就是文档中引用的横幅文本。
 

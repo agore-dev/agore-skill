@@ -78,7 +78,7 @@ SemVer 严格执行：`vMAJOR.MINOR.PATCH`，可选预发布（`-beta.1`）与�
 
 ## 排除 glob
 
-模式来自 `skill.exclude`（默认 `evals/**`、`tests/**`、`**/*_test.*`），与 Skill 相对的正斜杠路径匹配。旧版 `skill.release.exclude` 键仍然有效，当 `skill.exclude` 不存在时其值被提升为 `skill.exclude`，两者同时设置时同时生效（合并）。glob 方言：
+模式来自 `skill.exclude`（默认 `evals/**`、`tests/**`、`**/*_test.*`），与 Skill 相对的正斜杠路径匹配。pre-1.0 的 `skill.release.exclude` 兼容键已移除。glob 方言：
 
 | 模式    | 匹配                                                            |
 | ------- | ---------------------------------------------------------------- |

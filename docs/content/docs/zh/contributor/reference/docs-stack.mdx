@@ -33,7 +33,7 @@ mise run docs:build         # same build via mise
 | `docs/lib/i18n.ts`                       | 语言区域列表、`parser: 'dir'`、`hideLocale: 'never'`                           |
 | `docs/lib/layout.shared.tsx`             | `baseOptions(locale)` 与全局 UI 翻译字符串                   |
 | `docs/lib/shared.ts`                     | 应用名称、git 配置、安装命令、OG 图片 URL 辅助函数                    |
-| `docs/app/(entry)/`                      | `/` 处的语言选择页                                                   |
+| `docs/public/_redirects`                 | 把 `/` 重定向到 `/en`（`public/index.html` 与之同步）                  |
 | `docs/app/[lang]/layout.tsx`             | 根布局：`html lang`、带 i18n provider 的 `RootProvider`               |
 | `docs/app/[lang]/(home)/`                | 落地页                                                              |
 | `docs/app/[lang]/docs/`                  | 文档布局（侧边栏 + 标签页）与 `[[...slug]]` 兜底页面          |

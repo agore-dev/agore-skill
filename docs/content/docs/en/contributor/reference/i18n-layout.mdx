@@ -31,10 +31,9 @@ export const i18n = defineI18n({
 ```
 
 - **`hideLocale: 'never'`** — both locales are always explicit: `/en/…`,
-  `/zh/…`. There is no hidden default locale and no redirect; the root `/`
-  is a styled language chooser page (`docs/app/(entry)/page.tsx`) that
-  links to `/en` and `/zh` with `hreflang` metadata. Because no prefix-less
-  requests are rewritten, no i18n middleware is needed.
+  `/zh/…`. There is no hidden default locale; the root `/` redirects to
+  `/en` through `public/_redirects` and `public/index.html`. Because no
+  prefix-less requests are rewritten, no i18n middleware is needed.
 - **`parser: 'dir'`** — content is grouped by language folders
   (`content/docs/en/…`, `content/docs/zh/…`) instead of filename suffixes.
 

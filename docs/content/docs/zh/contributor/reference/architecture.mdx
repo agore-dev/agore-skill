@@ -19,12 +19,12 @@ description: 仓库的包地图以及 CLI 的数据流。
 
 ## 入口文件
 
-`cmd/agore-skill/main.go` 是唯一的 `main` 包。它将一个 `App`（进程的依赖面）装配进 cobra 命令树，并交给 `charmbracelet/fang` 执行和渲染样式。任何返回的错误都会成为退出码 `1`，否则为 `0`。`main_test.go` 覆盖这段装配逻辑。
+`cmd/agore-skill/main.go` 是唯一的 `main` 包。它将精简的 `App` 依赖面装配进 cobra 命令树，并交给 `github.com/charmbracelet/fang` 执行和渲染样式；终端组件统一使用 Charm v2（`charm.land/lipgloss/v2`、`bubbles/v2`、`huh/v2`）。任何返回的错误都会成为退出码 `1`，否则为 `0`。`main_test.go` 覆盖这段装配逻辑。
 
 ## 包地图
 
 <FileTree title="internal">
-  <FileTree.Folder name="cli" note="六条 cobra 命令 + App 依赖面" />
+  <FileTree.Folder name="cli" note="五条 cobra 命令 + App 依赖面" />
   <FileTree.Folder name="config" note="agore.yaml 模型、默认值、加载器与校验" />
   <FileTree.Folder name="workspace" note="Skill 发现与 git 变更过滤" />
   <FileTree.Folder name="skill" note="SKILL.md 解析器 + 内嵌的脚手架模板" />
@@ -68,8 +68,8 @@ flowchart TD
 1. **命令分发**（`cli/root.go`），cobra 解析旗标
    （`--config`、`--verbose`、`--changed`、目标）。
 2. **配置加载**（`config`），`agore.yaml` 或内置默认值，
-   未知的顶层子域会被容忍。排除列表来自 `skill.exclude`（旧字段
-   `skill.release.exclude` 的值会在加载时被提级，两者同时设置时会被合并）。
+   未知的顶层子域会被容忍。排除列表来自 `skill.exclude`；pre-1.0 的
+   `skill.release.exclude` 兼容字段已移除。
 3. **发现**（`workspace`），配置的路径模式展开为直接包含
    `SKILL.md` 的目录，根 Skill 排在最前。随后 `--changed` 经
    `App.ChangedFiles` 过滤：它把 `git diff --name-only <base>...HEAD`
@@ -104,7 +104,7 @@ Tag（`--tag`，然后 `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`，然后指向
 - **确定性**：相同输入，相同输出：排序的发现、固定时间戳的
   归档、纯函数的 Token 估算器。
 - **离线优先**：除真实发布中的 GitHub 发布器外不访问网络。
-- **SKILL.md 是只读的**：没有任何代码路径会写入 Skill 目录。
+- **release 绝不改写 SKILL.md**：只有显式启用的 `lint --fix` 会原子写入 Skill 文件，并在写盘前校验结果。
 - **注入**：每个副作用都是一个 `App` 字段，测试中用 fake 替换
   （参见[可测试性与注入](../explanation/testability-and-injection.mdx)）。
 

@@ -23,8 +23,9 @@ agore-skill lint --strict --changed
 
 If you ran `agore-skill init`, you already have this gate as
 `.github/workflows/agore-skill.yml`: its `verify` job runs `inspect --changed`,
-`lint --changed --strict` and `eval` on pull requests and pushes to `main`,
-and its `release` job publishes on `v*` tag pushes. The full file and the
+`inspect --changed` and `lint --changed --strict` on pull requests (full
+`inspect` + `lint --strict` on pushes to the base branch), and its `release`
+job publishes on `v*` tag pushes. The workflow has no `eval` step. The full file and the
 `--no-ci`/`--force` options around it are in the
 [init reference](../reference/init.mdx).
 

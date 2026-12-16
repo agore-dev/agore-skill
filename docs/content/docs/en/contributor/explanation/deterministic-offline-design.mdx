@@ -43,10 +43,10 @@ extensible plugin engine. Extensibility was traded for the guarantee that
 
 ## The seam where the network appears
 
-Exactly one path touches the network: the GitHub publisher in a real,
-non-snapshot release. It is isolated behind the `App.PublishGitHub`
-injection point, which is why it is also the one place tests use a fake
-instead of the real transport.
+Only the configured remote publishers (GitHub and opt-in ClawHub) in a real,
+non-snapshot release touch the network. They are isolated behind the
+`App.PublishGitHub` / `App.PublishClawhub` callbacks and tested with local
+HTTP stubs and fake transports.
 
 ## Related
 

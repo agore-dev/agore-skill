@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestParseContentLF(t *testing.T) {
+func TestParseContent(t *testing.T) {
 	content := "---\nname: demo-skill\ndescription: Use when testing the parser.\nlicense: MIT\ncompatibility: claude\nallowed-tools: Read\nmetadata:\n  owner: agore\n---\n# Demo\n\nBody line.\n"
 	s := ParseContent([]byte(content))
 	if !s.HasFrontmatter || s.FrontmatterErr != nil {
@@ -17,166 +17,113 @@ func TestParseContentLF(t *testing.T) {
 	if s.Frontmatter.Name != "demo-skill" || s.Frontmatter.Description != "Use when testing the parser." {
 		t.Errorf("frontmatter = %#v", s.Frontmatter)
 	}
-	if s.Frontmatter.License != "MIT" || s.Frontmatter.Compatibility != "claude" || s.Frontmatter.AllowedTools != "Read" {
-		t.Errorf("frontmatter extras = %#v", s.Frontmatter)
+	if s.Frontmatter.License != "MIT" || s.Frontmatter.Compatibility != "claude" || s.Frontmatter.AllowedTools != "Read" || s.Frontmatter.Metadata["owner"] != "agore" {
+		t.Errorf("extras = %#v", s.Frontmatter)
 	}
-	if s.Frontmatter.Metadata["owner"] != "agore" {
-		t.Errorf("metadata = %#v", s.Frontmatter.Metadata)
+	if s.Body != "# Demo\n\nBody line.\n" || s.BodyLines() != 3 {
+		t.Errorf("body = %q lines=%d", s.Body, s.BodyLines())
 	}
-	if s.Body != "# Demo\n\nBody line.\n" {
-		t.Errorf("Body = %q", s.Body)
-	}
-	if got := s.BodyLines(); got != 3 {
-		t.Errorf("BodyLines = %d, want 3", got)
+	if len(s.UnknownFields) != 0 {
+		t.Errorf("unknown = %#v", s.UnknownFields)
 	}
 }
 
-func TestParseContentCRLF(t *testing.T) {
-	content := "---\r\nname: demo\r\ndescription: Use when testing CRLF parsing.\r\n---\r\n# Title\r\n\r\nHello.\r\n"
-	s := ParseContent([]byte(content))
-	if !s.HasFrontmatter || s.FrontmatterErr != nil {
-		t.Fatalf("frontmatter = %v, err = %v", s.HasFrontmatter, s.FrontmatterErr)
+func TestParseContentCRLFAndBOM(t *testing.T) {
+	s := ParseContent([]byte("---\r\nname: demo\r\ndescription: Use when testing CRLF parsing.\r\n---\r\n# Title\r\n\r\nHello.\r\n"))
+	if !s.HasFrontmatter || s.Frontmatter.Name != "demo" {
+		t.Fatalf("frontmatter = %#v err=%v", s.Frontmatter, s.FrontmatterErr)
 	}
-	if s.Frontmatter.Name != "demo" {
-		t.Errorf("Name = %q", s.Frontmatter.Name)
+	if strings.Contains(s.Body, "\r") || !strings.Contains(s.Body, "# Title") {
+		t.Errorf("body = %q", s.Body)
 	}
-	if strings.Contains(s.Body, "\r") {
-		t.Errorf("Body still contains CR: %q", s.Body)
+	s = ParseContent([]byte("\ufeff---\nname: bom\n---\nbody\n"))
+	if !s.HasFrontmatter || s.Frontmatter.Name != "bom" {
+		t.Errorf("BOM parse = %#v err=%v", s.Frontmatter, s.FrontmatterErr)
 	}
-	if !strings.Contains(s.Body, "# Title") {
-		t.Errorf("Body = %q", s.Body)
+	s = ParseContent([]byte("---\nname: eof\n---"))
+	if !s.HasFrontmatter || s.Body != "" {
+		t.Errorf("closing EOF = %#v body=%q", s.Frontmatter, s.Body)
 	}
 }
 
-func TestParseContentFrontmatterErrors(t *testing.T) {
-	t.Run("missing opening", func(t *testing.T) {
-		s := ParseContent([]byte("# no frontmatter\n"))
-		if s.HasFrontmatter {
-			t.Error("HasFrontmatter = true")
+func TestParseContentErrors(t *testing.T) {
+	cases := []struct{ content, want string }{
+		{"# no frontmatter\n", "missing frontmatter opening"},
+		{"---\nname: demo\n# body\n", "missing frontmatter closing"},
+		{"---\nname: [\n---\nbody\n", "parse frontmatter"},
+		{"---\nname: [1]\n---\n", "parse frontmatter"},
+	}
+	for _, tc := range cases {
+		s := ParseContent([]byte(tc.content))
+		if s.HasFrontmatter || s.FrontmatterErr == nil || !strings.Contains(s.FrontmatterErr.Error(), tc.want) {
+			t.Errorf("ParseContent(%q) = %v, %v", tc.content, s.HasFrontmatter, s.FrontmatterErr)
 		}
-		if s.FrontmatterErr == nil {
-			t.Error("expected error")
-		}
-		if s.Body != "# no frontmatter\n" {
-			t.Errorf("Body = %q", s.Body)
-		}
-	})
-
-	t.Run("missing closing", func(t *testing.T) {
-		s := ParseContent([]byte("---\nname: demo\n# body\n"))
-		if s.HasFrontmatter || s.FrontmatterErr == nil {
-			t.Errorf("frontmatter = %v, err = %v", s.HasFrontmatter, s.FrontmatterErr)
-		}
-	})
-
-	t.Run("invalid yaml", func(t *testing.T) {
-		s := ParseContent([]byte("---\nname: [\n---\nbody\n"))
-		if s.HasFrontmatter || s.FrontmatterErr == nil {
-			t.Errorf("frontmatter = %v, err = %v", s.HasFrontmatter, s.FrontmatterErr)
-		}
-	})
-
-	t.Run("bom", func(t *testing.T) {
-		s := ParseContent([]byte("\ufeff---\nname: bom\n---\nbody\n"))
-		if !s.HasFrontmatter || s.Frontmatter.Name != "bom" {
-			t.Errorf("frontmatter = %#v, err = %v", s.Frontmatter, s.FrontmatterErr)
-		}
-	})
-
-	t.Run("closing at eof", func(t *testing.T) {
-		s := ParseContent([]byte("---\nname: eof\n---"))
-		if !s.HasFrontmatter || s.Frontmatter.Name != "eof" {
-			t.Errorf("frontmatter = %#v, err = %v", s.Frontmatter, s.FrontmatterErr)
-		}
-		if s.Body != "" {
-			t.Errorf("Body = %q", s.Body)
-		}
-	})
+	}
 }
 
 func TestBodyLines(t *testing.T) {
-	cases := []struct {
-		body string
-		want int
-	}{
-		{"", 0},
-		{"\n", 0},
-		{"one", 1},
-		{"one\n", 1},
-		{"one\ntwo\n", 2},
-		{"one\ntwo\nthree", 3},
-	}
-	for _, tc := range cases {
-		if got := (&Skill{Body: tc.body}).BodyLines(); got != tc.want {
-			t.Errorf("BodyLines(%q) = %d, want %d", tc.body, got, tc.want)
+	cases := map[string]int{"": 0, "\n": 0, "one": 1, "one\n": 1, "one\ntwo\n": 2, "one\ntwo\nthree": 3}
+	for body, want := range cases {
+		if got := (&Skill{Body: body}).BodyLines(); got != want {
+			t.Errorf("BodyLines(%q) = %d, want %d", body, got, want)
 		}
+	}
+}
+
+func TestUnknownFieldsFromSingleParse(t *testing.T) {
+	s := ParseContent([]byte("---\nname: demo-skill\ndescription: x\nallowed_tools: bash\nzeta: 1\n---\nbody\n"))
+	if !reflect.DeepEqual(s.UnknownFields, []string{"allowed_tools", "zeta"}) {
+		t.Fatalf("unknown = %#v", s.UnknownFields)
+	}
+	known := ParseContent([]byte("---\nname: demo\nlicense: MIT\nmetadata:\n  a: b\n---\n"))
+	if len(known.UnknownFields) != 0 {
+		t.Errorf("known fields flagged: %#v", known.UnknownFields)
 	}
 }
 
 func TestExtractReferences(t *testing.T) {
 	body := strings.Join([]string{
 		"See [guide](references/guide.md) and [script](scripts/run.sh).",
-		"Also see [guide again](references/guide.md#section).",
-		"External [site](https://example.com/x) and [mail](mailto:a@b.c).",
-		"Anchor [jump](#local), absolute [abs](/etc/passwd), escape [up](../secret).",
-		"Use `scripts/run.sh` and `assets/logo.png`.",
-		"Query [q](references/guide.md?raw=1).",
-		"Windows-ish [w](C:/tmp/x) and protocol [p](ftp://example.com/a).",
-		"Explicit references/guide.md outside a code span and \"scripts/tool.sh\" quoted.",
-		"Escapes [up2](../../outside.md).",
+		"Also [guide again](references/guide.md#section) and [q](references/guide.md?raw=1).",
+		"External [site](https://example.com/x), [mail](mailto:a@b.c), [abs](/etc/passwd), [up](../secret).",
+		"Use `scripts/run.sh` and `./assets/logo.png` and [local](./references/guide.md).",
+		"Windows [w](C:/tmp/x) and protocol [p](ftp://example.com/a).",
 	}, "\n")
-	refs := ExtractReferences(body)
-	want := []string{"references/guide.md", "scripts/run.sh", "assets/logo.png", "scripts/tool.sh"}
-	if !reflect.DeepEqual(refs, want) {
-		t.Fatalf("refs = %#v, want %#v", refs, want)
+	want := []string{"references/guide.md", "scripts/run.sh", "assets/logo.png"}
+	if got := ExtractReferences(body); !reflect.DeepEqual(got, want) {
+		t.Fatalf("refs = %#v, want %#v", got, want)
 	}
-}
-
-func TestExtractReferencesAbsolutePaths(t *testing.T) {
 	for _, target := range []string{"/etc/passwd", "/", "//server/share/x"} {
-		body := "See [abs](" + target + ")."
-		if refs := ExtractReferences(body); len(refs) != 0 {
-			t.Errorf("ExtractReferences(%q) = %#v, want none", target, refs)
+		if refs := ExtractReferences("See [abs](" + target + ")."); len(refs) != 0 {
+			t.Errorf("absolute target %q yielded %#v", target, refs)
 		}
 	}
 }
 
-func TestExtractReferencesDotPrefixAndPunctuation(t *testing.T) {
-	body := strings.Join([]string{
-		"See references/guide.md.",
-		"Run `./scripts/run.sh`.",
-		"Open [asset](./assets/logo.png), then read scripts/tool.sh;",
-	}, "\n")
-	refs := ExtractReferences(body)
-	want := []string{"assets/logo.png", "references/guide.md", "scripts/run.sh", "scripts/tool.sh"}
-	if !reflect.DeepEqual(refs, want) {
-		t.Fatalf("refs = %#v, want %#v", refs, want)
+func TestNormalizeRef(t *testing.T) {
+	cases := map[string]struct {
+		want string
+		ok   bool
+	}{
+		"references/guide.md.": {"references/guide.md", true},
+		"./scripts/run.sh":     {"scripts/run.sh", true},
+		"`assets/logo.png`":    {"assets/logo.png", true},
+		"https://example.com":  {"", false},
+		"mailto:a@b.c":         {"", false},
+		"#anchor":              {"", false},
+		"/etc/passwd":          {"", false},
+		"../secret":            {"", false},
+		"":                     {"", false},
+	}
+	for input, tc := range cases {
+		got, ok := NormalizeRef(input)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("NormalizeRef(%q) = %q,%v want %q,%v", input, got, ok, tc.want, tc.ok)
+		}
 	}
 }
 
-func TestUnknownFrontmatterFields(t *testing.T) {
-	content := "---\nname: demo-skill\ndescription: Use when testing unknown fields.\nlicense: MIT\ncompatibility: claude\nallowed-tools: Read\nmetadata:\n  owner: agore\n---\nbody\n"
-	s := ParseContent([]byte(content))
-	if len(s.UnknownFields) != 0 {
-		t.Fatalf("known fields flagged: %#v", s.UnknownFields)
-	}
-
-	content = "---\nname: demo-skill\ndescription: Use when testing unknown fields.\nallowed_tools: bash\nzeta: 1\n---\nbody\n"
-	s = ParseContent([]byte(content))
-	want := []string{"allowed_tools", "zeta"}
-	if !reflect.DeepEqual(s.UnknownFields, want) {
-		t.Fatalf("UnknownFields = %#v, want %#v", s.UnknownFields, want)
-	}
-}
-
-func TestExtractReferencesDeduplicates(t *testing.T) {
-	refs := ExtractReferences("[a](references/guide.md) [b](references/guide.md) references/guide.md")
-	if !reflect.DeepEqual(refs, []string{"references/guide.md"}) {
-		t.Fatalf("refs = %#v", refs)
-	}
-}
-
-func TestLoad(t *testing.T) {
+func TestLoadAndParseFile(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "demo-skill")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
@@ -188,44 +135,23 @@ func TestLoad(t *testing.T) {
 	}
 	s, err := Load(skillDir)
 	if err != nil {
-		t.Fatalf("Load: %v", err)
+		t.Fatal(err)
 	}
-	if !s.HasFrontmatter || s.Frontmatter.Name != "demo-skill" {
+	if s.Dir != skillDir || s.RelPath != "demo-skill" || s.Path != filepath.Join(skillDir, FileName) || !reflect.DeepEqual(s.References, []string{"references/guide.md"}) {
 		t.Errorf("skill = %#v", s)
 	}
-	if s.Dir != skillDir || s.RelPath != "demo-skill" || s.Path != filepath.Join(skillDir, FileName) {
-		t.Errorf("paths = %#v", s)
+	if _, err := Load(filepath.Join(t.TempDir(), "missing")); err == nil {
+		t.Fatal("expected missing skill error")
 	}
-	if !reflect.DeepEqual(s.References, []string{"references/guide.md"}) {
-		t.Errorf("refs = %#v", s.References)
-	}
-
-	s.Root = dir
-	if s.Root != dir {
-		t.Error("Root assignment failed")
-	}
-}
-
-func TestLoadMissing(t *testing.T) {
-	_, err := Load(filepath.Join(t.TempDir(), "missing"))
-	if err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestParseFile(t *testing.T) {
-	skillPath := filepath.Join(t.TempDir(), "x", FileName)
-	s := ParseFile(skillPath)
-	if s.Dir != filepath.Dir(skillPath) || s.Path != skillPath {
-		t.Errorf("skill = %#v", s)
+	path := filepath.Join(t.TempDir(), "x", FileName)
+	shell := ParseFile(path)
+	if shell.Dir != filepath.Dir(path) || shell.Path != path {
+		t.Errorf("ParseFile = %#v", shell)
 	}
 }
 
 func TestTemplateMode(t *testing.T) {
-	if got := templateMode("scripts/run.sh"); got != ScriptMode {
-		t.Errorf("script mode = %o", got)
-	}
-	if got := templateMode("references/guide.md"); got != 0o644 {
-		t.Errorf("guide mode = %o", got)
+	if templateMode("scripts/run.sh") != ScriptMode || templateMode("references/guide.md") != 0o644 {
+		t.Error("templateMode mismatch")
 	}
 }

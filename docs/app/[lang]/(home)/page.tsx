@@ -12,10 +12,10 @@ import { NumberTicker } from '@/components/magicui/number-ticker';
 import { AnimatedShinyText } from '@/components/ui/animated-shiny-text';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
 import { CopyCommand } from '@/components/copy-command';
-import { LiveTerminal } from '@/components/live-terminal';
+import { AgoreLiveTerminal } from '@/components/agore/agore-live-terminal';
 import { LifecycleFlow } from '@/components/lifecycle-flow';
 import { DemoTabs } from '@/components/demo-tabs';
-import { AgoreFooter } from '@/components/agore-footer';
+import { AgoreFooter } from '@/components/agore/agore-footer';
 import { installCommand } from '@/lib/shared';
 import { cn } from '@/lib/utils';
 
@@ -243,7 +243,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
 
             {/* Live terminal: lint loop, real rule IDs and real output shape */}
             <div className="mt-12 w-full max-w-2xl">
-              <LiveTerminal
+              <AgoreLiveTerminal
                 command="agore-skill lint --strict"
                 title="skills/demo-skill — zsh"
                 accent="#68e0b4"
@@ -371,6 +371,8 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       {/* Shared registry footer; every colour comes from this site's tokens. */}
       <AgoreFooter
         productName="agore-skill"
+        productLabel="SKILL"
+        homeHref={`/${lang}`}
         tagline={
           lang === 'zh'
             ? '像发布软件一样发布 Agent Skills'

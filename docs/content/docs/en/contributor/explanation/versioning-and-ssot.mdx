@@ -33,9 +33,10 @@ tag parser enforce the boundary from both sides.
 `SKILL.md` is the file consumers read — agents and skills.sh install from
 it. If a release rewrote a version into it, every release would dirty the
 working tree or create a commit, and the file a consumer reads would differ
-from the file the author wrote and reviewed. So the CLI never writes into a
-skill directory — the e2e script hashes `SKILL.md` before and after a
-release to keep that honest.
+from the file the author wrote and reviewed. So `release` never writes into a
+skill directory — the e2e script hashes `SKILL.md` before and after a release
+to keep that honest. The single opt-in write path is `lint --fix`, which
+atomically repairs safe frontmatter/script-permission issues after validation.
 
 The cost is strictness: a real release needs an exact tag on `HEAD` and a
 clean tree. That friction *is* the mechanism — it is what makes "this tag"

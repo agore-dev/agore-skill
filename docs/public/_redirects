@@ -1,4 +1,3 @@
 # Cloudflare Pages redirects for the static documentation export.
-# The bare root defaults to the English locale; the language chooser at /
-# remains as a fallback for non-Cloudflare hosting.
+# The bare root defaults to the English locale; public/index.html mirrors this.
 / /en 302

@@ -1,41 +1,13 @@
 type Row = { label: string; state: string };
 
-/**
- * A looping "recorded" terminal: the command types itself, rule rows light
- * up one by one, a progress bar fills, and the exit line fades in — pure CSS,
- * so it stays crisp at any scale and follows the project accent.
- *
- * The panel is always brand-night (it lives inside the dark hero card);
- * the accent arrives via --lt-* variables from the caller.
- */
-export function LiveTerminal({
-  command,
-  rows,
-  summary,
-  title,
-  accent,
-  accentInk,
-  accentBright,
-}: {
-  command: string;
-  rows: Row[];
-  summary: string;
-  title: string;
-  accent: string;
-  accentInk: string;
-  accentBright: string;
+/** Looping CSS-only recorded terminal driven by --lt-* accent variables. */
+export function AgoreLiveTerminal({ command, rows, summary, title, accent, accentInk, accentBright }: {
+  command: string; rows: Row[]; summary: string; title: string; accent: string; accentInk: string; accentBright: string;
 }) {
   return (
     <div
-      style={
-        {
-          '--lt-accent': accent,
-          '--lt-accent-ink': accentInk,
-          '--lt-accent-bright': accentBright,
-        } as React.CSSProperties
-      }
-      className="lt overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--lt-accent)_22%,rgba(255,255,255,0.1))] bg-[#0a0f17] text-left shadow-[0_24px_80px_-32px_color-mix(in_srgb,var(--lt-accent)_35%,transparent)]"
-    >
+      style={{ '--lt-accent': accent, '--lt-accent-ink': accentInk, '--lt-accent-bright': accentBright } as React.CSSProperties}
+      className="lt overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--lt-accent)_22%,rgba(255,255,255,0.1))] bg-[#0a0f17] text-left shadow-[0_24px_80px_-32px_color-mix(in_srgb,var(--lt-accent)_35%,transparent)]">
       <style>{`
         .lt .lt-type { overflow: hidden; white-space: nowrap; animation: lt-type 7s steps(26) infinite; }
         @keyframes lt-type { 0%,6% { width: 0 } 26%,100% { width: 100% } }
@@ -53,24 +25,17 @@ export function LiveTerminal({
         <span className="size-2.5 rounded-full bg-white/15" />
         <span className="size-2.5 rounded-full bg-[color-mix(in_srgb,var(--lt-accent)_60%,rgba(255,255,255,0.15))]" />
         <span className="ml-3 font-mono text-[11px] text-white/40">{title}</span>
-        <span className="ml-auto rounded bg-[color-mix(in_srgb,var(--lt-accent)_15%,transparent)] px-2 py-0.5 font-mono text-[10px] text-[var(--lt-accent)]">
-          REC
-        </span>
+        <span className="ml-auto rounded bg-[color-mix(in_srgb,var(--lt-accent)_15%,transparent)] px-2 py-0.5 font-mono text-[10px] text-[var(--lt-accent)]">REC</span>
       </div>
       <div className="p-5 font-mono text-[12px] leading-6">
         <div className="text-[var(--lt-accent)]">
           <span className="lt-type inline-block max-w-full align-bottom">
-            $ <span className="text-white/85">{command}</span>
-            <span className="lt-caret">▌</span>
+            $ <span className="text-white/85">{command}</span><span className="lt-caret">▌</span>
           </span>
         </div>
         <div className="mt-3 space-y-1.5">
           {rows.map((row, i) => (
-            <div
-              key={row.label}
-              className="lt-row flex items-baseline gap-2"
-              style={{ animationDelay: `${1.6 + i * 0.45}s` }}
-            >
+            <div key={row.label} className="lt-row flex items-baseline gap-2" style={{ animationDelay: `${1.6 + i * 0.45}s` }}>
               <span className="text-white/60">{row.label}</span>
               <span className="flex-1 border-b border-dotted border-white/10" />
               <span className="text-[var(--lt-accent)]">{row.state}</span>

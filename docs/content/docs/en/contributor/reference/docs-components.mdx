@@ -169,7 +169,6 @@ flowchart LR
     TAG["git tag skill/v1.0.0"] --> GATE{"lint gate"}
     GATE -- clean --> BUNDLE["bundle dist/"]
     BUNDLE --> PUB{"publishers"}
-    PUB -- bundle --> ART["artifacts"]
     PUB -- github --> GH["GitHub release"]
 `}
 />
@@ -192,7 +191,7 @@ node labels; prefer `flowchart` over the legacy `graph` keyword. If a
 diagram fails to render, the page still builds — the error box names the
 syntax problem.
 
-Source: `docs/components/mermaid.tsx`.
+Source: `components/agore/agore-mermaid.tsx`.
 
 ## VhsDemo
 

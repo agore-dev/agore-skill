@@ -10,10 +10,12 @@ style (as the implementation formats them).
 
 ## Automatic fixes
 
-Each diagnostic can carry a candidate `fix`. A fix is only attached when it is
-safe to apply by default, so `--fix` applies every attached repair and
-`--fix-dry-run` shows what would change. The current surface is deliberately
-small:
+Fixes are lazy: regular `agore-skill lint` never reloads `SKILL.md` to compute
+patches. Each fixable rule binds an optional fix hook in the rule registry, and
+hooks run only when `--fix` or `--fix-dry-run` is passed. `--fix` applies every
+safe repair atomically in one pass and re-lints; `--fix-dry-run` prints a
+concise unified diff without writing to disk. The current surface is
+deliberately small:
 
 | Rule       | Auto-fix | Repair                                                       |
 | ---------- | -------- | ------------------------------------------------------------ |
@@ -87,11 +89,13 @@ truncation would drop meaning.
 ### LAYOUT-001 — discoverable depth (Error)
 
 **Triggers when** the skill directory's path relative to the workspace root
-is neither `.` (the root itself) nor exactly two segments
-(`<anything>/<skill-name>`), i.e. nesting deeper than one level.
+has depth greater than 2 (more than two segments): it is neither `.` (the root
+itself), a single segment (`<name>`), nor two segments
+(`<anything>/<skill-name>`). `.`, `my-skill` and `skills/my-skill` are valid;
+`skills/team/my-skill` triggers.
 
 ```
-skill directory "%s" is nested too deeply for skills.sh discovery (use root or skills/<name>)
+skill directory "%s" is nested too deeply for skills.sh discovery (use root, <name>, or skills/<name>)
 ```
 
 **Automatic fix.** None. Moving a directory changes workspace paths, release
@@ -99,10 +103,13 @@ tags and install paths, and the destination is ambiguous.
 
 ### TRIG-001 — trigger description (Warning)
 
-**Triggers when** the trimmed `description` is shorter than 40 characters,
-**or** its lowercase form contains none of these substrings: `use when`,
-`use this`, `trigger`, `when the user`, `when working`, `applies when`,
-`for ` (with trailing space), and the CJK forms `适用于` and `当`.
+**Triggers when** the trimmed `description` is shorter than 40 Unicode code
+points (runes, not UTF-8 bytes), **or** it contains no trigger phrase. Trigger
+phrases are matched case-insensitively with ASCII word boundaries: `use when`,
+`use this`, `trigger`, `when the user`, `when working`, `applies when`, and
+`for` as a whole word (so `before` and `platform` do not match). The CJK forms
+`适用于` and `当` are matched as substrings. Chinese descriptions are measured
+by rune count, not byte length.
 
 ```
 description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
@@ -202,7 +209,7 @@ neither case offers a fix. Read-only files are refused at write time.
 | `SPEC-001` | Error    | Missing/invalid frontmatter, or unknown top-level frontmatter fields | `allowed_tools` → `allowed-tools` only |
 | `SPEC-002` | Error    | Bad or mismatched `name`                                | ASCII lowercase to the directory name only |
 | `SPEC-003` | Error    | Empty/oversized description or compatibility            | none |
-| `LAYOUT-001`| Error   | Depth beyond root or one parent level                   | none |
+| `LAYOUT-001`| Error   | Depth greater than 2 (root, `<name>`, `skills/<name>` allowed) | none |
 | `TRIG-001` | Warning  | Short description without trigger wording               | none |
 | `CTX-001`  | Warning  | L1/L2 token or line budget exceeded                     | none |
 | `CTX-002`  | Error    | Referenced file missing, directly or via the `references/*.md` graph | none |

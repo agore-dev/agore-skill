@@ -7,25 +7,24 @@ description: 配置 GitHub 发布器及其 GITHUB_TOKEN 认证方式。
 
 ## 启用发布器
 
-发布器列表位于 `agore.yaml` 中。默认同时启用两个发布器：
+发布器列表位于 `agore.yaml` 中。默认启用 GitHub 发布器：
 
 ```yaml
 skill:
   release:
     publishers:
-      - type: bundle
       - type: github
 ```
 
-只保留 `bundle` 时，`release` 构建产物后即停止，不上传，这也正是 `--snapshot` 的行为。有效类型为 `bundle`、`github` 和 `clawhub`，其他任何值都会在配置加载时被拒绝：
+打包始终是 `release` 的固定阶段；`publishers` 只列远端发布目标。有效类型为 `github` 和 `clawhub`，其他任何值都会在配置加载时被拒绝：
 
 <Terminal title="agore-skill release" tone="error">
-  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github, clawhub)</TerminalLine>
+  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: github, clawhub)</TerminalLine>
 </Terminal>
 
 ## 发布路径
 
-`release`（不带 `--snapshot`）通过 GitHub REST API 以纯 HTTPS 发布：使用 `GITHUB_TOKEN` 环境变量作为 Bearer Token 在 `POST /repos/<owner>/<repo>/releases` 处创建 release，随后将四个文件逐一作为 release 资产上传。整个过程不依赖任何外部 CLI。未设置 `GITHUB_TOKEN` 时，运行会失败：
+`release`（不带 `--snapshot`）通过 GitHub REST API 以纯 HTTPS 发布：使用 `GITHUB_TOKEN` 作为 Bearer Token 创建 release，随后将四个文件以裸二进制流上传为 release 资产。整个过程不依赖任何外部 CLI。未设置 `GITHUB_TOKEN` 时，运行会失败：
 
 <Terminal title="agore-skill release" tone="error">
   <TerminalLine type="output" tone="error">github publisher: GITHUB_TOKEN is not set</TerminalLine>

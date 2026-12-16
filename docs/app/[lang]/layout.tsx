@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: '%s — agore-skill',
   },
   description:
-    'agore-skill initializes, scaffolds, inspects, lints, evaluates and releases Agent Skills. Versioning is driven by independent git tags; SKILL.md is never modified.',
+    'agore-skill initializes, scaffolds, inspects, lints, and releases Agent Skills. Versioning is driven by independent git tags; SKILL.md is never modified.',
   applicationName: appName,
   keywords: ['agent skills', 'SKILL.md', 'CLI', 'lint', 'release', 'Diátaxis'],
 };

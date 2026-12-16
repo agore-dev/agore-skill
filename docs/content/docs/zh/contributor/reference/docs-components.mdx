@@ -167,7 +167,6 @@ flowchart LR
     TAG["git tag skill/v1.0.0"] --> GATE{"lint 门槛"}
     GATE -- clean --> BUNDLE["打包 dist/"]
     BUNDLE --> PUB{"发布器"}
-    PUB -- bundle --> ART["artifact"]
     PUB -- github --> GH["GitHub Release"]
 `}
 />
@@ -189,7 +188,7 @@ flowchart LR
 优先使用 `flowchart` 而非旧式的 `graph` 关键字。如果图表渲染失败，
 页面仍能构建，错误框会指明语法问题。
 
-源码：`docs/components/mermaid.tsx`。
+源码：`components/agore/agore-mermaid.tsx`。
 
 ## VhsDemo
 

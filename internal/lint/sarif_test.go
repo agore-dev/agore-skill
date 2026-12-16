@@ -2,196 +2,165 @@ package lint
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 )
 
-func TestToSARIFDocument(t *testing.T) {
-	log := ToSARIF(nil, nil)
-	if log.Version != "2.1.0" {
-		t.Errorf("version = %q", log.Version)
+func TestToSARIFContract(t *testing.T) {
+	log := ToSARIF(nil, "1.2.3")
+	if log["$schema"] != SARIFSchema || log["version"] != "2.1.0" {
+		t.Errorf("header = %#v", log)
 	}
-	if !strings.Contains(log.Schema, "sarif-schema-2.1.0.json") {
-		t.Errorf("$schema = %q", log.Schema)
+	runs := log["runs"].([]map[string]any)
+	if len(runs) != 1 || runs[0]["columnKind"] != "utf16CodeUnits" {
+		t.Fatalf("runs = %#v", runs)
 	}
-	if len(log.Runs) != 1 {
-		t.Fatalf("runs = %#v", log.Runs)
+	driver := runs[0]["tool"].(map[string]any)["driver"].(map[string]any)
+	if driver["name"] != "agore-skill" || driver["semanticVersion"] != "1.2.3" || driver["informationUri"] != "https://skill.agore.dev" {
+		t.Errorf("driver = %#v", driver)
 	}
-	driver := log.Runs[0].Tool.Driver
-	if driver.Name != "agore-skill" {
-		t.Errorf("driver name = %q", driver.Name)
+	rules := driver["rules"].([]map[string]any)
+	if len(rules) != 10 {
+		t.Fatalf("rules = %d", len(rules))
 	}
-	if driver.InformationURI != "https://github.com/agore-dev/agore-skill" {
-		t.Errorf("informationUri = %q", driver.InformationURI)
-	}
-	if len(driver.Rules) != 10 {
-		t.Fatalf("rules = %d, want 10", len(driver.Rules))
-	}
-	for _, rule := range driver.Rules {
-		if rule.ID == "" || rule.Name == "" || rule.ShortDescription.Text == "" || rule.HelpURI == "" {
-			t.Errorf("incomplete rule: %#v", rule)
+	for i, rule := range rules {
+		id := rule["id"].(string)
+		if i > 0 && id < rules[i-1]["id"].(string) {
+			t.Errorf("rules not sorted at %d", i)
+		}
+		if rule["name"] == "" || rule["shortDescription"].(map[string]any)["text"] == "" || rule["helpUri"] == "" || rule["defaultConfiguration"].(map[string]any)["level"] == "" {
+			t.Errorf("incomplete rule = %#v", rule)
 		}
 	}
-	if log.Runs[0].Results == nil || len(log.Runs[0].Results) != 0 {
-		t.Errorf("empty diagnostics should produce an empty results array: %#v", log.Runs[0].Results)
+	results := runs[0]["results"].([]map[string]any)
+	if results == nil || len(results) != 0 {
+		t.Errorf("empty results = %#v", results)
 	}
-
 	data, err := json.Marshal(log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var decoded map[string]any
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		t.Fatalf("SARIF log is not valid JSON: %v", err)
+	if !strings.Contains(string(data), `"$schema"`) || !strings.Contains(string(data), `"message"`) && strings.Contains(string(data), `"msg"`) {
+		t.Errorf("unexpected schema keys: %s", data)
 	}
-	if _, ok := decoded["$schema"]; !ok {
-		t.Errorf("missing $schema key: %s", data)
+}
+
+func TestSARIFRealLinesAndUnnamedSkills(t *testing.T) {
+	log := ToSARIF([]Diagnostic{
+		{RuleID: "SEC-001", Severity: SeverityError, SkillDir: "skills/a", File: "SKILL.md", Message: "secret", Line: 5},
+		{RuleID: "SPEC-001", Severity: SeverityError, SkillDir: "skills/b", File: "SKILL.md", Message: "unknown", Line: 3},
+		{RuleID: "LAYOUT-001", Severity: SeverityError, SkillDir: "skills/c", File: "SKILL.md", Message: "deep"},
+	}, "1")
+	data, _ := json.Marshal(log)
+	text := string(data)
+	for _, want := range []string{`"uri":"skills/a/SKILL.md"`, `"uri":"skills/b/SKILL.md"`, `"startLine":5`, `"startLine":3`} {
+		if !strings.Contains(text, want) { t.Fatalf("missing %s: %s", want, text) }
+	}
+	if strings.Contains(text, `"startLine":0`) || strings.Count(text, `"region"`) != 2 {
+		t.Fatalf("unexpected regions: %s", text)
 	}
 }
 
 func TestToSARIFResults(t *testing.T) {
-	cases := []struct {
-		name        string
-		diagnostic  Diagnostic
-		skillDirs   map[string]string
-		wantLevel   string
-		wantMessage string
-		wantURI     string
-	}{
-		{
-			name: "error maps to error level with repo-relative URI",
-			diagnostic: Diagnostic{
-				RuleID:   "CTX-002",
-				Severity: SeverityError,
-				Skill:    "demo-skill",
-				File:     "references/missing.md",
-				Message:  `referenced file "references/missing.md" does not exist in skill directory`,
-			},
-			skillDirs:   map[string]string{"demo-skill": "skills/demo-skill"},
-			wantLevel:   "error",
-			wantMessage: `[demo-skill] referenced file "references/missing.md" does not exist in skill directory`,
-			wantURI:     "skills/demo-skill/references/missing.md",
-		},
-		{
-			name: "warning maps to warning level",
-			diagnostic: Diagnostic{
-				RuleID:   "TRIG-001",
-				Severity: SeverityWarning,
-				Skill:    "demo-skill",
-				File:     "SKILL.md",
-				Message:  "weak description",
-			},
-			skillDirs:   map[string]string{"demo-skill": "skills/demo-skill"},
-			wantLevel:   "warning",
-			wantMessage: "[demo-skill] weak description",
-			wantURI:     "skills/demo-skill/SKILL.md",
-		},
-		{
-			name: "root skill keeps plain file path",
-			diagnostic: Diagnostic{
-				RuleID:   "SPEC-001",
-				Severity: SeverityError,
-				Skill:    "root-skill",
-				File:     "SKILL.md",
-				Message:  "no frontmatter",
-			},
-			skillDirs:   map[string]string{"root-skill": "."},
-			wantLevel:   "error",
-			wantMessage: "[root-skill] no frontmatter",
-			wantURI:     "SKILL.md",
-		},
-		{
-			name: "skill without directory keeps skill-relative path",
-			diagnostic: Diagnostic{
-				RuleID:   "SEC-002",
-				Severity: SeverityWarning,
-				Skill:    "other-skill",
-				File:     "scripts/run.sh",
-				Message:  "missing shebang",
-			},
-			skillDirs:   map[string]string{},
-			wantLevel:   "warning",
-			wantMessage: "[other-skill] missing shebang",
-			wantURI:     "scripts/run.sh",
-		},
-		{
-			name: "empty skill name leaves message untouched",
-			diagnostic: Diagnostic{
-				RuleID:   "SPEC-001",
-				Severity: SeverityError,
-				File:     "SKILL.md",
-				Message:  "no frontmatter",
-			},
-			wantLevel:   "error",
-			wantMessage: "no frontmatter",
-			wantURI:     "SKILL.md",
-		},
+	diagnostics := []Diagnostic{
+		{RuleID: "CTX-002", Severity: SeverityError, Skill: "demo-skill", SkillDir: "skills/demo-skill", File: "references/missing.md", Message: "dead reference", Line: 0},
+		{RuleID: "TRIG-001", Severity: SeverityWarning, Skill: "demo-skill", SkillDir: "skills/demo-skill", File: "SKILL.md", Message: "weak description", Line: 4, Column: 2},
+		{RuleID: "SPEC-001", Severity: SeverityError, Skill: "root-skill", SkillDir: ".", File: ".//SKILL.md", Message: "no frontmatter", Line: 0},
+		{RuleID: "SEC-002", Severity: SeverityWarning, Skill: "other-skill", File: "scripts/run.sh", Message: "missing shebang", Line: 1, Column: -1},
 	}
-	for _, tc := range cases {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			log := ToSARIF([]Diagnostic{tc.diagnostic}, tc.skillDirs)
-			results := log.Runs[0].Results
-			if len(results) != 1 {
-				t.Fatalf("results = %#v", results)
-			}
-			result := results[0]
-			if result.RuleID != tc.diagnostic.RuleID {
-				t.Errorf("ruleId = %q", result.RuleID)
-			}
-			if result.Level != tc.wantLevel {
-				t.Errorf("level = %q, want %q", result.Level, tc.wantLevel)
-			}
-			if result.Message.Text != tc.wantMessage {
-				t.Errorf("msg.text = %q, want %q", result.Message.Text, tc.wantMessage)
-			}
-			if len(result.Locations) != 1 {
-				t.Fatalf("locations = %#v", result.Locations)
-			}
-			uri := result.Locations[0].PhysicalLocation.ArtifactLocation.URI
-			if uri != tc.wantURI {
-				t.Errorf("uri = %q, want %q", uri, tc.wantURI)
-			}
-		})
-	}
-}
-
-func TestToSARIFEmptyFileOmitsLocations(t *testing.T) {
-	diagnostics := []Diagnostic{{
-		RuleID:   "SPEC-001",
-		Severity: SeverityError,
-		Skill:    "demo-skill",
-		Message:  "no frontmatter",
-	}}
-	log := ToSARIF(diagnostics, map[string]string{"demo-skill": "skills/demo-skill"})
-	result := log.Runs[0].Results[0]
-	if result.Locations != nil {
-		t.Errorf("locations = %#v, want omitted", result.Locations)
-	}
-	data, err := json.Marshal(result)
+	log := ToSARIF(diagnostics, "")
+	data, err := json.Marshal(log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(data), "locations") {
-		t.Errorf("locations should be omitted: %s", data)
+	text := string(data)
+	if strings.Contains(text, `"msg"`) || !strings.Contains(text, `"message"`) {
+		t.Fatalf("message field broken: %s", text)
 	}
-}
-
-func TestToSARIFMarshalsSchemaKeys(t *testing.T) {
-	diagnostics := []Diagnostic{{
-		RuleID:   "CTX-002",
-		Severity: SeverityError,
-		Skill:    "demo-skill",
-		File:     "references/missing.md",
-		Message:  "dead reference",
-	}}
-	data, err := json.Marshal(ToSARIF(diagnostics, map[string]string{"demo-skill": "skills/demo-skill"}))
-	if err != nil {
-		t.Fatal(err)
+	if strings.Contains(text, `"startLine":0`) {
+		t.Fatalf("startLine zero emitted: %s", text)
 	}
-	for _, key := range []string{`"$schema"`, `"version"`, `"runs"`, `"tool"`, `"driver"`, `"rules"`, `"shortDescription"`, `"helpUri"`, `"results"`, `"ruleId"`, `"level"`, `"msg"`, `"locations"`, `"physicalLocation"`, `"artifactLocation"`, `"uri"`} {
-		if !strings.Contains(string(data), key) {
-			t.Errorf("missing key %s in %s", key, data)
+	var decoded struct {
+		Schema  string `json:"$schema"`
+		Version string `json:"version"`
+		Runs    []struct {
+			ColumnKind string `json:"columnKind"`
+			Tool       struct {
+				Driver struct {
+					SemanticVersion string `json:"semanticVersion"`
+					Rules           []struct {
+						ID string `json:"id"`
+					} `json:"rules"`
+				} `json:"driver"`
+			} `json:"tool"`
+			Results []struct {
+				RuleID    string `json:"ruleId"`
+				RuleIndex int    `json:"ruleIndex"`
+				Level     string `json:"level"`
+				Message   struct {
+					Text string `json:"text"`
+				} `json:"message"`
+				Locations []struct {
+					PhysicalLocation struct {
+						ArtifactLocation struct {
+							URI string `json:"uri"`
+						} `json:"artifactLocation"`
+						Region *struct {
+							StartLine   int `json:"startLine"`
+							StartColumn int `json:"startColumn"`
+						} `json:"region"`
+					} `json:"physicalLocation"`
+				} `json:"locations"`
+				PartialFingerprints map[string]string `json:"partialFingerprints"`
+			} `json:"results"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("decode SARIF: %v\n%s", err, text)
+	}
+	if decoded.Schema != "https://json.schemastore.org/sarif-2.1.0.json" || decoded.Version != "2.1.0" || decoded.Runs[0].ColumnKind != "utf16CodeUnits" || decoded.Runs[0].Tool.Driver.SemanticVersion != "dev" {
+		t.Errorf("envelope = %#v", decoded)
+	}
+	for _, result := range decoded.Runs[0].Results {
+		idx := result.RuleIndex
+		rules := decoded.Runs[0].Tool.Driver.Rules
+		if idx < 0 || idx >= len(rules) || rules[idx].ID != result.RuleID {
+			t.Errorf("ruleIndex mismatch for %s: %d", result.RuleID, idx)
 		}
+		fp := result.PartialFingerprints["primaryLocationLineHash"]
+		if !regexp.MustCompile(`^[0-9a-f]{16}$`).MatchString(fp) {
+			t.Errorf("fingerprint = %q", fp)
+		}
+	}
+	results := decoded.Runs[0].Results
+	if results[0].Message.Text != "[demo-skill] dead reference" || results[0].Level != "error" {
+		t.Errorf("result0 = %#v", results[0])
+	}
+	uri0 := results[0].Locations[0].PhysicalLocation.ArtifactLocation.URI
+	if uri0 != "skills/demo-skill/references/missing.md" || results[0].Locations[0].PhysicalLocation.Region != nil {
+		t.Errorf("result0 location = %q region=%#v", uri0, results[0].Locations[0].PhysicalLocation.Region)
+	}
+	loc1 := results[1].Locations[0].PhysicalLocation
+	if loc1.ArtifactLocation.URI != "skills/demo-skill/SKILL.md" || loc1.Region == nil || loc1.Region.StartLine != 4 || loc1.Region.StartColumn != 2 {
+		t.Errorf("result1 location = %#v", loc1)
+	}
+	if results[1].Level != "warning" {
+		t.Errorf("result1 level = %q", results[1].Level)
+	}
+	if results[2].Locations[0].PhysicalLocation.ArtifactLocation.URI != "SKILL.md" {
+		t.Errorf("root uri = %q", results[2].Locations[0].PhysicalLocation.ArtifactLocation.URI)
+	}
+	loc3 := results[3].Locations[0].PhysicalLocation
+	if loc3.ArtifactLocation.URI != "scripts/run.sh" || loc3.Region == nil || loc3.Region.StartLine != 1 || loc3.Region.StartColumn != 1 {
+		t.Errorf("result3 location = %#v", loc3)
+	}
+	noFile := ToSARIF([]Diagnostic{{RuleID: "SPEC-001", Severity: SeverityError, Message: "m", Line: 1}}, "1")
+	raw, _ := json.Marshal(noFile)
+	if strings.Contains(string(raw), "locations") {
+		t.Errorf("empty file should omit locations: %s", raw)
+	}
+	if strings.Contains(string(raw), `"ruleIndex":`) == false {
+		t.Errorf("missing ruleIndex: %s", raw)
 	}
 }

@@ -4,100 +4,70 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"gopkg.in/yaml.v3"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
-
-	"gopkg.in/yaml.v3"
 )
 
 //go:embed templates
 var templateFS embed.FS
 
-// TemplateFile is one file of a rendered scaffold.
+// TemplateFile is part of the public package API.
 type TemplateFile struct {
-	// Path is slash separated and relative to the skill directory.
-	Path string
-	// Content is the rendered file content.
+	Path    string
 	Content []byte
-	// Mode is the file mode to use when writing.
-	Mode os.FileMode
+	Mode    os.FileMode
 }
-
-// RenderedTemplate is a complete scaffold ready to be written.
+// RenderedTemplate is part of the public package API.
 type RenderedTemplate struct {
 	Name  string
 	Files []TemplateFile
 }
 
-// TemplateNames lists the built-in scaffold names.
-func TemplateNames() []string {
-	return []string{"minimal", "progressive", "scripted"}
-}
-
-// RenderTemplate renders one of the built-in scaffolds.
+// TemplateNames is part of the public package API.
+func TemplateNames() []string { return []string{"minimal", "progressive", "scripted"} }
+// RenderTemplate is part of the public package API.
 func RenderTemplate(templateName, skillName, description string) (*RenderedTemplate, error) {
 	if templateName == "" {
 		templateName = "progressive"
 	}
-	valid := false
-	for _, name := range TemplateNames() {
-		if name == templateName {
-			valid = true
-			break
-		}
-	}
-	if !valid {
+	if !slices.Contains(TemplateNames(), templateName) {
 		return nil, fmt.Errorf("unknown template %q (allowed: %s)", templateName, strings.Join(TemplateNames(), ", "))
 	}
 	if strings.TrimSpace(skillName) == "" {
 		return nil, fmt.Errorf("skill name is required")
 	}
-
 	root := path.Join("templates", templateName)
 	rendered := &RenderedTemplate{Name: templateName}
-	data := struct {
-		Name        string
-		Description string
-	}{
-		Name:        skillName,
-		Description: normalizeDescription(description),
-	}
-
+	data := struct{ Name, Description string }{skillName, normalizeDescription(description)}
 	err := fs.WalkDir(templateFS, root, func(filePath string, entry fs.DirEntry, err error) error {
-		if err != nil {
+		if err != nil || entry.IsDir() {
 			return err
-		}
-		if entry.IsDir() {
-			return nil
 		}
 		rel, err := filepath.Rel(root, filePath)
 		if err != nil {
 			return err
 		}
-		rel = filepath.ToSlash(rel)
-		rel = strings.TrimSuffix(rel, ".tmpl")
+		rel = strings.TrimSuffix(filepath.ToSlash(rel), ".tmpl")
 		raw, err := templateFS.ReadFile(filePath)
 		if err != nil {
 			return err
 		}
 		tmpl, err := template.New(rel).Funcs(template.FuncMap{"yaml": yamlScalar}).Parse(string(raw))
 		if err != nil {
-			return fmt.Errorf("parse template %s: %w", filePath, err)
+			return err
 		}
 		var buf bytes.Buffer
 		if err := tmpl.Execute(&buf, data); err != nil {
-			return fmt.Errorf("render template %s: %w", filePath, err)
+			return err
 		}
-		rendered.Files = append(rendered.Files, TemplateFile{
-			Path:    rel,
-			Content: buf.Bytes(),
-			Mode:    templateMode(rel),
-		})
+		rendered.Files = append(rendered.Files, TemplateFile{Path: rel, Content: buf.Bytes(), Mode: templateMode(rel)})
 		return nil
 	})
 	if err != nil {
@@ -109,11 +79,9 @@ func RenderTemplate(templateName, skillName, description string) (*RenderedTempl
 	}
 	return rendered, nil
 }
-
 func normalizeDescription(description string) string {
 	return strings.Join(strings.Fields(description), " ")
 }
-
 func yamlScalar(value string) string {
 	data, err := yaml.Marshal(value)
 	if err != nil {
@@ -121,9 +89,7 @@ func yamlScalar(value string) string {
 	}
 	return strings.TrimSuffix(string(data), "\n")
 }
-
-// WriteTemplate writes a rendered scaffold into dir. It never overwrites an
-// existing skill directory: callers must ensure the target does not exist.
+// WriteTemplate is part of the public package API.
 func WriteTemplate(dir string, rendered *RenderedTemplate) error {
 	if rendered == nil || len(rendered.Files) == 0 {
 		return fmt.Errorf("nothing to write")
@@ -139,8 +105,6 @@ func WriteTemplate(dir string, rendered *RenderedTemplate) error {
 		if err := os.WriteFile(target, file.Content, file.Mode); err != nil {
 			return fmt.Errorf("write %s: %w", file.Path, err)
 		}
-		// WriteFile only applies the mode on creation; enforce it explicitly so
-		// generated scripts stay executable even if the umask interfered.
 		if err := os.Chmod(target, file.Mode); err != nil {
 			return fmt.Errorf("chmod %s: %w", file.Path, err)
 		}

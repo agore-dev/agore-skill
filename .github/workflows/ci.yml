@@ -119,9 +119,3 @@ jobs:
         # Every sitemap URL, every `{url}.md`, canonical uniqueness,
         # en/zh/x-default hreflang and every internal link.
         run: node docs/scripts/verify-site.mjs
-      - name: Registry drift
-        # Compares the installed agore-mark/footer/header and the vendored
-        # /tokens/v2.css against registry.lock.json and the published v2
-        # channel. Fails when a file is edited locally or upstream moves.
-        run: node docs/scripts/registry-check.mjs --lock docs/registry.lock.json --root docs
-

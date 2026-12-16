@@ -1,6 +1,6 @@
 ---
 title: 为什么 Git Tag 是单一事实来源（SSOT）
-description: Skill 版本的单一事实来源是 git tag，而且 SKILL.md 永远不会被修改。
+description: Skill 版本的单一事实来源是 git tag；release 绝不通过改写 SKILL.md 来递增版本。
 ---
 
 大多数发布工具会把版本号写回它们所发布的制品中：manifest 里的 `version` 字段、一个 bump 提交、仓库内的一份 changelog。`agore-skill` 刻意都不这么做。一个 Skill 的版本只存在于唯一的地方：git tag `<skill>/vX.Y.Z`。
@@ -19,7 +19,7 @@ flowchart LR
 
 ## 这一选择带来的结果
 
-**`SKILL.md` 保持纯净。** Skill 的入口文件会被外部工具（Agent 与 skills.sh）消费。如果 `release` 把版本号改写进它的 frontmatter（头部元数据），每次发布都会产生脏工作树或一次提交，而且消费端读到的文件会与作者写下的文件不一致。实现在任何阶段都不写入 Skill 目录，发布阶段也不例外：打包只是读取它、归档它。
+**`release` 绝不改写 `SKILL.md`。** Skill 的入口文件会被外部工具（Agent 与 skills.sh）消费。如果 `release` 把版本号改写进它的 frontmatter（头部元数据），每次发布都会产生脏工作树或一次提交，而且消费端读到的文件会与作者写下的文件不一致。`release` 只读取并归档 Skill，不会改写它。唯一显式的修复入口是 `lint --fix`：它以原子方式修复安全的 frontmatter/权限问题，并逐字节保留 Markdown 正文。
 
 **每个 Skill 的版本相互独立。** 一个同时包含 Skill `alpha` 和 `beta` 的 monorepo 可以按各自的节奏发布它们：`alpha/v1.4.0` 和 `beta/v0.3.1` 可以共存。这正是朴素的 `vX.Y.Z` 形式只在单 Skill 仓库中被容忍的原因：在 monorepo 中它名不副实地宣称给整个仓库定版本，CLI 会以歧义为由拒绝它。
 

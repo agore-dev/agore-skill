@@ -76,7 +76,7 @@ agore-skill release
 
 1. 点文件和点目录（`.git`、`.github`、`.DS_Store` 等）、工作区根目录的 `dist/` 以及 `agore.yaml` 始终被跳过。
 2. 应用 `.gitignore` 规则（同时读取工作区根目录和 Skill 目录下的文件）。
-3. 应用 `skill.exclude` 排除通配符（默认：`evals/**`、`tests/**`、`**/*_test.*`，旧键 `skill.release.exclude` 仍可解析，并与它合并）。
+3. 应用 `skill.exclude` 排除通配符（默认：`evals/**`、`tests/**`、`**/*_test.*`）。pre-1.0 的 `skill.release.exclude` 字段已移除。
 
 归档时间戳固定，相同内容的重复打包逐字节一致。
 

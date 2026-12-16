@@ -29,7 +29,7 @@ agore-skill init --yes
   没有 `dist/` 行的文件会追加一行 `dist/`。
 - **`.github/workflows/agore-skill.yml`**：一个 GitHub Actions 工作流：
   `verify` 任务在 pull request 和推送到 `main` 时运行 `inspect --changed`、
-  `lint --changed --strict` 和 `eval`，`release` 任务在 `v*` Tag 推送时运行
+  `lint --changed --strict`（pull request）或全量 `inspect`/`lint --strict`（push 到 base），`release` 任务在 `v*` Tag 推送时运行
   `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。除非传入
   `--force`，已存在的工作流文件会被保留，传入 `--no-ci` 则完全跳过工作流。
 

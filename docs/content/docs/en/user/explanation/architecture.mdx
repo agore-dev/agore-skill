@@ -6,8 +6,7 @@ description: How the codebase is organized, where the boundaries are, and why it
 ## The binary and its entry point
 
 `cmd/agore-skill/main.go` is the only entry point. Its `run` function wires
-an `App` (the process dependencies: writers, TTY state, env lookups, git
-helpers, prompt hooks) into the cobra command tree and hands it to
+an `App` (writers, work directory, TTY/verbose state, and narrow Git/prompt/publisher dependencies) into the cobra command tree and hands it to
 `charmbracelet/fang` for execution and styling. Any returned error becomes
 exit code `1`; otherwise `0`.
 
@@ -18,7 +17,7 @@ exit code `1`; otherwise `0`.
     <FileTree.File name="main.go" />
   </FileTree.Folder>
   <FileTree.Folder name="internal">
-    <FileTree.Folder name="cli" note="six cobra commands + the App dependency surface">
+    <FileTree.Folder name="cli" note="five cobra commands + the App dependency surface">
       <FileTree.File name="root.go" />
     </FileTree.Folder>
     <FileTree.Folder name="config" note="agore.yaml model, defaults, loader, validation" />
@@ -27,7 +26,8 @@ exit code `1`; otherwise `0`.
     <FileTree.Folder name="filefilter" note="the shared file funnel: hidden paths, dist/, .gitignore, skill.exclude" />
     <FileTree.Folder name="inspect" note="token estimation and the L1/L2/L3 analysis" />
     <FileTree.Folder name="lint" note="ten deterministic rules and the Diagnostic type" />
-    <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub publisher" />
+    <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub and ClawHub publishers" />
+    <FileTree.Folder name="git" note="unified git commands, tag queries, origin/&lt;base&gt; fallback" />
     <FileTree.Folder name="ui" note="lipgloss theme and terminal renderers" />
   </FileTree.Folder>
 </FileTree>
@@ -44,8 +44,9 @@ Every effectful operation the CLI performs — reading git state, looking up
 binaries on `PATH`, prompting in a TTY, running the GitHub publish — is a
 field on the `cli.App` struct. `NewApp()` connects the real environment;
 tests construct an `App` with fakes. This is why the CLI logic is testable
-without touching the terminal or the network, and why the six commands have
-no hidden global state.
+without touching the terminal or the network, and why the five commands
+have no hidden global state. The `--no-color` flag, non-TTY stdout and
+`NO_COLOR` all force plain-text output.
 
 ## Templates are embedded, not fetched
 
@@ -67,8 +68,8 @@ The design choices that make output reproducible:
   alphabetical by relative path; glob expansion order is normalized.
 - **Bundles pin timestamps** (1980-01-01 UTC) and preserve file modes, so
   re-bundling identical content yields identical bytes and checksums.
-- **No runtime network calls** except the GitHub publisher in a real
-  release. Everything else — parsing, analysis, linting, bundling — works in
+- **No runtime network calls** except the configured GitHub/ClawHub publishers in a real
+  release. Everything else — parsing, analysis, linting, safe fixes, bundling — works in
   a hermetic environment.
 
 ## Testing posture

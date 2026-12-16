@@ -11,9 +11,9 @@ description: 通过前置条件、验证和其他方式，获得一个可用的 
 
 <Terminal title="agore-skill --help">
   <TerminalLine type="command">agore-skill --help</TerminalLine>
-  <TerminalLine type="output">  agore-skill initializes, scaffolds, inspects, lints, evaluates and releases</TerminalLine>
+  <TerminalLine type="output">  agore-skill initializes, scaffolds, inspects, lints, fixes and releases</TerminalLine>
   <TerminalLine type="output">  Agent Skills. Versioning is driven by independent git tags; SKILL.md is</TerminalLine>
-  <TerminalLine type="output">  never modified.</TerminalLine>
+  <TerminalLine type="output">  release never rewrites SKILL.md, while lint --fix repairs common issues atomically.</TerminalLine>
   <TerminalLine type="output">&nbsp;</TerminalLine>
   <TerminalLine type="output">  USAGE</TerminalLine>
   <TerminalLine type="output">&nbsp;</TerminalLine>
@@ -53,7 +53,7 @@ brew --version
       <TerminalLine type="command">export PATH="$PWD/bin:$PATH"</TerminalLine>
     </Terminal>
 
-    `mise run build` 产出 `bin/agore-skill`，工具链版本由仓库的 `mise.toml` 固定（贡献者使用 Go 1.26.11）。`export PATH` 只对当前 shell 会话生效，写进 shell 配置文件才能永久生效。没有 mise 时，用 1.25.0 及之后的任意 Go 工具链执行 `go build -o bin/agore-skill ./cmd/agore-skill`，再执行同样的 `export PATH`，得到同一个二进制文件。
+    `mise run build` 产出 `bin/agore-skill`，工具链版本由仓库的 `mise.toml` 固定（贡献者使用 Go 1.26.12）。`export PATH` 只对当前 shell 会话生效，写进 shell 配置文件才能永久生效。没有 mise 时，用 1.25.0 及之后的任意 Go 工具链执行 `go build -o bin/agore-skill ./cmd/agore-skill`，再执行同样的 `export PATH`，得到同一个二进制文件。
   </Tab>
 </CommandTabs>
 
@@ -64,31 +64,7 @@ agore-skill --help
 agore-skill --version
 ```
 
-你会看到六个项目命令（`create`、`eval`、`init`、`inspect`、`lint`、`release`），外加 `completion`（生成 shell 补全脚本）和 `help`。全局 flag 是 `--config`、`--verbose` 和 `--version`。本地源码构建的 `agore-skill --version` 输出 `agore-skill version dev`，发布二进制文件报告构建时的 Tag（去掉开头的 `v`），例如 `agore-skill version 0.2.0`。shell 找不到二进制文件时，检查它所在目录是否在 `PATH` 中。
-
-## 可选：启用 shell 补全
-
-`completion` 命令会把某个 shell 的补全脚本打印到 stdout。安装一次，之后新开的 shell 就能用 Tab 补全命令和 flag：
-
-<CommandTabs items={['bash', 'zsh', 'fish']}>
-  <Tab>
-    <Terminal title="bash">
-      <TerminalLine type="command">{"echo 'source <(agore-skill completion bash)' >> ~/.bashrc"}</TerminalLine>
-    </Terminal>
-  </Tab>
-  <Tab>
-    <Terminal title="zsh">
-      <TerminalLine type="command">{'agore-skill completion zsh > "${fpath[1]}/_agore-skill"'}</TerminalLine>
-    </Terminal>
-  </Tab>
-  <Tab>
-    <Terminal title="fish">
-      <TerminalLine type="command">agore-skill completion fish > ~/.config/fish/completions/agore-skill.fish</TerminalLine>
-    </Terminal>
-  </Tab>
-</CommandTabs>
-
-以上是约定俗成的安装位置。`agore-skill completion <shell> --help` 会解释每种 shell 如何加载该脚本，环境不同时可以据此调整目标路径。
+你会看到恰好五个顶层命令（`create`、`init`、`inspect`、`lint`、`release`），以及全局 flag `--config`、`--verbose`、`--no-color` 和 `--version`。评测由独立的 `agore-eval` CLI 提供，不是这里的子命令。本地源码构建的 `agore-skill --version` 输出 `agore-skill version dev`，发布二进制报告构建时的 Tag（去掉开头的 `v`）。shell 找不到二进制文件时，检查它所在目录是否在 `PATH` 中。
 
 ## 下一步
 

@@ -45,76 +45,44 @@ description: 逐字段说明的 inspect 报告与 lint 诊断参考。
 
 ## lint Diagnostic
 
-由 `lint --json` 输出：覆盖所有被 lint Skill 的**扁平 JSON 数组**（不按 Skill 分组）。
+由 `lint --json` 输出：所有被 lint 的 Skill 的**扁平 JSON 数组**（不按 Skill 分组）。
 
-| 字段       | 类型   | 含义                                                                          |
-| ---------- | ------ | ------------------------------------------------------------------------------ |
-| `rule_id`  | string | 十条规则 ID 之一（`SPEC-001` … `SEC-002`）。                                    |
-| `severity` | string | `"Error"` 或 `"Warning"`。                                                      |
-| `skill`    | string | 违规 Skill 的 frontmatter `name`，无法解析时为空。                              |
-| `file`     | string | 诊断适用的文件，通常是 `SKILL.md`，否则为违规的相对路径。为空时省略。         |
-| `message`  | string | 由规则模板格式化出的人类可读消息。                                              |
-| `line`     | int    | 候选修复锚点的 1 基行号。未知时省略。                                           |
-| `column`   | int    | 按 rune 计数的 1 基列号，与 `yaml.Node.Column` 一致。未知时省略。               |
-| `fixable`  | bool   | 仅当存在 `fix` 时为 `true`。为 false 时省略。                                   |
-| `fix`      | Fix    | 候选修复。规则没有候选时省略。                                                  |
+| 字段        | 类型   | 含义 |
+| ----------- | ------ | ---- |
+| `rule_id`   | string | 十个规则 ID 之一（`SPEC-001` … `SEC-002`）。 |
+| `severity`  | string | `"Error"` 或 `"Warning"`。 |
+| `skill`     | string | 违规 Skill 的 frontmatter `name`；无法解析时为空。 |
+| `skill_dir` | string | Skill 目录相对工作区根的路径（根 Skill 为 `.`）。诊断直接携带该字段，SARIF 不再按名称反查路径。 |
+| `file`      | string | 诊断所属文件 — 通常为 `SKILL.md`，否则为相对路径。为空时省略。 |
+| `message`   | string | 规则生成的可读消息。 |
+| `line`      | int    | 1-based 行号锚点（输出的诊断始终 `>= 1`）。 |
+| `column`    | int    | 1-based 列号锚点（默认 `1`）。 |
 
-四个可选字段全部使用 `omitempty`，因此没有候选修复的诊断与旧输出逐字节一致。
+自动修复补丁**不**内嵌在诊断中：普通 `lint` 绝不重读 `SKILL.md` 或计算补丁，
+因此没有 `fixable`/`fix` 字段。只有 `lint --fix` / `--fix-dry-run` 才会通过规则
+注册表中可选的 `Fix` 钩子惰性计算修复。
 
-## Fix
-
-每条提供修复的诊断对应一个对象。只有可默认安全应用的修复才会附带，因此 `--json` 与 `--fix` 看到的是同一批候选。
-
-| 字段          | 类型   | 含义                                                                  |
-| ------------- | ------ | ---------------------------------------------------------------------- |
-| `description` | string | 修复动作的人类可读摘要。                                                |
-| `edits`       | []Edit | 操作列表，同一文件内按起始字节升序。                                    |
-
-## Edit
-
-`fix.edits` 中的一个操作。路径以斜杠分隔，相对于 Skill 目录。
-
-| 字段          | 类型   | op      | 含义                                                                  |
-| ------------- | ------ | ------- | ---------------------------------------------------------------------- |
-| `op`          | string | 全部    | `"text"` 或 `"chmod"`。`"rename"` 预留给未来版本。                      |
-| `file`        | string | 全部    | Skill 目录内的相对斜杠路径。                                            |
-| `start_byte`  | int    | `text`  | 原始文件中包含的起始字节偏移。                                          |
-| `end_byte`    | int    | `text`  | 原始文件中不包含的结束字节偏移。                                        |
-| `expected`    | string | `text`  | `[start_byte, end_byte)` 的原始字节。不匹配时放弃整个文件。             |
-| `replacement` | string | `text`  | 替换文本。                                                              |
-| `add_mode`    | string | `chmod` | 要补上的八进制权限位，例如 `"0111"`。                                   |
-
-含修复的诊断示例：
+示例诊断：
 
 ```json
 {
-  "rule_id": "SPEC-002",
-  "severity": "Error",
-  "skill": "MySkill",
+  "rule_id": "TRIG-001",
+  "severity": "Warning",
+  "skill": "warn-skill",
+  "skill_dir": "skills/warn-skill",
   "file": "SKILL.md",
-  "message": "frontmatter name \"MySkill\" must be kebab-case (1-64 chars) and match directory name \"myskill\"",
-  "line": 2,
-  "column": 7,
-  "fixable": true,
-  "fix": {
-    "description": "Lowercase frontmatter name to \"myskill\"",
-    "edits": [
-      {
-        "op": "text",
-        "file": "SKILL.md",
-        "start_byte": 10,
-        "end_byte": 17,
-        "expected": "MySkill",
-        "replacement": "myskill"
-      }
-    ]
-  }
+  "message": "description should clearly state trigger conditions (e.g., \"Use when...\") and be at least 40 chars",
+  "line": 1,
+  "column": 1
 }
 ```
 
-chmod edit 只带 `op`、`file` 与 `add_mode`。
+SARIF 输出（`lint --sarif`）是独立的 SARIF 2.1.0 文档，使用标准 `message`
+字段、`ruleIndex`、`columnKind: utf16CodeUnits`、
+`locations[].physicalLocation.region` 与 `partialFingerprints`；详见
+[lint 参考](./lint.mdx#sarif-输出)。
 
-示例与完整规则表：[Lint 规则参考](./lint-rules.mdx)。
+规则与示例：[Lint 规则参考](./lint-rules.mdx)。
 
 ## Token 估算
 

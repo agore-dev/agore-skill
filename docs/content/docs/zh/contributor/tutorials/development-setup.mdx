@@ -25,7 +25,7 @@ curl https://mise.run | sh
 ```
 
 仓库根目录的 `mise.toml` 是工具版本的单一事实来源：它固定了 Go
-1.26.11、Node 24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint
+1.26.12、Node 24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint
 1.7.12、shellcheck 0.12.0、GoReleaser 2.20.3、govulncheck 1.10.0、act
 0.2.87 和 VHS 0.12.1。进入仓库即会自动激活这些工具。
 
@@ -50,8 +50,7 @@ mise run build
 ./bin/agore-skill --help
 ```
 
-你应该会看到六个项目命令（`create`、`eval`、`init`、`inspect`、
-`lint`、`release`），以及 fang 附带的 `completion` 与 `help` 辅助命令。
+你应该会看到恰好五个顶层命令（`create`、`init`、`inspect`、`lint`、`release`）。
 `mise run build` 使用 `-trimpath` 编译到 `bin/`
 目录，该目录已被 gitignore。
 

@@ -41,51 +41,59 @@ description: agore-skill init 参考：旗标、行为与错误场景。
 
 ```yaml
 name: Skill Lifecycle
-
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ["main"]
     tags:
       - "*/v*"
       - "v*"
-
 permissions:
   contents: write
-
 jobs:
   verify:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
       - name: Install agore-skill
-        run: brew install agore-dev/tap/agore-skill
+        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
       - name: Inspect changed skills
+        if: github.event_name == 'pull_request'
         run: agore-skill inspect --changed
       - name: Lint changed skills
+        if: github.event_name == 'pull_request'
         run: agore-skill lint --changed --strict
-      - name: Evaluate skills
-        run: agore-skill eval
-
+      - name: Inspect skills
+        if: github.event_name == 'push'
+        run: agore-skill inspect
+      - name: Lint skills
+        if: github.event_name == 'push'
+        run: agore-skill lint --strict
   release:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
       - name: Install agore-skill
-        run: brew install agore-dev/tap/agore-skill
+        run: go install github.com/agore-dev/agore-skill/cmd/agore-skill@latest
       - name: Release skill
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: agore-skill release --clean --tag "${GITHUB_REF_NAME}"
 ```
 
-即两个任务：**verify** 在 pull request 和推送到 `main` 时运行，通过 Homebrew 安装 `agore-skill`，然后依次运行 `inspect --changed`、`lint --changed --strict` 与 `eval`。**release** 在 Tag 推送（`*/v*` 与 `v*`）时运行，带着 `GITHUB_TOKEN` 执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。
+最终生成两个任务：**verify** 在 pull request 上使用 `--changed`，在 push 到 `workspace.base` 时运行全量 `inspect` 与 `lint --strict`（生成的 workflow 会动态代入配置的 base 分支）；action 版本按 commit SHA 固定，且不包含 `eval` 步骤。**release** 在 Tag 推送（`*/v*` 与 `v*`）时运行，带着 `GITHUB_TOKEN` 执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`。
 
 ## 错误场景
 

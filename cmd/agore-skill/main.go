@@ -1,33 +1,29 @@
-// Command agore-skill is the single binary entry point.
+// Package main provides the CLI implementation.
 package main
 
 import (
 	"context"
+	"github.com/agore-dev/agore-skill/internal/cli"
+	"github.com/charmbracelet/fang"
 	"io"
 	"os"
-
-	"github.com/charmbracelet/fang"
-
-	"github.com/agore-dev/agore-skill/internal/cli"
 )
 
-// version is the CLI build version. Local builds keep the "dev" default;
-// release builds inject the tag through -X main.version at link time.
 var version = "dev"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
-
 func run(args []string, stdout, stderr io.Writer) int {
+	cli.Version = version
 	app := cli.NewApp()
 	app.Out = stdout
 	app.Err = stderr
-	command := cli.NewRootCmdWithApp(app)
+	command := cli.NewRootCmd(app)
 	command.SetOut(stdout)
 	command.SetErr(stderr)
 	command.SetArgs(args)
-	if err := fang.Execute(context.Background(), command, fang.WithVersion(version)); err != nil {
+	if err := fang.Execute(context.Background(), command, fang.WithVersion(version), fang.WithoutCompletions(), fang.WithoutManpage()); err != nil {
 		return 1
 	}
 	return 0

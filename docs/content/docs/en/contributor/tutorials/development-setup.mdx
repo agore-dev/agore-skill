@@ -27,7 +27,7 @@ curl https://mise.run | sh
 ```
 
 `mise.toml` at the repository root is the tool source of truth: it pins Go
-1.26.11, Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint
+1.26.12, Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint
 1.7.12, shellcheck 0.12.0, GoReleaser 2.20.3, govulncheck 1.10.0, act 0.2.87
 and VHS 0.12.1. Entering the repository activates them automatically.
 
@@ -52,8 +52,8 @@ mise run build
 ./bin/agore-skill --help
 ```
 
-You should see the six project commands (`create`, `eval`, `init`,
-`inspect`, `lint`, `release`) plus the `completion` and `help` helpers
+You should see exactly five top-level commands (`create`, `init`, `inspect`,
+`lint`, `release`)
 that fang adds. `mise run build` compiles with `-trimpath` into `bin/`,
 which is gitignored.
 

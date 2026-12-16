@@ -16,7 +16,7 @@ description: Reference for agore-skill release — flags, tag resolution, gating
 | `--tag`     |         | Explicit release tag, for example `diataxis/v1.2.0`                 |
 | `--skill`   |         | Skill to bundle with `--snapshot`                                    |
 | `--snapshot`| off     | Local-only snapshot bundle (`v0.0.0-snapshot`, no git tag or GitHub release) |
-| `--clean`   | off     | Remove `dist/` before bundling                                      |
+| `--clean`   | off     | Remove `dist/` after the lint gate and before bundling              |
 | `--config`  | `agore.yaml` | Global flag: path to the config file                            |
 | `--verbose` | off     | Global flag: verbose diagnostics                                     |
 
@@ -35,22 +35,24 @@ flowchart TD
     ZIP --> PUB{"publishers"}
     SUM --> PUB
     LOG --> PUB
-    PUB -- bundle --> ART["artifacts are the deliverable"]
     PUB -- github --> GH["GitHub release + 4 assets: REST API with GITHUB_TOKEN"]
     PUB -- clawhub --> CH["ClawHub registry: HTTP API with CLAWHUB_TOKEN"]
 `}
 />
 
-`release` is the only command that requires `agore.yaml`; without it:
-`Agore.yaml not found; run agore-skill init before releasing.`
+`release --snapshot` is zero-config: when `agore.yaml` is absent it uses the
+built-in defaults. Tagged release is the only path that requires the file;
+without it the command fails with
+`agore.yaml not found; run agore-skill init before releasing`.
 
 It then resolves the target skill and version:
 
 - **Snapshot mode** (`--snapshot`): version is fixed to `v0.0.0-snapshot` and
-  the tag is the same string. With `--skill`, exactly one matching skill is
+  the tag is the same string. It runs with default configuration when
+  `agore.yaml` is missing. With `--skill`, exactly one matching skill is
   selected; without it, a single-skill workspace auto-selects its only skill
   and a multi-skill workspace fails with
-  `Release --snapshot requires --skill in a workspace with N skills.`
+  `release --snapshot requires --skill in a workspace with N skills.`
 - **Tag mode**: the tag is resolved in this order:
   1. the `--tag` flag, when given;
   2. a CI tag push: `GITHUB_REF_TYPE=tag` with a non-empty
@@ -72,10 +74,11 @@ It then resolves the target skill and version:
 The repository slug resolves from `project.repository`, then the `origin`
 remote, then `project.name`.
 
-**Lint gate.** Before bundling, the full lint rule set runs against the
-target skill with the configured lint config. Any `Error` diagnostic aborts
+**Lint gate.** Before bundling and before `--clean` touches `dist/`, the full lint rule set runs against the target skill with the configured lint config. Any `Error` diagnostic aborts
 the release with a message naming the rule IDs and messages:
-`Lint gate failed for <skill> (N error(s)): ...`. Warnings do not block.
+`lint gate failed for <skill> (N violation(s)): ...`. Warnings do not block
+by default, but when `skill.lint.strict: true` is set, warnings block the
+release as well.
 
 **Bundling.** Artifacts are written to `dist/` (created as needed, emptied
 first with `--clean`):
@@ -97,10 +100,9 @@ publishes. See
 [How to publish to GitHub](../how-to-guides/publish-to-github.mdx).
 
 With the `clawhub` publisher enabled (opt-in, see
-[agore.yaml reference](./config.mdx#skillrelease)), the bundle zip is
-extracted to a temporary directory and published to the ClawHub registry
+[agore.yaml reference](./config.mdx#skillrelease)), the filtered skill directory is streamed directly to the ClawHub registry
 (the public OpenClaw skill registry) as a `multipart/form-data` POST to
-`https://clawhub.ai/api/v1/skills`, authenticated with the `CLAWHUB_TOKEN`
+`https://clawhub.ai/api/v1/skills` (no temporary zip extraction, eliminating Zip Slip), authenticated with the `CLAWHUB_TOKEN`
 environment variable. Direct multipart publishes are capped at 4MB by the
 registry; the release fails with an actionable error past the cap. The
 version is the release tag without its leading `v`, an optional `slug` key
@@ -126,14 +128,14 @@ Success prints the bundle line and the four artifact paths:
 
 | Condition                          | Message                                                          | Exit |
 | ---------------------------------- | ---------------------------------------------------------------- | ---- |
-| No `agore.yaml`                    | `Agore.yaml not found; run agore-skill init before releasing.`   | 1    |
+| No `agore.yaml` (non-snapshot)     | `agore.yaml not found; run agore-skill init before releasing`     | 1    |
 | No skills discovered               | `no skills found under <root>`                                    | 1    |
 | No tag on HEAD (tag mode)          | `No exact tag on HEAD (use --tag or --snapshot): ...`             | 1    |
 | Malformed tag                      | `Tag "<t>" is not <skill>/vX.Y.Z or vX.Y.Z.`                      | 1    |
 | Unknown skill in tag               | `Tag "<t>" references unknown skill "<s>".`                       | 1    |
 | Plain tag with multiple skills     | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | 1 |
 | Dirty working tree (tag mode)      | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
-| Lint gate failure                  | `Lint gate failed for <skill> (N error(s)): ...`                   | 1    |
+| Lint gate failure                  | `lint gate failed for <skill> (N violation(s)): ...`               | 1    |
 | No `GITHUB_TOKEN`                  | `github publisher: GITHUB_TOKEN is not set`                       | 1    |
 | No `CLAWHUB_TOKEN`                 | `clawhub publisher: CLAWHUB_TOKEN is not set`                     | 1    |
 | Bundle over the 4MB API cap        | `clawhub publisher: bundle is N bytes, over the 4MB direct-publish limit` | 1 |

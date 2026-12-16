@@ -9,22 +9,21 @@ publish for you.
 
 ## Enable the publisher
 
-The publisher list lives in `agore.yaml`. The default is both publishers:
+The publisher list lives in `agore.yaml`. The default enables the GitHub publisher:
 
 ```yaml
 skill:
   release:
     publishers:
-      - type: bundle
       - type: github
 ```
 
-With only `bundle`, `release` builds artifacts and stops — no upload, which is
-exactly what `--snapshot` does anyway. The valid types are `bundle`, `github`
-and `clawhub`; anything else is rejected when the config loads:
+Bundling is always a fixed phase of `release`; `publishers` lists only
+remote targets. The valid types are `github` and `clawhub`; anything else is
+rejected when the config loads:
 
 <Terminal title="agore-skill release" tone="error">
-  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: bundle, github, clawhub)</TerminalLine>
+  <TerminalLine type="output" tone="error">unsupported publisher type "npm" (allowed: github, clawhub)</TerminalLine>
 </Terminal>
 
 ## The publishing path

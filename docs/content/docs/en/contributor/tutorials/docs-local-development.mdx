@@ -25,8 +25,8 @@ pnpm --dir docs build    # green production build
 pnpm --dir docs dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000): the language chooser.
-From there, `/en` and `/zh` lead to the landing pages and
+Open [http://localhost:3000](http://localhost:3000): `/` redirects to `/en`.
+The `/en` and `/zh` routes lead to the landing pages and
 `/en/docs`, `/zh/docs` to the documentation. MDX edits hot-reload; changes
 to `lib/` or `app/` reload the whole server.
 
@@ -58,7 +58,7 @@ Serve the result with `pnpm --dir docs start`.
 | `docs/lib/i18n.ts`  | The locale list and parser mode                           |
 | `docs/lib/layout.shared.tsx` | Nav options and the UI translation strings       |
 | `docs/app/[lang]/`  | Landing page, docs layout, docs catch-all page            |
-| `docs/app/(entry)/` | The language chooser at `/`                               |
+| `docs/public/_redirects` | Redirects `/` to `/en` (mirrored by `public/index.html`) |
 
 ## Conventions for editing content
 

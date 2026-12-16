@@ -3,7 +3,7 @@ title: 包
 description: 每个内部包负责什么，逐文件说明。
 ---
 
-`internal/` 下有九个包，外加 `cmd/agore-skill` 入口文件。
+`internal/` 下有十个包（含统一 `internal/git`），外加 `cmd/agore-skill` 入口文件。
 领域包从不导入 `cli`。
 
 ## cmd/agore-skill
@@ -17,12 +17,12 @@ description: 每个内部包负责什么，逐文件说明。
 
 | 文件         | 职责                                                                        |
 | ------------ | ---------------------------------------------------------------------------- |
-| `root.go`    | `App` 结构体（全部注入的依赖）、`NewRootCmdWithApp`、配置路径解析、git 辅助封装（`ChangedFiles`、`DescribeTag`、`WorkingTreeClean`、`RemoteURL`）、目标选择辅助函数。 |
+| `root.go`    | 精简的 `App` 结构体、`NewRootCmd`、全局 `--no-color`、目标选择辅助函数与 `internal/git` 默认适配器。 |
 | `init.go`    | `init` 命令：检测、交互式表单、配置写入、`.gitignore` 与工作流生成（`--force` 覆盖，`--no-ci` 跳过工作流）。 |
 | `create.go`  | `create` 命令：模板渲染、放置位置、校验。              |
 | `inspect.go` | `inspect` 命令：目标、`--changed`、`--json`、渲染。             |
 | `lint.go`    | `lint` 命令：规则执行、严格程度、退出码、`--json`。         |
-| `eval.go`    | 到 `agore-eval` 的 `eval` 透传。                                       |
+
 | `release.go` | `release` 命令：Tag 解析（`--tag`、CI ref 环境变量、指向 `HEAD` 的 Tag、describe 兜底）、lint 门槛、打包、发布。 |
 | `cli_test.go`| 使用完全 fake 的 `App` 的命令测试。                                        |
 
@@ -80,7 +80,7 @@ description: 每个内部包负责什么，逐文件说明。
 | `bundle.go`          | `BuildBundle`、经 `filefilter` 漏斗的文件收集（`MatchExclude` 委托给 `filefilter.MatchAny`）、zip/tar.gz 写入器、校验和、变更日志写入。 |
 | `github.go`          | GitHub 发布器（带 `GITHUB_TOKEN` 的 GitHub REST API）。                          |
 | `clawhub.go`         | ClawHub 发布器（带 `CLAWHUB_TOKEN` 的注册表 HTTP API，直接发布上限 4MB）。        |
-| `api.go`             | 共享的 API 错误呈现（HTTP 状态、纯文本响应体、429 时的 `Retry-After`）。          |
+
 | `*_test.go`, `*_more_test.go` | Tag 解析、排除规则匹配、归档内容、发布器行为。               |
 
 ## internal/ui
@@ -88,7 +88,7 @@ description: 每个内部包负责什么，逐文件说明。
 | 文件        | 职责                                                                                        |
 | ----------- | --------------------------------------------------------------------------------------------- |
 | `theme.go`  | lipgloss 调色板与共享样式。                                                       |
-| `render.go` | `RenderReports`（inspect 面板、进度条、L3 树）、`RenderLint`（表格 + 摘要）、`RenderEvalHint`。 |
+| `render.go` | `RenderReports`（inspect 面板、bubbles 进度条、lipgloss 树）、`RenderLint`（表格 + 摘要）与 `--no-color`/非 TTY 纯文本处理。 |
 | `render_test.go` | 渲染器的测试。                                                                          |
 
 ## 相关页面

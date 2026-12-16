@@ -33,7 +33,7 @@ mise run docs:build         # same build via mise
 | `docs/lib/i18n.ts`                       | Locale list, `parser: 'dir'`, `hideLocale: 'never'`                           |
 | `docs/lib/layout.shared.tsx`             | `baseOptions(locale)` and the global UI translation strings                   |
 | `docs/lib/shared.ts`                     | App name, git config, install command, OG image URL helper                    |
-| `docs/app/(entry)/`                      | The language chooser at `/`                                                   |
+| `docs/public/_redirects`                 | Redirects `/` to `/en` (mirrored by `public/index.html`)                      |
 | `docs/app/[lang]/layout.tsx`             | Root layout: `html lang`, `RootProvider` with the i18n provider               |
 | `docs/app/[lang]/(home)/`                | The landing page                                                              |
 | `docs/app/[lang]/docs/`                  | The docs layout (sidebar + tabs) and the `[[...slug]]` catch-all page          |

@@ -16,7 +16,7 @@ agore-skill lint --strict --changed
 - `--changed` 只 lint 本分支改动的 Skill。它把 `git diff --name-only <base>...HEAD` 与 `git status --porcelain` 合并，已暂存、未暂存和未跟踪的工作区文件同样计入（重命名取目标路径），未提交的本地修改会被立即捕获。这样可以避免从未被触碰的旧 Skill 导致 PR 失败。
 - `--strict` 对警告与错误一样判为失败。
 
-如果你运行过 `agore-skill init`，这道门禁已经存在于 `.github/workflows/agore-skill.yml`：它的 `verify` 任务在 pull request 和推送到 `main` 时运行 `inspect --changed`、`lint --changed --strict` 和 `eval`，它的 `release` 任务在 `v*` Tag 推送时发布。完整文件及其 `--no-ci`/`--force` 选项见 [init 参考](../reference/init.mdx)。
+如果你运行过 `agore-skill init`，这道门禁已经存在于 `.github/workflows/agore-skill.yml`：它的 `verify` 任务在 pull request 上运行 `inspect --changed` 与 `lint --changed --strict`（push 到 base 分支时运行全量 `inspect` 与 `lint --strict`，无 `eval` 步骤），它的 `release` 任务在 `v*` Tag 推送时发布。完整文件及其 `--no-ci`/`--force` 选项见 [init 参考](../reference/init.mdx)。
 
 ## 退出码
 

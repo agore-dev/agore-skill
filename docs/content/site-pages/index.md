@@ -1,6 +1,6 @@
 # agore-skill
 
-> Agent Skill lifecycle manager: initialize, scaffold, inspect, lint, evaluate and release Agent Skills. Versions are driven by independent git tags; SKILL.md is never modified.
+> Agent Skill lifecycle manager: initialize, scaffold, inspect, lint, fix and release Agent Skills. Versions are driven by independent git tags; release never rewrites SKILL.md, and lint --fix repairs common issues atomically.
 
 This site documents the `agore-skill` CLI in two audiences and four Diátaxis
 quadrants. Pick a language:

@@ -1,6 +1,7 @@
 # agore-skill — Agent Skill 生命周期管理器
 
-> agore-skill 负责初始化、脚手架、上下文透视、静态检查、评测挂载与发布 Agent Skills。版本由独立 Git 标签驱动，SKILL.md 永不被修改。
+> agore-skill 初始化、脚手架、检查、lint、修复与发布 Agent Skill（五个顶层命令：init、create、inspect、lint、release）。版本由独立 Git Tag 驱动；release 绝不改写 SKILL.md，而 lint --fix 原子修复常见问题。评测由独立的 agore-eval CLI 提供。
+
 
 ## 从这里开始
 

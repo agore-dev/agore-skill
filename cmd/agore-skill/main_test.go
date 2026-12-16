@@ -6,55 +6,41 @@ import (
 	"testing"
 )
 
-func TestRunHelp(t *testing.T) {
+func TestRunHelpListsOnlyFiveCommands(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"--help"}, &stdout, &stderr); code != 0 {
-		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+		t.Fatalf("exit code = %d stderr = %s", code, stderr.String())
 	}
 	output := stdout.String() + stderr.String()
-	if !strings.Contains(output, "agore-skill") || !strings.Contains(output, "release") {
+	if !strings.Contains(output, "agore-skill") {
 		t.Errorf("help output = %q", output)
 	}
-}
-
-func TestRunVersionDefault(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--version"}, &stdout, &stderr); code != 0 {
-		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
-	}
-	output := stdout.String() + stderr.String()
-	if !strings.Contains(output, version) {
-		t.Errorf("version output = %q, want it to contain %q", output, version)
-	}
-	if !strings.Contains(output, "dev") {
-		t.Errorf("version output = %q, want the local default %q", output, "dev")
-	}
-}
-
-func TestRunVersionInjected(t *testing.T) {
-	original := version
-	version = "0.2.0"
-	t.Cleanup(func() { version = original })
-
-	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--version"}, &stdout, &stderr); code != 0 {
-		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
-	}
-	output := stdout.String() + stderr.String()
-	if !strings.Contains(output, "0.2.0") {
-		t.Errorf("version output = %q, want it to contain %q", output, "0.2.0")
-	}
-}
-
-func TestRunHelpListsCommands(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--help"}, &stdout, &stderr); code != 0 {
-		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
-	}
-	output := stdout.String() + stderr.String()
-	for _, command := range []string{"init", "create", "inspect", "lint", "eval", "release", "help"} {
+	for _, command := range []string{"init", "create", "inspect", "lint", "release"} {
 		if !strings.Contains(output, command) {
-			t.Errorf("help output does not list %q", command)
+			t.Errorf("help missing %q", command)
+		}
+	}
+	for _, forbidden := range []string{"eval ", "completion", " evaluates "} {
+		if strings.Contains(output, forbidden) {
+			t.Errorf("help contains forbidden %q:\n%s", forbidden, output)
+		}
+	}
+	if strings.Contains(output, "\x1b[") {
+		t.Errorf("non-TTY help contains ANSI: %q", output)
+	}
+}
+
+func TestRunVersion(t *testing.T) {
+	original := version
+	t.Cleanup(func() { version = original })
+	for _, tc := range []struct{ set, want string }{{"dev", "dev"}, {"0.2.0", "0.2.0"}} {
+		version = tc.set
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{"--version"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("version exit = %d", code)
+		}
+		if !strings.Contains(stdout.String()+stderr.String(), tc.want) {
+			t.Errorf("version output = %q want %q", stdout.String()+stderr.String(), tc.want)
 		}
 	}
 }

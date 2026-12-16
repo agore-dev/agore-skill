@@ -9,15 +9,15 @@ The file is `agore.yaml` in the working directory by default (override with
 the global `--config` flag). Loading rules:
 
 - A **missing file is not an error** — the built-in defaults are used, so
-  `init`, `create`, `inspect` and `lint` are zero-config capable. Only
-  `release` requires the file to exist.
+  `init`, `create`, `inspect`, `lint` and `release --snapshot` are zero-config
+  capable. Only a tagged/non-snapshot `release` requires the file to exist.
 - Fields missing from an existing file are filled from the defaults. For
   example, a config without `skill.lint.budgets` gets the default budgets.
 - **Unknown top-level keys are tolerated.** `agore` is the parent domain and
   `skill` one sub-domain; other sub-domains (for example a future `eval:`)
   are ignored without error. The same applies to unknown nested keys.
 - The only constrained value is the publisher `type`, which must be
-  `bundle`, `github` or `clawhub`.
+  `github` or `clawhub`.
 
 ## Full example
 
@@ -51,9 +51,8 @@ skill:
 
   release:
     publishers:
-      - type: bundle
       - type: github
-      # Opt in to the ClawHub registry (requires the clawhub CLI):
+      # Opt in to the ClawHub registry (requires CLAWHUB_TOKEN):
       # - type: clawhub
       #   slug: my-skill   # optional registry slug override
 ```
@@ -112,15 +111,12 @@ its default.
 
 ### skill.release
 
-| Field        | Type     | Default                                        | Meaning                                        |
-| ------------ | -------- | ----------------------------------------------- | ---------------------------------------------- |
-| `exclude`    | []string | nil (legacy alias of `skill.exclude`)           | **Legacy.** Globs matched against skill-relative paths to skip files when bundling. When `skill.exclude` is absent, this list is promoted to `skill.exclude` at load time; when both are set, both lists apply (merged, deduped). New configurations should use `skill.exclude`. |
-| `publishers` | []object | `[{type: bundle}, {type: github}]`              | Ordered publisher list. Valid types are `bundle`, `github` and `clawhub`; anything else fails config loading with `unsupported publisher type "<t>" (allowed: bundle, github, clawhub)`. Each entry accepts an optional `slug` key, honored only by the `clawhub` publisher as the registry skill slug (sent as the payload `slug` field). Both upload publishers are pure HTTPS: `github` uses the GitHub REST API with `GITHUB_TOKEN`, and the opt-in `clawhub` publisher uses the ClawHub HTTP API with `CLAWHUB_TOKEN` (direct publishes capped at 4MB). |
+| Field        | Type     | Default             | Meaning |
+| ------------ | -------- | ------------------- | ------- |
+| `publishers` | []object | `[{type: github}]`  | Ordered list of remote publishers. Valid types are `github` and `clawhub`; anything else fails config loading with `unsupported publisher type "<t>" (allowed: github, clawhub)`. Bundling is always a fixed release phase, not a publisher. Each entry accepts an optional `slug` key, honored only by `clawhub` as the registry skill slug. `github` uploads raw assets via the GitHub REST API with `GITHUB_TOKEN`; `clawhub` streams the filtered skill directory directly with `CLAWHUB_TOKEN` (4MB cap, no zip extraction). |
 
-**Migration note.** Move your exclusion list from `skill.release.exclude` to
-`skill.exclude`. Leaving it in the old place still works — the value is
-promoted to `skill.exclude` when the new key is absent — but configs that
-have both lists get both applied, which is rarely what you want.
+The pre-1.0 `skill.release.exclude` key and `type: bundle` publisher were
+removed in the clean-break refactor; use `skill.exclude` and `github`/`clawhub`.
 
 ## Validation errors
 

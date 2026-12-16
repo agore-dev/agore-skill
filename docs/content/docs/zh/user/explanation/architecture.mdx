@@ -14,7 +14,7 @@ description: 代码库如何组织、边界在哪里，以及为什么它是确�
     <FileTree.File name="main.go" />
   </FileTree.Folder>
   <FileTree.Folder name="internal">
-    <FileTree.Folder name="cli" note="六个 cobra 命令 + App 依赖面">
+    <FileTree.Folder name="cli" note="五个 cobra 命令 + App 依赖面">
       <FileTree.File name="root.go" />
     </FileTree.Folder>
     <FileTree.Folder name="config" note="agore.yaml 模型、默认值、加载器与校验" />
@@ -23,7 +23,8 @@ description: 代码库如何组织、边界在哪里，以及为什么它是确�
     <FileTree.Folder name="filefilter" note="共享的文件漏斗：点开头路径、dist/、.gitignore、skill.exclude" />
     <FileTree.Folder name="inspect" note="Token 估算与 L1/L2/L3 分析" />
     <FileTree.Folder name="lint" note="十条确定性规则与 Diagnostic 类型" />
-    <FileTree.Folder name="release" note="Tag 解析、打包、changelog、GitHub 发布器" />
+    <FileTree.Folder name="release" note="Tag 解析、打包、changelog、GitHub 与 ClawHub 发布器" />
+    <FileTree.Folder name="git" note="统一 Git 命令、Tag 查询、origin/&lt;base&gt; 回退" />
     <FileTree.Folder name="ui" note="lipgloss 主题与终端渲染器" />
   </FileTree.Folder>
 </FileTree>
@@ -32,7 +33,7 @@ description: 代码库如何组织、边界在哪里，以及为什么它是确�
 
 ## 依赖注入核心
 
-CLI 执行的每一个有副作用的操作，读取 git 状态、在 `PATH` 上查找二进制、在 TTY 中提示、执行 GitHub 发布，都是 `cli.App` 结构体上的一个字段。`NewApp()` 连接真实环境，测试则用替身构造一个 `App`。这就是 CLI 逻辑无需接触终端或网络即可测试的原因，也是六个命令没有任何隐藏全局状态的原因。
+CLI 执行的每一个有副作用的操作，读取 git 状态、在 `PATH` 上查找二进制、在 TTY 中提示、执行 GitHub 发布，都是 `cli.App` 结构体上的一个字段。`NewApp()` 连接真实环境，测试则用替身构造一个 `App`。这就是 CLI 逻辑无需接触终端或网络即可测试的原因，也是五个命令没有任何隐藏全局状态的原因。
 
 ## 模板是内嵌的，不是抓取的
 

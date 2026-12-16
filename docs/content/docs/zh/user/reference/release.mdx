@@ -16,7 +16,7 @@ description: agore-skill release 参考：旗标、Tag 解析、关卡、打包�
 | `--tag`     |         | 显式发布 Tag，例如 `diataxis/v1.2.0`                                  |
 | `--skill`   |         | 与 `--snapshot` 一起打包的 Skill                                      |
 | `--snapshot`| off     | 仅本地快照打包（`v0.0.0-snapshot`，不创建 git Tag 或 GitHub Release）  |
-| `--clean`   | off     | 打包前移除 `dist/`                                                    |
+| `--clean`   | off     | lint 关卡通过后、打包前移除 `dist/`                                    |
 | `--config`  | `agore.yaml` | 全局旗标：配置文件路径                                           |
 | `--verbose` | off     | 全局旗标：详细诊断                                                    |
 
@@ -35,17 +35,16 @@ flowchart TD
     ZIP --> PUB{"发布器"}
     SUM --> PUB
     LOG --> PUB
-    PUB -- bundle --> ART["归档产物即交付物"]
     PUB -- github --> GH["GitHub Release + 4 个资产：使用 GITHUB_TOKEN 的 REST API"]
     PUB -- clawhub --> CH["ClawHub 注册表：使用 CLAWHUB_TOKEN 的 HTTP API"]
 `}
 />
 
-`release` 是唯一要求 `agore.yaml` 存在的命令，缺失时：`Agore.yaml not found; run agore-skill init before releasing.`
+`release --snapshot` 支持零配置。缺少 `agore.yaml` 时使用内置默认配置。只有带 Tag 的发布路径要求该文件存在，缺失时命令失败：`agore.yaml not found; run agore-skill init before releasing`。
 
 随后解析目标 Skill 与版本：
 
-- **快照模式**（`--snapshot`）：版本固定为 `v0.0.0-snapshot`，Tag 即该字符串。传入 `--skill` 时，只选中唯一匹配的 Skill，不传时，单 Skill 工作区自动选中其唯一的 Skill，多 Skill 工作区则失败：`Release --snapshot requires --skill in a workspace with N skills.`
+- **快照模式**（`--snapshot`）：版本固定为 `v0.0.0-snapshot`，Tag 即该字符串。缺少 `agore.yaml` 时以默认配置运行。传入 `--skill` 时，只选中唯一匹配的 Skill，不传时，单 Skill 工作区自动选中其唯一的 Skill，多 Skill 工作区则失败：`release --snapshot requires --skill in a workspace with N skills.`
 - **Tag 模式**：Tag 按以下顺序解析：
   1. 显式传入的 `--tag` 旗标。
   2. CI 的 Tag 推送：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空。
@@ -57,7 +56,7 @@ flowchart TD
 
 仓库 slug 依次从 `project.repository`、`origin` 远程、`project.name` 解析。
 
-**Lint 关卡。** 打包前，完整 lint 规则集会按配置的 lint 设置对目标 Skill 运行。任何 `Error` 诊断都会中止发布，并给出指明规则 ID 与消息的错误：`Lint gate failed for <skill> (N error(s)): ...`。警告不阻断。
+**Lint 关卡。** 打包前，完整 lint 规则集会按配置的 lint 设置对目标 Skill 运行。任何 `Error` 诊断都会中止发布，并给出指明规则 ID 与消息的错误：`lint gate failed for <skill> (N violation(s)): ...`。默认情况下警告不阻断。配置 `skill.lint.strict: true` 后，警告同样会阻断发布。
 
 **打包。** 产物写入 `dist/`（按需创建，传入 `--clean` 时先清空）：
 
@@ -70,7 +69,7 @@ flowchart TD
 
 **发布。** 非快照模式且启用 `github` 发布器时，通过 GitHub REST API 使用 `GITHUB_TOKEN` 创建发布，并将四个产物作为 Release 资产上传。快照模式从不发布。参见[如何发布到 GitHub](../how-to-guides/publish-to-github.mdx)。
 
-启用 `clawhub` 发布器时（需显式开启，见 [agore.yaml 参考](./config.mdx#skillrelease)），打包 zip 会被解压缩到临时目录，并以 `multipart/form-data` POST 到 `https://clawhub.ai/api/v1/skills`，发布到 ClawHub 注册表（OpenClaw 生态的公共 Skill 注册表），认证使用 `CLAWHUB_TOKEN` 环境变量。注册表对直接 multipart 发布设有 4MB 上限，超过上限时发布会以可操作的错误失败。版本号取发布 Tag 去掉开头的 `v`，发布器条目的可选 `slug` 键用于覆盖注册表中的 Skill slug（作为 payload 的 `slug` 字段发送），打包生成的变更日志会作为版本说明转发。该步骤独立于 `github` 发布器并在其后运行，快照模式下从不执行。两个上传发布器都是纯 HTTPS，不依赖任何外部 CLI。
+启用 `clawhub` 发布器时（需显式开启，见 [agore.yaml 参考](./config.mdx#skillrelease)），经过过滤的 Skill 目录会直接从 Skill 目录流式构建 `multipart/form-data` 并 POST 到 `https://clawhub.ai/api/v1/skills`，发布到 ClawHub 注册表（OpenClaw 生态的公共 Skill 注册表），认证使用 `CLAWHUB_TOKEN` 环境变量。该流程不打包也不解压 zip，因此不存在 Zip Slip 与临时目录往返。注册表对直接 multipart 发布设有 4MB 上限，超过上限时发布会以可操作的错误失败。版本号取发布 Tag 去掉开头的 `v`，发布器条目的可选 `slug` 键用于覆盖注册表中的 Skill slug（作为 payload 的 `slug` 字段发送），打包生成的变更日志会作为版本说明转发。该步骤独立于 `github` 发布器并在其后运行，快照模式下从不执行。两个上传发布器都是纯 HTTPS，不依赖任何外部 CLI。
 
 ## 输出
 
@@ -95,7 +94,7 @@ flowchart TD
 | Tag 中的 Skill 未知                | `Tag "<t>" references unknown skill "<s>".`                          | 1      |
 | 多 Skill 工作区使用纯 Tag          | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | 1 |
 | 工作树不干净（Tag 模式）           | `Working tree is not clean; commit or stash changes before releasing <tag>.` | 1 |
-| Lint 关卡失败                      | `Lint gate failed for <skill> (N error(s)): ...`                     | 1      |
+| Lint 关卡失败                      | `lint gate failed for <skill> (N violation(s)): ...`                 | 1      |
 | 未设置 `GITHUB_TOKEN`              | `github publisher: GITHUB_TOKEN is not set`                        | 1      |
 | 未设置 `CLAWHUB_TOKEN`             | `clawhub publisher: CLAWHUB_TOKEN is not set`                      | 1      |
 | 打包超过 4MB API 上限              | `clawhub publisher: bundle is N bytes, over the 4MB direct-publish limit` | 1 |

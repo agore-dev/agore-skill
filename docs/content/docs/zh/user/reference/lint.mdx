@@ -1,66 +1,75 @@
 ---
 title: lint
-description: agore-skill lint 参考：旗标、严格模式、自动修复、退出码与 JSON/SARIF 输出。
+description: agore-skill lint 参考 — flag、严格模式、惰性自动修复、退出码与 JSON/SARIF 输出。
 ---
 
 ## 用法
 
-<Terminal title="Usage">
-  <TerminalLine type="output" tone="muted">agore-skill lint [target...] [--flags]</TerminalLine>
-</Terminal>
+```bash
+agore-skill lint [target...] [--flags]
+```
 
-## 旗标
+## Flag
 
-| 旗标            | 默认值       | 说明                                                  |
-| --------------- | ------------ | ------------------------------------------------------ |
-| `--changed`     | off          | 仅 lint 自 `workspace.base` 以来有变更的 Skill，包括未提交的工作树变更 |
-| `--strict`      | off          | 将警告视为失败                                          |
-| `--json`        | off          | 以 JSON 打印诊断                                        |
-| `--sarif`       | off          | 以 SARIF 2.1.0 日志打印诊断（与 `--json` 互斥）           |
-| `--fix`         | off          | 应用安全修复，然后重新 lint                              |
-| `--fix-dry-run` | off          | 计算安全修复并打印 unified diff，不写文件                |
-| `--config`      | `agore.yaml` | 全局旗标：配置文件路径                                  |
-| `--verbose`     | off          | 全局旗标：详细诊断                                      |
+| Flag            | 默认         | 说明 |
+| --------------- | ------------ | ---- |
+| `--changed`     | off          | 只检查相对 `workspace.base` 变更的 Skill（支持 `origin/<base>` 回退与未提交工作区变更） |
+| `--strict`      | off          | 将 warning 视为失败 |
+| `--json`        | off          | 以 JSON 输出诊断 |
+| `--sarif`       | off          | 输出 SARIF 2.1.0 日志（与 `--json` 互斥） |
+| `--fix`         | off          | 原子应用安全修复，然后重新 lint |
+| `--fix-dry-run` | off          | 计算安全修复并打印简洁 unified diff，不写盘 |
+| `--config`      | `agore.yaml` | 全局：配置文件路径 |
+| `--verbose`     | off          | 全局：输出调试信息 |
+| `--no-color`    | off          | 全局：关闭颜色；非 TTY 与 `NO_COLOR` 也会自动关闭 |
 
-`--json` 与 `--sarif` 互斥。`--fix` 与 `--fix-dry-run` 互斥。
+`--json` 与 `--sarif` 互斥；`--fix` 与 `--fix-dry-run` 互斥。
 
 ## 行为
 
-`lint` 按固定顺序 SPEC-001、SPEC-002、SPEC-003、LAYOUT-001、TRIG-001、CTX-001、CTX-002、CTX-003、SEC-001、SEC-002，对每个目标 Skill 运行全部十条确定性规则。列在 `skill.lint.ignore` 中的规则会被完全跳过，被跳过的规则也不会产生修复。
+`lint` 按固定顺序运行全部十条确定性规则：SPEC-001、SPEC-002、SPEC-003、
+LAYOUT-001、TRIG-001、CTX-001、CTX-002、CTX-003、SEC-001、SEC-002。
+`skill.lint.ignore` 中的规则会被跳过。
 
-严格模式由两个来源共同决定：`--strict` 旗标强制开启严格模式，否则应用 `agore.yaml` 中的 `skill.lint.strict` 值（默认 `false`）。
+严格模式来自 `--strict` 或 `skill.lint.strict`。支持零配置：没有
+`agore.yaml` 时使用内置默认值。无 Skill 时打印 `No skills found.`
+（`--json` 输出 `[]`，`--sarif` 输出空 `results`）；`--changed` 没有变更时
+打印 `No changed skills.` 并退出 `0`。
 
-零配置：没有 `agore.yaml` 时，应用内建默认值（包括默认预算）。
+扫描文件集与 `inspect`/`release` 共用过滤漏斗：隐藏文件/目录、根 `dist/`、
+`agore.yaml`、`.gitignore` 规则与 `skill.exclude` glob 都会被跳过。二进制
+文件（前 512 字节含 NUL）会被 `SEC-001` 跳过。`SPEC-003` 与 `TRIG-001`
+使用 UTF-8 rune 计数，触发词按词边界匹配。
 
-空集合：未发现任何 Skill 时打印 `No skills found.`（使用 `--json` 时为 `[]`，使用 `--sarif` 时为 `results` 为空的 SARIF 日志）并以退出码 `0` 结束。传入 `--changed` 而无变更时打印 `No changed skills.` 并以退出码 `0` 结束。
+## 惰性自动修复
 
-**文件集合。** 每个 Skill 暴露出来供扫描的文件来自与 `inspect` 和 `release` 相同的漏斗：点文件与点目录、工作区根目录的 `dist/`、Skill 根目录的 `agore.yaml`、`.gitignore` 规则以及 `skill.exclude` glob。被漏斗跳过的文件不会被扫描，`SEC-001` 不会看到它们。二进制文件（前 512 字节内含 NUL 字节）同样被 `SEC-001` 跳过。规则级细节见 [Lint 规则参考](./lint-rules.mdx)。
+普通 `lint` 绝不重读 `SKILL.md` 或计算补丁。只有传入 `--fix` 或
+`--fix-dry-run` 并对命中诊断触发时，规则注册表中的惰性 `Fix` 钩子才会运行。
+目前有三项安全修复：
 
-## 自动修复
-
-规则可以在诊断上附带候选修复。只有可默认安全应用的修复才会附带，JSON 输出总是展示全部修复，`--fix` 会应用它们。目前有三类变换满足条件：
-
-| 规则       | 修复动作                                                        |
-| ---------- | ---------------------------------------------------------------- |
-| `SPEC-001` | 把顶层 `allowed_tools` 键改名为 `allowed-tools`                  |
-| `SPEC-002` | 当小写结果等于目录基本名称时，把 `name` 转为小写                  |
-| `SEC-002`  | 给已有 shebang 的脚本补执行位（`0111`）                           |
-
-其余问题保持人工处理：密钥与绝对路径、description 改写、目录移动、失效引用、孤儿文件、缺失 shebang，以及除 `allowed_tools` 之外的所有未知 frontmatter 字段。
+| 规则       | 修复 |
+| ---------- | ---- |
+| `SPEC-001` | 将顶层 `allowed_tools` 重命名为 `allowed-tools`（仅当 `allowed-tools` 不存在时） |
+| `SPEC-002` | 当 `name` 与目录名大小写不敏感相等时，规范化为小写 kebab-case |
+| `SEC-002`  | 为已有 `#!` shebang 的脚本添加可执行位（`0o111`） |
 
 ### `--fix`
 
-1. lint 选中的 Skill，收集所有附带的修复。
-2. 用原始文件校验每条 edit 区间的 `expected` 字节。任一区间不再匹配或两条 edit 重叠时，所选 Skill 的整个修复计划中止并退出 `1`。首轮会在任何写入前对所有选中 Skill 预检。
-3. 在内存中应用 edit，重新解析结果，并确认该规则不再触发。
-4. 原子写入：同目录临时文件、`Sync`、`Chmod` 回原 mode、`Rename`。
-5. 再次 lint 并重复，最多三轮。某一轮没有 edit 或文件哈希重复时停止。
+1. 单轮确定性规划全部补丁，没有多轮 SHA 收敛循环与双遍 preflight。
+2. Frontmatter 修复只精确替换命中行，保留注释、其他字段与 CRLF/BOM，整个
+   Markdown 正文逐字节保持不变。
+3. 所有改动在内存中立即通过 `skill.ParseContent` 校验；失败则中止且不写盘。
+4. 同一文件的补丁合并为一次原子写：同目录临时文件写入、保留原权限、关闭后
+   `Rename` 覆盖；拒绝符号链接与越界路径。
+5. 写入后重新 lint 并输出剩余诊断。`--fix` 不创建备份，也不修改 `agore.yaml`。
 
-摘要行（`Fixed N issue(s) in M file(s):`）写入 **stderr**，stdout 只保留剩余诊断（或修复后的 JSON/SARIF）。对已经干净的工作树再次运行不会产生任何写入。`--fix` 不创建备份，不要求 git 工作树干净，也不修改 `agore.yaml`。
+修复摘要（如 `Fixed 3 issue(s)`）写入 **stderr**；stdout 保留剩余诊断（或
+修复后的 JSON/SARIF）。
 
 ### `--fix-dry-run`
 
-计算同样的改动但不写文件。它打印确定性的 unified diff，路径相对工作区根目录，带 `a/` 与 `b/` 前缀，不含时间戳。仅权限变化使用 git 风格的行：
+计算相同修改但不写盘，打印确定性的行级上下文 unified diff（`a/`/`b/`
+前缀、路径相对工作区根、无时间戳）。仅权限变更使用 git 风格行：
 
 ```diff
 diff --git a/skills/demo/scripts/run.sh b/skills/demo/scripts/run.sh
@@ -68,104 +77,54 @@ old mode 100644
 new mode 100755
 ```
 
-只读或符号链接目标即使在 dry-run 中也会被拒绝，不产生 diff。与 `--json` 或 `--sarif` 一起使用时，stdout 是**修复前**的输出，diff 写入 stderr，保证 stdout 可解析。
-
-### 旗标组合
-
-| 组合                     | 行为                                                            |
-| ------------------------ | ---------------------------------------------------------------- |
-| `--fix --strict`         | 先修复，仍有警告时退出码为 `1`                                   |
-| `--fix --json`           | stdout 是修复后的 JSON 数组，摘要写入 stderr                     |
-| `--fix --sarif`          | stdout 是修复后的 SARIF 日志，摘要写入 stderr                    |
-| `--fix-dry-run --json`   | stdout 是修复前的 JSON 数组，diff 写入 stderr                    |
-| `--fix-dry-run --sarif`  | stdout 是修复前的 SARIF 日志，diff 写入 stderr                   |
-| `--fix --changed`        | 只 lint 并修复 `--changed` 选中的 Skill                          |
-| `--fix` 与 `ignore`      | 被忽略的规则既不产生诊断也不产生修复                              |
-| `--fix` 与 `--config`    | 预算与忽略列表照常生效，配置文件本身不会被修改                    |
-
-## 退出码
-
-契约保持 `0` / `1`，不引入 `2`。
-
-| 场景                                              | `--fix` | `--fix-dry-run` |
-| ------------------------------------------------- | ------- | --------------- |
-| 全部修好，无阻断性诊断                            | `0`     | `1`（有 diff）  |
-| 全部修好，仅剩非严格模式警告                      | `0`     | `1`（有 diff）  |
-| 修复后仍有 Error                                  | `1`     | `1`             |
-| 严格模式下仅剩 Warning                            | `1`     | `1`             |
-| 没有可修项，也没有阻断性诊断                      | `0`     | `0`             |
-| 没有可修项，但存在 Error                          | `1`     | `1`             |
-| 原始字节不匹配、区间重叠、只读或符号链接目标、写入失败 | `1` | `1`         |
-| 未发现任何 Skill                                  | `0`     | `0`             |
-
-dry-run 在打印 diff 时退出 `1`，因此很适合在 CI 中检查“是否已经运行过 `--fix`”。
-
-## 安全边界
-
-- 只写入 Skill 目录内的普通文件。符号链接文件、路径上的符号链接目录、符号链接 Skill 目录都会被拒绝。
-- 只读文件（没有任何写位）会被拒绝，而不是被替换。
-- 每条 edit 都为自己的区间带 `expected` 原始字节。任一区间不再匹配，或两条 edit 区间重叠时，所选 Skill 的整个修复计划中止并退出 `1`。首轮会在任何写入前对所有选中 Skill 预检。
-- lint 之后文件内容或 mode 发生变化时拒绝写入，文件保持用户修改后的内容。
-- 替换结果与原文相同、结果为空、或修复后该规则仍然失败，都不会写入。
-- 修复引入了修复前不存在的 lint Error 时以退出码 `1` 中止。已写入的修复不会回滚，stderr 的摘要会列出已写内容。
-- 原子替换会保留 mode 位，包括 setuid、setgid 与 sticky。owner、group、ACL 与扩展属性不会保留，这是已知限制。
-- 修复不跨 Skill，也不跟随 `..` 或绝对路径。
+存在待修 diff 时返回 `ErrFixDiff`（退出码 `1`），且不修改磁盘。
 
 ## 渲染
 
-不传 `--json` 或 `--sarif` 时，干净通过会打印 `✓ No lint issues found.`。存在诊断时以表格渲染，列为 Skill、Rule、Severity、File、Message，随后是汇总行 `<N> error(s), <M> warning(s)`。
+非 JSON/SARIF 输出时，干净结果打印 `✓ No lint issues found.`；有诊断时渲染
+Skill、Rule、Severity、File、Message 表格及 `<N> error(s), <M> warning(s)`
+摘要。stdout 非 TTY、设置 `NO_COLOR` 或传入 `--no-color` 时输出纯文本且无
+ANSI 转义符。
 
 ## JSON 输出
 
-`--json` 输出**扁平的 Diagnostic 对象 JSON 数组**（缩进两个空格），覆盖所有被 lint 的 Skill。含两条诊断的示例：
+`--json` 输出扁平 Diagnostic 数组：
 
 ```json
 [
   {
     "rule_id": "TRIG-001",
     "severity": "Warning",
-    "skill": "broken-skill",
+    "skill": "warn-skill",
+    "skill_dir": "skills/warn-skill",
     "file": "SKILL.md",
-    "message": "description should clearly state trigger conditions (e.g., \"Use when...\") and be at least 40 chars"
-  },
-  {
-    "rule_id": "CTX-002",
-    "severity": "Error",
-    "skill": "broken-skill",
-    "file": "references/missing.md",
-    "message": "referenced file \"references/missing.md\" does not exist in skill directory"
+    "message": "description should clearly state trigger conditions...",
+    "line": 1,
+    "column": 1
   }
 ]
 ```
 
-字段定义（含可选的 `line`、`column`、`fixable` 与 `fix` 对象）见：[JSON Schema](./json-schemas.mdx)。干净通过时为 `[]`。没有候选修复的诊断保持历史输出逐字节不变。
+字段定义见 [JSON schema](./json-schemas.mdx)。
 
 ## SARIF 输出
 
-`--sarif` 输出 [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) 日志（缩进两个空格），用于 GitHub 代码扫描，与 `--json` 互斥。日志包含一次运行，其 `tool.driver` 为 `agore-skill`，声明了全部十条规则（`id`、`name`、`shortDescription`，以及指向 [Lint 规则参考](./lint-rules.mdx) 的 `helpUri`）。每条诊断对应一个 result：
+`--sarif` 输出符合 GitHub Code Scanning 要求的 SARIF 2.1.0：
 
-- `ruleId` 为规则 ID，`level` 在 `Error` 时为 `error`，在 `Warning` 时为 `warning`。
-- `msg.text` 在已知 Skill 名时以方括号加上 Skill 名前缀。
-- `locations[0].physicalLocation.artifactLocation.uri` 为相对工作区根目录、使用正斜杠的出错文件路径（Skill 目录与诊断文件拼接）。没有文件的诊断省略 `locations`。
+- `$schema` 为 `https://json.schemastore.org/sarif-2.1.0.json`；
+- `runs[0].columnKind` 为 `utf16CodeUnits`；
+- `tool.driver.rules` 按规则 `id` 排序，每个结果的 `ruleIndex` 精确对应；
+- 结果消息字段名必须是 **`message`**（`{"text": "..."}`），绝不使用 `msg`，
+  并包含 `level`、`ruleId`、`locations` 与
+  `partialFingerprints.primaryLocationLineHash`；
+- `locations[0].physicalLocation.artifactLocation.uri` 是相对工作区根的
+  POSIX 路径，由诊断携带的 `skill_dir` 与 `file` 直接拼接；
+- `region.startLine` 始终是 `>= 1` 的真实行号，`startColumn` 默认 `1`。
 
-```bash
-agore-skill lint --sarif > results.sarif
-```
+退出码不变：输出后若存在阻塞诊断仍返回 `Lint found blocking diagnostics.`
+（退出码 `1`）。
 
-退出码不变：打印日志后，存在阻断性诊断时仍以 `Lint found blocking diagnostics.` 失败，因此 CI 任务可以先以 lint 作为门禁，再在后续的 `if: always()` 步骤中上传 SARIF。完整的 `github/codeql-action/upload-sarif` 工作流见[如何在 CI 中强制执行 lint](../how-to-guides/lint-in-ci.mdx)。干净通过时输出 `results` 为空的日志。
+## 相关
 
-## 与 release 的交互
-
-release 命令在打包前运行同一套规则引擎作为关卡，永不修复，出现任何 `Error` 诊断即中止。警告不会阻断发布。关卡发现带安全修复的错误时会在消息后追加提示，要求先运行 `agore-skill lint --fix` 并提交结果，但不会写任何文件。
-
-## 错误场景
-
-| 条件                             | 消息                                                       | 退出码 |
-| -------------------------------- | ------------------------------------------------------------ | ------ |
-| 存在阻断性诊断                   | `Lint found blocking diagnostics.`                           | 1      |
-| dry-run 存在待应用的修复         | `Fix dry-run found pending changes.`                         | 1      |
-| 目标未匹配到任何内容             | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md).` | 1 |
-| `--changed` 无法解析基础分支     | `cannot compute changed skills from <base>...HEAD: ...`      | 1      |
-| 同时传入 `--json` 与 `--sarif`  | `--json and --sarif are mutually exclusive`                   | 1      |
-
-关于损坏文件的说明：目标目录存在但其中的 `SKILL.md` 无法解析时，lint 仍会产生诊断（通常是 `SPEC-001`）而非崩溃，它 lint 能解析的部分。
+- 规则详情：[Lint 规则参考](./lint-rules.mdx)
+- CI 用法：[在 CI 中执行 lint](../how-to-guides/lint-in-ci.mdx)

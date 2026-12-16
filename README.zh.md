@@ -24,8 +24,8 @@
 
 两条不变式在任何地方都成立：
 
-- **Git Tag 是版本的唯一事实来源。** Skill 的版本保存在 Git Tag（`<skill-name>/vX.Y.Z`）中，绝不保存在文件里。
-- **绝不修改 `SKILL.md`。** 包括 `release` 在内，没有任何命令会重写它。
+- **Git Tag 是版本的唯一事实来源。** Skill 的版本保存在 Git Tag（`<skill-name>/vX.Y.Z`，单 Skill 仓库也可用 `vX.Y.Z`）中；`release` 绝不通过改写 `SKILL.md` 来递增版本。
+- **`lint --fix` 是唯一的修复入口。** 它原子地修复安全的 frontmatter 与脚本权限问题；其他命令不会修改 Skill 文件。
 
 ## 演示
 
@@ -35,14 +35,15 @@
 
 ## 特性
 
-- **六个命令**：`init`、`create`、`inspect`、`lint`、`eval`、`release` — 顶层命令仅有这些。
+- **五个 SDLC 命令**：`init`、`create`、`inspect`、`lint`、`release` — 顶层命令仅有这些。评测能力由独立的 [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI 提供。
 - **L1/L2/L3 检查**：L1 元数据（name + description）Token，L2 `SKILL.md` 正文 Token 与行数，以及覆盖 `references/`、`scripts/` 与 `assets/` 的 L3 渐进式披露树，含逐文件 Token 计数，并标记孤儿文件与失效引用。
-- **10 条确定性 lint 规则**（`SPEC-001` … `SEC-002`）：完全离线，固定严重级别（`Error`/`Warning`），支持按 Skill `ignore` 列表以及 `--strict` 和 `--json` 模式。`create` 脚手架的模板开箱即通过 lint。
+- **10 条确定性 lint 规则**（`SPEC-001` … `SEC-002`）：完全离线，固定严重级别（`Error`/`Warning`），支持按 Skill `ignore` 列表以及 `--strict`、`--json` 与 SARIF 2.1.0（`--sarif`）输出。`create` 脚手架的模板开箱即通过 lint。
+- **惰性原子自动修复**：`lint --fix` 单轮应用安全修复（frontmatter 键/名称规范化与脚本 `+x`），原子写入并逐字节保留 Markdown 正文；`--fix-dry-run` 打印简洁 unified diff 且不落盘。
 - **独立 Tag**：monorepo 中每个 Skill 都由自己的 Tag 版本化；单 Skill 根仓库可以使用普通的 `vX.Y.Z`。
-- **Bundle 发布器**：`.zip` + `.tar.gz` 归档，顶层目录为 `<skill-name>/`，支持 `exclude` 过滤、SHA-256 校验和与路径级 changelog。
-- **GitHub 发布器**：创建 release 并上传归档产物（通过 `gh` CLI 或使用 `GITHUB_TOKEN` 的 GitHub REST API）。
-- **快照模式**：`release --snapshot` 在本地以 `v0.0.0-snapshot` 打包 — 不打 Git Tag、不要求干净工作树、不上传 GitHub。
-- **零配置**：没有 `mode` 字段；Skill 路径默认为 `.` 与 `skills/*`，`inspect`/`lint` 无需 `agore.yaml` 即可运行。
+- **确定性打包**：`release` 固定构建 `.zip` + `.tar.gz` 归档，顶层目录为 `<skill-name>/`，支持 `skill.exclude` 过滤、SHA-256 校验和与路径级 changelog。
+- **GitHub 发布器**：通过使用 `GITHUB_TOKEN` 的 GitHub REST API 创建 release 并以裸二进制流上传归档产物；可选的 ClawHub 发布器使用 `CLAWHUB_TOKEN` 直接流式上传过滤后的 Skill 目录。
+- **快照模式**：`release --snapshot` 在本地以 `v0.0.0-snapshot` 打包 — 不打 Git Tag、不要求干净工作树、不上传，且无需 `agore.yaml` 即可运行。
+- **零配置**：没有 `mode` 字段；Skill 路径默认为 `.` 与 `skills/*`，`inspect`、`lint` 与 `release --snapshot` 无需 `agore.yaml` 即可运行。评测不在本 CLI 内，请单独安装 `agore-eval`。
 - **双语文档**：英文与中文，按两类受众（User、Contributor）× Diátaxis 四象限组织。
 
 ## 安装
@@ -85,11 +86,10 @@ agore-skill release --skill demo-skill --snapshot --clean
 | `agore-skill init` | 为当前仓库创建 `agore.yaml`。 |
 | `agore-skill create [name]` | 脚手架一个新的 Agent Skill（`minimal`、`progressive`、`scripted` 模板）。 |
 | `agore-skill inspect [target...]` | 展示一个或多个 Skill 的上下文占用。 |
-| `agore-skill lint [target...]` | 对一个或多个 Skill 运行确定性静态检查。 |
-| `agore-skill eval [args...]` | 运行单独分发的 `agore-eval` 引擎。 |
+| `agore-skill lint [target...]` | 对一个或多个 Skill 运行确定性静态检查；`--fix`/`--fix-dry-run` 应用或预览安全修复。 |
 | `agore-skill release` | 对一次 Skill 发布执行 lint、打包与发布。 |
 
-每个命令都接受 `--config`（`agore.yaml` 的路径）与 `--verbose`；完整 flag 矩阵见[用户文档](docs/content/docs/zh/user/reference/cli.mdx)中的 CLI 参考。
+评测特意**不是**子命令：请单独安装并直接运行 [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI。每个命令都接受 `--config`（`agore.yaml` 的路径）、`--verbose` 与 `--no-color`；非 TTY 输出与 `NO_COLOR` 会自动降级为纯文本。完整 flag 矩阵见[用户文档](docs/content/docs/zh/user/reference/cli.mdx)中的 CLI 参考。
 
 ### 配置
 
@@ -106,6 +106,10 @@ skill:
   paths:
     - .
     - skills/*
+  exclude:
+    - evals/**
+    - tests/**
+    - '**/*_test.*'
   lint:
     strict: false
     ignore: []
@@ -114,12 +118,7 @@ skill:
       body_max_tokens: 2500
       body_max_lines: 300
   release:
-    exclude:
-      - evals/**
-      - tests/**
-      - '**/*_test.*'
     publishers:
-      - type: bundle
       - type: github
 ```
 
@@ -143,7 +142,7 @@ skill:
 | `mise run release:act-dry-run` | 以 GoReleaser 快照方式在本地运行 release workflow。 |
 | `mise run docs:vhs` | 将 `docs/vhs/` 中的 VHS 终端录屏渲染到 `docs/public/demos/`。 |
 
-当前状态：测试覆盖率为 **93.0%**，门槛为 **90.0%**（`scripts/coverage.sh`），Go 模块下限为 `go 1.25.0`，mise 固定了最新带安全补丁的工具链（**Go 1.26.11**），因此 `govulncheck` 没有可达的标准库发现；docs 站点使用 **Node 24** 与 **pnpm 10**。`mise run check` 运行完整的本地门槛（ci、lint、security、docs:build、e2e）。参见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+当前状态：测试覆盖率高于 **90.0%** 门槛（`scripts/coverage.sh`），Go 模块下限为 `go 1.26.0`，mise 固定了最新带安全补丁的工具链（**Go 1.26.12**），因此 `govulncheck` 没有可达的标准库发现；docs 站点使用 **Node 24** 与 **pnpm 10**。`mise run check` 运行完整的本地门槛（ci、lint、security、docs:build、e2e）。参见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 发布
 

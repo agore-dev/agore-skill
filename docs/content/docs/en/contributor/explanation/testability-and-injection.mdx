@@ -12,23 +12,19 @@ CLI's hard parts are its edges — the terminal, the filesystem, the network
 
 `App` (in `internal/cli/root.go`) is the process's dependency surface:
 
-| Field             | Stands in for                                     |
-| ----------------- | --------------------------------------------------- |
-| `Out`, `ErrOut`   | stdout / stderr writers (captured in tests)         |
-| `Getenv`          | environment lookups (`GITHUB_TOKEN`, `CLAWHUB_TOKEN`) |
-| `LookPath`        | `PATH` searches (`agore-eval`)                          |
-| `RunCommand`      | process execution (the eval passthrough)            |
-| `ChangedFiles`    | `git diff --name-only <base>...HEAD` merged with `git status --porcelain` |
-| `DescribeTag`     | `git tag --points-at HEAD` first, then `git describe --tags --exact-match HEAD` |
-| `WorkingTreeClean`| `git status --porcelain` cleanliness                |
-| `RemoteURL`       | `git remote get-url origin`                         |
-| `PromptInit`, `PromptCreate` | huh interactive forms                    |
-| `PublishGitHub`   | the GitHub publisher                                |
+| Field / dependency | Stands in for |
+| ------------------ | ------------- |
+| `Out`, `Err`       | stdout / stderr writers (captured in tests) |
+| `WorkDir`, `IsTTY`, `Verbose` | working directory, TTY state and verbose diagnostics |
+| `Git` (`GitOps`)   | `ChangedFiles`, `DescribeTag`, `WorkingTreeClean`, `RemoteURL`, `SkillTagPointsAt` (real implementation wraps `internal/git`) |
+| `PromptInit`, `PromptCreate` | huh v2 interactive forms |
+| `PublishGitHub`, `PublishClawhub` | the GitHub and ClawHub publishers (`GITHUB_TOKEN`, `CLAWHUB_TOKEN`) |
 
 `NewApp()` wires the real implementations; a test constructs an `App` with
-fakes and drives the cobra command tree through it. No command reaches for
-`os` or `exec` directly — that discipline is what keeps the pattern
-meaningful.
+fakes and drives the cobra command tree through it. Color handling is unified
+through `ui.SetNoColor` (`--no-color`, non-TTY stdout, `NO_COLOR`), and git
+commands are centralized in `internal/git` instead of being duplicated across
+packages.
 
 ## What this buys
 
@@ -53,8 +49,8 @@ testable by construction: it closes over `App`, not over the world.
 ## The trade-off
 
 Wiring is more verbose than grabbing a global, and the fakes must track the
-real signatures (two layers of tests — `*_test.go` and `*_more_test.go` —
-exist where the seams are widest, in `internal/release`). The payoff is
+real signatures. The release package keeps clear contract tests for raw GitHub
+asset uploads and direct ClawHub streaming. The payoff is
 statement coverage above the 90.0% gate that runs in seconds with no
 network, no TTY and no git fixtures.
 

@@ -7,7 +7,7 @@ lint 对每个 Skill 运行十条规则，顺序始终不变。严重级别取�
 
 ## 自动修复
 
-每条诊断可以附带候选 `fix`。只有可默认安全应用的修复才会附带，因此 `--fix` 会应用所有附带的修复，`--fix-dry-run` 展示将会发生的改动。当前修复面刻意保持很小：
+修复是惰性的：普通 `agore-skill lint` 不会为了计算补丁而重读 `SKILL.md`。每条可修复规则在规则注册表中绑定一个可选修复钩子，只有传入 `--fix` 或 `--fix-dry-run` 时才会触发。`--fix` 单轮原子应用全部安全修复并重新运行 lint，`--fix-dry-run` 只打印简洁的 unified diff 而不写入磁盘。当前修复面刻意保持很小：
 
 | 规则       | 可自动修复 | 修复动作                                                      |
 | ---------- | ---------- | ------------------------------------------------------------- |
@@ -56,17 +56,17 @@ description must be 1-1024 chars (got %d); compatibility must be <= 500 chars
 
 ### LAYOUT-001 — 可发现的深度（Error）
 
-**触发条件**：Skill 目录相对于工作区根目录的路径既不是 `.`（根目录本身），也不是恰好两段（`<anything>/<skill-name>`），即嵌套超过一层。
+**触发条件**：Skill 目录相对于工作区根目录的路径深度超过 2，即超过两段。它既不是 `.`（根目录本身），也不是单段（`<name>`），也不是两段（`<anything>/<skill-name>`）。`.`、`my-skill` 与 `skills/my-skill` 均合法，`skills/team/my-skill` 会触发。
 
 ```
-skill directory "%s" is nested too deeply for skills.sh discovery (use root or skills/<name>)
+skill directory "%s" is nested too deeply for skills.sh discovery (use root, <name>, or skills/<name>)
 ```
 
 **自动修复。** 无。移动目录会改变工作区路径、发布 Tag 与安装路径，目标位置也存在歧义。
 
 ### TRIG-001 — 触发条件描述（Warning）
 
-**触发条件**：去除首尾空白后的 `description` 短于 40 个字符，**或**其小写形式不包含以下任何子串：`use when`、`use this`、`trigger`、`when the user`、`when working`、`applies when`、`for `（带尾随空格），以及 CJK 形式 `适用于` 和 `当`。
+**触发条件**：去除首尾空白后的 `description` 按 Unicode 码点（rune，而非 UTF-8 字节数）计算短于 40 个字符，**或**不包含任何触发词。触发词按 ASCII 词边界、大小写不敏感匹配：`use when`、`use this`、`trigger`、`when the user`、`when working`、`applies when`，以及作为完整单词的 `for`（因此 `before` 与 `platform` 不算匹配）。中文触发词 `适用于` 与 `当` 按子串匹配。中文描述按 rune 数计量，不按 UTF-8 字节数惩罚。
 
 ```
 description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
@@ -133,7 +133,7 @@ script "%s" should have executable permissions (+x) and a #! shebang line
 | `SPEC-001` | Error    | frontmatter 缺失或无效，或含未知的顶层 frontmatter 字段   | 仅 `allowed_tools` → `allowed-tools` |
 | `SPEC-002` | Error    | `name` 不合法或与目录不一致                              | 仅 ASCII 小写为目录名 |
 | `SPEC-003` | Error    | description 或 compatibility 为空或超长                  | 无 |
-| `LAYOUT-001`| Error   | 目录深度超出根目录或一层父级                             | 无 |
+| `LAYOUT-001`| Error   | 目录深度超过两段（允许根目录、`<name>`、`skills/<name>`） | 无 |
 | `TRIG-001` | Warning  | 描述过短且缺少触发条件措辞                               | 无 |
 | `CTX-001`  | Warning  | 超出 L1/L2 Token 或行数预算                              | 无 |
 | `CTX-002`  | Error    | 被引用的文件缺失，直接缺失或经 `references/*.md` 图缺失   | 无 |

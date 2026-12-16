@@ -1,6 +1,6 @@
 ---
 title: Why the Git tag is the SSOT
-description: The single source of truth for skill versions is the git tag — and SKILL.md is never modified.
+description: The single source of truth for skill versions is the git tag; release never rewrites SKILL.md to bump it.
 ---
 
 Most release tools write version numbers back into the artifact they ship:
@@ -22,12 +22,13 @@ flowchart LR
 
 ## The consequences of that choice
 
-**`SKILL.md` stays pure.** The entry-point file of a skill is consumed by
-external tools — agents and skills.sh. If `release` rewrote a version into
-its frontmatter, every release would produce a dirty working tree or a
-commit, and the file a consumer reads would differ from the file the author
-wrote. The implementation never writes to the skill directory at any stage,
-including release; bundling reads it, archives it, and leaves it alone.
+**`release` never rewrites `SKILL.md`.** The entry-point file of a skill is
+consumed by external tools — agents and skills.sh. If `release` rewrote a
+version into its frontmatter, every release would produce a dirty working
+tree or a commit, and the file a consumer reads would differ from the file
+the author wrote. `release` reads, archives and leaves the skill alone. The
+single opt-in repair path is `lint --fix`, which atomically fixes safe
+frontmatter/permission issues with byte-preserved Markdown bodies.
 
 **Versions are independent per skill.** A monorepo with skills `alpha` and
 `beta` ships them on their own clocks: `alpha/v1.4.0` and `beta/v0.3.1` can

@@ -7,10 +7,10 @@ description: 每个配置字段的类型与默认值，以及加载器的容错�
 
 文件默认为工作目录中的 `agore.yaml`（可用全局 `--config` 旗标覆盖）。加载规则：
 
-- **文件缺失不是错误**：使用内建默认值，因此 `init`、`create`、`inspect` 和 `lint` 均可零配置运行。只有 `release` 要求该文件必须存在。
+- **文件缺失不是错误**：使用内建默认值，因此 `init`、`create`、`inspect` 和 `lint` 均可零配置运行。只有带 Tag 的非快照 `release` 要求该文件必须存在；`release --snapshot` 也可零配置运行。
 - 已有文件中缺失的字段由默认值填充。例如，缺少 `skill.lint.budgets` 的配置会获得默认预算。
 - **未知的顶层键被容忍。** `agore` 是父域，`skill` 是其中一个子域，其他子域（例如未来的 `eval:`）会被忽略而不报错。对未知的嵌套键同样如此。
-- 唯一受约束的值是发布器的 `type`，必须为 `bundle`、`github` 或 `clawhub`。
+- 唯一受约束的值是发布器的 `type`，必须为 `github` 或 `clawhub`。
 
 ## 完整示例
 
@@ -44,9 +44,8 @@ skill:
 
   release:
     publishers:
-      - type: bundle
       - type: github
-      # 显式开启 ClawHub 注册表发布（需要 clawhub CLI）：
+      # 显式开启 ClawHub 注册表发布（需要 CLAWHUB_TOKEN）：
       # - type: clawhub
       #   slug: my-skill   # 可选的注册表 slug 覆盖
 ```
@@ -104,12 +103,11 @@ skill:
 
 ### skill.release
 
-| 字段         | 类型     | 默认值                                          | 含义                                            |
-| ------------ | -------- | -------------------------------------------------- | ------------------------------------------------- |
-| `exclude`    | []string | nil（`skill.exclude` 的旧版别名）                  | **旧版。** 匹配 Skill 相对路径的 glob，打包时跳过命中的文件。当 `skill.exclude` 不存在时，该列表在加载时被提升为 `skill.exclude`，两者同时设置时同时生效（合并去重）。新配置应使用 `skill.exclude`。 |
-| `publishers` | []object | `[{type: bundle}, {type: github}]`                 | 有序的发布器列表。有效类型为 `bundle`、`github` 和 `clawhub`，其他任何值都会导致配置加载失败：`unsupported publisher type "<t>" (allowed: bundle, github, clawhub)`。每个条目接受可选的 `slug` 键，仅 `clawhub` 发布器使用，作为注册表中的 Skill slug（作为 payload 的 `slug` 字段发送）。两个上传发布器都是纯 HTTPS：`github` 使用带 `GITHUB_TOKEN` 的 GitHub REST API，需显式开启的 `clawhub` 发布器使用带 `CLAWHUB_TOKEN` 的 ClawHub HTTP API（直接发布上限为 4MB）。 |
+| 字段         | 类型     | 默认值            | 含义 |
+| ------------ | -------- | ----------------- | ---- |
+| `publishers` | []object | `[{type: github}]` | 有序的远端发布器列表。有效类型为 `github` 和 `clawhub`，其他任何值都会导致配置加载失败：`unsupported publisher type "<t>" (allowed: github, clawhub)`。打包是 `release` 的固定阶段，不是发布器。每个条目接受可选的 `slug` 键，仅 `clawhub` 发布器使用，作为注册表中的 Skill slug。`github` 使用带 `GITHUB_TOKEN` 的 GitHub REST API 裸二进制上传；`clawhub` 使用带 `CLAWHUB_TOKEN` 的 ClawHub HTTP API 直接流式上传过滤后的 Skill 目录（上限 4MB，不解压 zip）。 |
 
-**迁移说明。** 把排除列表从 `skill.release.exclude` 移到 `skill.exclude`。留在原处依然可用（新键不存在时其值会被提升为 `skill.exclude`），但两个列表同时存在时会合并去重、两者都生效，这通常不是你想要的。
+pre-1.0 的 `skill.release.exclude` 兼容字段与 `type: bundle` 假发布器已在 clean-break 重构中移除；请使用 `skill.exclude` 与 `github`/`clawhub`。
 
 ## 校验错误
 

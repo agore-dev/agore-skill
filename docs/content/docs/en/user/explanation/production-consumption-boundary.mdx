@@ -29,8 +29,8 @@ Keeping them orthogonal lets each be strict where it should be.
 
 The boundary shows up as concrete separations in the implementation:
 
-- `agore-skill` never installs skills, and `npx skills` never lints or
-  releases them.
+- `agore-skill` never installs skills and has no evaluation logic of its
+  own; `npx skills` never lints or releases them; `agore-eval` owns evaluation.
 - The release changelog is the *only* coupling point, and it is
   deliberately one-directional: the production tool emits the exact command
   (`npx skills add <owner>/<repo>@<tag> --skill <skill>`) that the
@@ -42,10 +42,10 @@ The boundary shows up as concrete separations in the implementation:
 ## The eval exception that proves the design
 
 Evaluation is a third concern — neither producing nor installing. That is
-why `agore-skill eval` is a pure passthrough to a separately distributed
-`agore-eval` binary rather than a built-in feature. The command exists so
-the lifecycle has a slot for evaluation; the implementation stays out so the
-engine can evolve on its own release cadence.
+why evaluation lives in a separately distributed `agore-eval` CLI that
+users install and invoke directly, rather than as an `agore-skill`
+subcommand or passthrough. The engine can evolve on its own release cadence
+without widening the production CLI's five-command surface.
 
 ## Related
 

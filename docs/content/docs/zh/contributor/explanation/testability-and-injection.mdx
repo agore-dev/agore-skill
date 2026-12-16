@@ -9,20 +9,15 @@ description: 为什么每个副作用都是 App 上的一个字段，以及这�
 
 `App`（位于 `internal/cli/root.go`）是这个进程的依赖面：
 
-| 字段                | 代理的对象                                        |
-| ----------------- | --------------------------------------------------- |
-| `Out`, `ErrOut`   | stdout / stderr 写入器（测试中被捕获）               |
-| `Getenv`          | 环境变量读取（`GITHUB_TOKEN`、`CLAWHUB_TOKEN`）      |
-| `LookPath`        | `PATH` 查找（`agore-eval`）                            |
-| `RunCommand`      | 进程执行（eval 透传）                                |
-| `ChangedFiles`    | `git diff --name-only <base>...HEAD` 与 `git status --porcelain` 合并 |
-| `DescribeTag`     | 先 `git tag --points-at HEAD`，再 `git describe --tags --exact-match HEAD` |
-| `WorkingTreeClean`| `git status --porcelain` 是否干净                    |
-| `RemoteURL`       | `git remote get-url origin`                         |
-| `PromptInit`, `PromptCreate` | huh 交互式表单                            |
-| `PublishGitHub`   | GitHub 发布器                                        |
+| 字段 / 依赖 | 替身代表的东西 |
+| ----------- | -------------- |
+| `Out`, `Err` | stdout / stderr 写入器（测试中捕获） |
+| `WorkDir`, `IsTTY`, `Verbose` | 工作目录、TTY 状态与详细诊断 |
+| `Git`（`GitOps`） | `ChangedFiles`、`DescribeTag`、`WorkingTreeClean`、`RemoteURL`、`SkillTagPointsAt`（真实实现封装 `internal/git`） |
+| `PromptInit`, `PromptCreate` | huh v2 交互式表单 |
+| `PublishGitHub`, `PublishClawhub` | GitHub 与 ClawHub 发布器（`GITHUB_TOKEN`、`CLAWHUB_TOKEN`） |
 
-`NewApp()` 负责接入真实实现，测试则用假实现构造一个 `App`，并通过它驱动 cobra 命令树。任何命令都不得直接触到 `os` 或 `exec`，正是这份纪律让这一模式保持意义。
+`NewApp()` 负责接入真实实现，测试则用假实现构造一个 `App`，并通过它驱动 cobra 命令树。颜色处理统一通过 `ui.SetNoColor`（`--no-color`、非 TTY stdout、`NO_COLOR`）；Git 命令集中在新 `internal/git` 包中而不是跨包重复。
 
 ## 这带来什么
 

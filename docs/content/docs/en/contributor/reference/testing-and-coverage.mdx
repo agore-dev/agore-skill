@@ -16,8 +16,9 @@ Every package carries tests next to the code:
 | `internal/skill` | `parser_test.go`, `templates_test.go`                                               |
 | `internal/filefilter` | `filefilter_test.go`                                                           |
 | `internal/inspect` | `analyzer_test.go`                                                                 |
-| `internal/lint` | `rules_test.go`                                                                      |
-| `internal/release` | `release_test.go`, `bundle_more_test.go`, `github_test.go`, `github_more_test.go` |
+| `internal/lint` | `rules_test.go`, `sarif_test.go`, `fix_test.go`
+| `internal/git` | `git_test.go`                                                                      |
+| `internal/release` | `release_test.go`, `github_test.go`, `clawhub_test.go` |
 | `internal/ui`  | `render_test.go`                                                                      |
 
 Style: table-driven tests, exact message matching, and — for the CLI —
@@ -27,10 +28,9 @@ end-to-end command runs against a fake `App`.
 
 1. **Unit tests** (`mise run test`) — package-local, fast, deterministic.
 2. **Command tests** — `internal/cli` drives each command through cobra
-   with an injected fake `App`: captured writers, fake git helpers
-   (`ChangedFiles`, `DescribeTag`, `WorkingTreeClean`, `RemoteURL`),
-   fake `LookPath`/`Getenv`/`RunCommand`, prompt fakes, and
-   `PublishGitHub` stubs. No real TTY, no real network.
+   with faked writers, a fake `GitOps` dependency, prompt callbacks, and
+   `PublishGitHub`/`PublishClawhub` stubs, plus real temp git repos where
+   useful. No real TTY, no real network.
 3. **End-to-end** (`scripts/e2e.sh`, `mise run e2e`) — the real binary in a
    temp directory through the whole lifecycle, verifying archive contents,
    checksums, SKILL.md immutability and no repository leakage.

@@ -25,8 +25,8 @@ pnpm --dir docs build    # green production build
 pnpm --dir docs dev
 ```
 
-打开 [http://localhost:3000](http://localhost:3000)：这是语言选择页。
-从那里，`/en` 和 `/zh` 通向落地页，`/en/docs`、`/zh/docs` 通向文档。
+打开 [http://localhost:3000](http://localhost:3000)：`/` 会重定向到 `/en`。
+`/en` 和 `/zh` 通向落地页，`/en/docs`、`/zh/docs` 通向文档。
 MDX 编辑支持热重载，对 `lib/` 或 `app/` 的改动会重载整个服务器。
 
 ## 不构建而只做类型检查
@@ -57,7 +57,7 @@ CI 任务和 `mise run docs:build` 所运行的构建。可用
 | `docs/lib/i18n.ts`  | 语言列表与解析器模式                           |
 | `docs/lib/layout.shared.tsx` | 导航选项与 UI 翻译字符串       |
 | `docs/app/[lang]/`  | 落地页、文档布局、文档兜底页            |
-| `docs/app/(entry)/` | 位于 `/` 的语言选择页                               |
+| `docs/public/_redirects` | 把 `/` 重定向到 `/en`（`public/index.html` 与之同步） |
 
 ## 编辑内容的约定
 

@@ -13,8 +13,9 @@ produces the release artifacts, and creates the GitHub release.
 - **Real release** — requires an exact git tag on `HEAD` (or one passed with
   `--tag`), a clean working tree, and an `agore.yaml` in the repository.
   Publishes via the configured publishers.
-- **Snapshot** — `--snapshot`. Requires nothing from git. Bundles with the
-  fixed version `v0.0.0-snapshot` and never uploads anything.
+- **Snapshot** — `--snapshot`. Requires nothing from git and works without an
+  `agore.yaml` using the defaults. Bundles with the fixed version
+  `v0.0.0-snapshot` and never uploads anything.
 
 Use a snapshot to verify bundling works before you tag anything.
 
@@ -46,8 +47,8 @@ agore-skill release --skill demo-skill --snapshot --clean
   <TerminalLine type="output" tone="error">Release --snapshot requires --skill in a workspace with 2 skills.</TerminalLine>
 </Terminal>
 
-- `--clean` removes `dist/` before bundling, so old artifacts cannot linger
-  in your commit or upload set.
+- `--clean` removes `dist/` only after tag resolution, clean-tree checks and
+  the lint gate pass, so a failed release never destroys previous artifacts.
 
 ## Do a real release
 
@@ -94,8 +95,7 @@ funnel as `inspect` and `lint`, in this order:
 2. `.gitignore` rules apply (read from the workspace root and from the skill
    directory).
 3. The `skill.exclude` globs apply last (defaults: `evals/**`, `tests/**`,
-   `**/*_test.*`; the legacy `skill.release.exclude` key still parses and is
-   merged with them).
+   `**/*_test.*`). The pre-1.0 `skill.release.exclude` field is removed.
 
 Archive timestamps are pinned to a fixed date, which makes re-bundles of
 identical content byte-identical.
@@ -120,7 +120,7 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 
 Below it lists the commits from `git log <prev-tag>..<curr-tag> -- <skill
 dir>` — commits touching that skill's directory only. The previous tag is the
-newest other `<skill>/v*` tag. For a snapshot there is no git range, so the
+newest other `<skill>/v*` tag (or plain `v*` tags for a single-skill repository). For a snapshot there is no git range, so the
 changes section reads `_No changes recorded for this skill._` and the install
 line uses the fixed snapshot version (`@v0.0.0-snapshot`).
 

@@ -52,8 +52,7 @@ multi-skill release.
 ## Lint gate
 
 Before any bundling, the target skill is linted with the configured lint
-config. Any `Error`-severity diagnostic aborts the release with the rule IDs
-in the message. `Warning`s are non-blocking.
+config. Any `Error`-severity diagnostic — and any `Warning` when `skill.lint.strict` is true — aborts the release with the rule IDs in the message.
 
 ## Archive layout
 
@@ -104,10 +103,8 @@ Finally, the exclude globs below apply. See also
 ## Exclude globs
 
 Patterns come from `skill.exclude` (defaults `evals/**`, `tests/**`,
-`**/*_test.*`), matched against skill-relative slash paths. The legacy
-`skill.release.exclude` key is still honored — when `skill.exclude` is
-absent its value is promoted to `skill.exclude`, and when both are set both
-lists apply merged. The glob dialect:
+`**/*_test.*`), matched against skill-relative slash paths. The pre-1.0
+`skill.release.exclude` compatibility key has been removed. The glob dialect:
 
 | Pattern | Matches                                                        |
 | ------- | -------------------------------------------------------------- |
@@ -155,8 +152,8 @@ two sections:
    rel-path>`, i.e. commits touching this skill's directory only. The range
    is `<previous-tag>..<current-tag>` when a previous tag exists,
    `<previous-tag>..HEAD` otherwise. The previous tag is the newest other
-   `<skill>/v*` tag (listed with `git tag --list "<skill>/v*"`
-   `--sort=-v:refname`). With no git history to read — always the case in
+   `<skill>/v*` tag, falling back to plain `v*` tags for a single-skill
+   repository. With no git history to read — always the case in
    snapshot mode, whose changelog covers untagged work — it writes
    `_No changes recorded for this skill._`
 
