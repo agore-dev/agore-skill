@@ -6,11 +6,9 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +21,7 @@ concurrency:
 jobs:
   fast:
     name: Fast gate
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, agore-local]
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -74,18 +72,7 @@ jobs:
       - name: Install pinned tools
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          cache: true
-
-      - name: Cache Go build and module cache
-        if: steps.changes.outputs.go == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}-${{ github.sha }}-${{ github.job }}
-          restore-keys: |
-            ${{ runner.os }}-go-${{ hashFiles('go.sum') }}-
+          cache: false
 
       - name: Vet
         if: steps.changes.outputs.go == 'true'
@@ -102,15 +89,6 @@ jobs:
       - name: Lint
         if: steps.changes.outputs.go == 'true'
         run: mise run lint
-
-      - name: Cache pnpm store
-        if: steps.changes.outputs.docs == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.local/share/pnpm/store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('docs/pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.job }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-${{ hashFiles('docs/pnpm-lock.yaml') }}-
 
       - name: Docs typecheck
         if: steps.changes.outputs.docs == 'true'
