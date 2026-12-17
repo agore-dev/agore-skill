@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-labelledby="title desc">
+  <title id="title">agore-skill — Ship Agent Skills like software</title>
+  <desc id="desc">Agore SKILL hero banner in light theme with the Agore brand mark, 5-command SDLC lifecycle (init, create, inspect, lint, release), and strict lint terminal preview.</desc>
+  <defs>
+    <clipPath id="frame-clip">
+      <rect x="0.5" y="0.5" width="1279" height="339" rx="22"/>
+    </clipPath>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBFCFF"/>
+      <stop offset="52%" stop-color="#F2F7FD"/>
+      <stop offset="100%" stop-color="#EFFBF6"/>
+    </linearGradient>
+    <radialGradient id="mint-glow" cx="240" cy="30" r="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#68E0B4" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#68E0B4" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#68E0B4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="peri-glow" cx="1090" cy="310" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8A8FF0" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#8A8FF0" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#8A8FF0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="top-shimmer" x1="160" y1="0" x2="1120" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B6B4B" stop-opacity="0"/>
+      <stop offset="32%" stop-color="#0B6B4B" stop-opacity="0.65"/>
+      <stop offset="68%" stop-color="#5146B8" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#5146B8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="skill-grad" x1="284" y1="0" x2="462" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B6B4B"/>
+      <stop offset="100%" stop-color="#5146B8"/>
+    </linearGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#152D4F" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#frame-clip)">
+    <!-- Canvas & atmospheric glows -->
+    <rect width="1280" height="340" fill="url(#bg-grad)"/>
+    <rect width="1280" height="340" fill="url(#grid)"/>
+    <rect width="1280" height="340" fill="url(#mint-glow)"/>
+    <rect width="1280" height="340" fill="url(#peri-glow)"/>
+
+    <!-- Subtle highlight squares -->
+    <rect x="88" y="44" width="44" height="44" fill="#68E0B4" fill-opacity="0.14"/>
+    <rect x="616" y="220" width="44" height="44" fill="#8A8FF0" fill-opacity="0.12"/>
+    <rect x="1144" y="44" width="44" height="44" fill="#68E0B4" fill-opacity="0.12"/>
+    <rect x="264" y="264" width="44" height="44" fill="#152D4F" fill-opacity="0.035"/>
+
+    <!-- Ghost architectural watermark -->
+    <text x="530" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="146" font-weight="800" letter-spacing="-4" fill="#152D4F" fill-opacity="0.04">SKILL</text>
+
+    <!-- Top shimmer accent line -->
+    <rect x="160" y="0.5" width="960" height="2" fill="url(#top-shimmer)"/>
+
+    <!-- Eyebrow pill -->
+    <g transform="translate(64, 46)">
+      <rect width="260" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.85" stroke="#D2DFEF" stroke-width="1"/>
+      <circle cx="18" cy="14" r="4" fill="#0B6B4B"/>
+      <text x="32" y="18.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#152D4F">AGENT SKILLS PRODUCTION CLI</text>
+    </g>
+
+    <!-- Brand Lockup: Official Agore App Icon + agore | SKILL -->
+    <g transform="translate(64, 98)">
+      <!-- Rounded-square Agore Icon -->
+      <rect width="74" height="74" rx="17" fill="#111318" stroke="#152D4F" stroke-opacity="0.16" stroke-width="1.5"/>
+      <g transform="translate(10.8, 10.8) scale(0.524)">
+        <path d="M22 74 L48 22" fill="none" stroke="#68E0B4" stroke-width="15" stroke-linecap="round"/>
+        <path d="M56 43 L79 75" fill="none" stroke="#8A8FF0" stroke-width="15" stroke-linecap="round"/>
+        <circle cx="49" cy="76" r="7.5" fill="#F7F7F2"/>
+        <circle cx="22" cy="74" r="2.8" fill="#F7F7F2"/>
+      </g>
+
+      <!-- Wordmark -->
+      <text x="96" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="-2.2" fill="#152D4F">agore</text>
+      <line x1="264" y1="16" x2="264" y2="58" stroke="#152D4F" stroke-opacity="0.22" stroke-width="1.5"/>
+      <text x="284" y="53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="46" font-weight="800" letter-spacing="6" fill="url(#skill-grad)">SKILL</text>
+    </g>
+
+    <!-- Tagline -->
+    <text x="66" y="216" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" fill="#3B5273">Ship Agent Skills like software — deterministic, offline, tag-versioned.</text>
+
+    <!-- 5-Command SDLC Lifecycle Strip -->
+    <g transform="translate(64, 248)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600">
+      <!-- init -->
+      <rect x="0" y="0" width="70" height="34" rx="9" fill="#FFFFFF" stroke="#B7E8D5" stroke-width="1.2"/>
+      <circle cx="15" cy="17" r="3.5" fill="#0B6B4B"/>
+      <text x="26" y="21.5" fill="#152D4F">init</text>
+      <text x="80" y="21.5" fill="#7D93B2" font-size="14">→</text>
+
+      <!-- create -->
+      <rect x="100" y="0" width="84" height="34" rx="9" fill="#FFFFFF" stroke="#B7E8D5" stroke-width="1.2"/>
+      <circle cx="115" cy="17" r="3.5" fill="#0B6B4B"/>
+      <text x="126" y="21.5" fill="#152D4F">create</text>
+      <text x="194" y="21.5" fill="#7D93B2" font-size="14">→</text>
+
+      <!-- inspect -->
+      <rect x="214" y="0" width="92" height="34" rx="9" fill="#FFFFFF" stroke="#C4DCF0" stroke-width="1.2"/>
+      <circle cx="229" cy="17" r="3.5" fill="#2A7B88"/>
+      <text x="240" y="21.5" fill="#152D4F">inspect</text>
+      <text x="316" y="21.5" fill="#7D93B2" font-size="14">→</text>
+
+      <!-- lint -->
+      <rect x="336" y="0" width="70" height="34" rx="9" fill="#FFFFFF" stroke="#CFD2F9" stroke-width="1.2"/>
+      <circle cx="351" cy="17" r="3.5" fill="#5146B8"/>
+      <text x="362" y="21.5" fill="#152D4F">lint</text>
+      <text x="416" y="21.5" fill="#7D93B2" font-size="14">→</text>
+
+      <!-- release -->
+      <rect x="436" y="0" width="92" height="34" rx="9" fill="#EEF0FF" stroke="#B8BCF5" stroke-width="1.2"/>
+      <circle cx="451" cy="17" r="3.5" fill="#5146B8"/>
+      <text x="462" y="21.5" fill="#152D4F">release</text>
+    </g>
+
+    <!-- Right-side Terminal Preview Card (high-contrast dark terminal) -->
+    <g transform="translate(766, 44)">
+      <rect x="0" y="4" width="452" height="252" rx="14" fill="#152D4F" fill-opacity="0.10"/>
+      <rect width="452" height="252" rx="14" fill="#0D141F" stroke="#1E2D45" stroke-width="1.2"/>
+      <!-- Window chrome -->
+      <path d="M14 0 H438 A14 14 0 0 1 452 14 V36 H0 V14 A14 14 0 0 1 14 0 Z" fill="#141E2E"/>
+      <line x1="0" y1="36" x2="452" y2="36" stroke="#24344D" stroke-width="1"/>
+      <circle cx="20" cy="18" r="5" fill="#FF5F56"/>
+      <circle cx="37" cy="18" r="5" fill="#FFBD2E"/>
+      <circle cx="54" cy="18" r="5" fill="#27C93F"/>
+      <text x="226" y="22" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#8EA3C0">skills/demo-skill — agore-skill</text>
+
+      <!-- Command prompt -->
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13">
+        <text x="20" y="68" fill="#68E0B4" font-weight="700">$</text>
+        <text x="36" y="68" fill="#F2F6FC" font-weight="600">agore-skill lint --strict</text>
+
+        <!-- Authentic lint rule IDs from internal/lint/rules.go -->
+        <text x="20" y="102" fill="#68E0B4" font-weight="700">✓</text>
+        <text x="40" y="102" fill="#9A9FF5" font-weight="600">SPEC-001</text>
+        <text x="136" y="102" fill="#D2DFEF">frontmatter schema valid</text>
+
+        <text x="20" y="128" fill="#68E0B4" font-weight="700">✓</text>
+        <text x="40" y="128" fill="#9A9FF5" font-weight="600">CTX-001</text>
+        <text x="136" y="128" fill="#D2DFEF">L1 42 tok · L2 418 tok</text>
+
+        <text x="20" y="154" fill="#68E0B4" font-weight="700">✓</text>
+        <text x="40" y="154" fill="#9A9FF5" font-weight="600">LAYOUT-001</text>
+        <text x="136" y="154" fill="#D2DFEF">L3 tree clean · 0 orphans</text>
+
+        <text x="20" y="180" fill="#68E0B4" font-weight="700">✓</text>
+        <text x="40" y="180" fill="#9A9FF5" font-weight="600">SEC-001</text>
+        <text x="136" y="180" fill="#D2DFEF">supply chain checks pass</text>
+
+        <!-- Divider & status summary -->
+        <line x1="20" y1="202" x2="432" y2="202" stroke="#223149" stroke-width="1"/>
+        <text x="20" y="229" fill="#68E0B4" font-weight="700">✓ 10/10 rules passed</text>
+        <rect x="332" y="212" width="100" height="24" rx="6" fill="#8A8FF0" fill-opacity="0.18" stroke="#8A8FF0" stroke-opacity="0.5" stroke-width="1"/>
+        <text x="382" y="228" text-anchor="middle" font-size="11" font-weight="600" fill="#D0D3FF">SARIF 2.1.0</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Crisp outer border -->
+  <rect x="0.5" y="0.5" width="1279" height="339" rx="22" fill="none" stroke="#D5E2F1" stroke-width="1"/>
+</svg>
