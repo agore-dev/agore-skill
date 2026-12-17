@@ -69,12 +69,10 @@ It stays strictly orthogonal to consumption installers such as `npx skills` (ski
 
 ## Key Features
 
-- **AAIF AgentSkills specification compatible**: enforces the official [AAIF AgentSkills](https://agentskills.io) standard (`SKILL.md` entrypoints, allowed frontmatter schema `name` / `description` / `license` / `compatibility` / `allowed-tools` / `metadata`, NFKC name validation, and progressive-disclosure layout) so skills stay portable across compliant AI agents.
-- **5-command SDLC**: `init`, `create`, `inspect`, `lint`, and `release` cover authoring through publishing (evaluation lives in the standalone [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI).
-- **L1 / L2 / L3 context budgets**: offline token estimation across metadata, `SKILL.md` body, and `references/` · `scripts/` · `assets/`, flagging broken links and orphan files.
-- **10 deterministic lint rules + atomic `--fix`**: static checks (`SPEC-001` … `SEC-002`) with `--strict`, `--json`, GitHub Code Scanning SARIF 2.1.0 (`--sarif`), and `--fix-dry-run`.
-- **Independent tag versioning**: monorepo-native `<skill>/vX.Y.Z` tags alongside single-skill `vX.Y.Z` tags, with zero bump commits.
-- **Reproducible release bundles**: deterministic `.zip` and `.tar.gz` archives, SHA-256 checksums, path-level changelogs, zero-config `--snapshot` dry runs, and GitHub Releases / ClawHub publishers.
+- **AAIF AgentSkills Compatible** — Built natively for the [AAIF AgentSkills](https://agentskills.io) open standard so every skill stays portable across compliant AI agents.
+- **Measurable Quality & Context** — Keep token budgets, progressive disclosure, and safety checks visible and enforceable before release.
+- **Full Production SDLC** — One offline, deterministic workflow from scaffolding to publishing, cleanly decoupled from standalone [`agore-eval`](https://github.com/agore-dev/agore-eval).
+- **Reproducible, Tag-Driven Releases** — Ship independently versioned skills to GitHub Releases or ClawHub with zero version-bump commits.
 
 ## Documentation & Community
 

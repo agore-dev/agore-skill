@@ -69,12 +69,10 @@
 
 ## 核心特性
 
-- **原生兼容 AAIF AgentSkills 规范**：完整遵循 [AAIF AgentSkills](https://agentskills.io) 开放标准（`SKILL.md` 入口文件、`name` / `description` / `license` / `compatibility` / `allowed-tools` / `metadata` 标准 frontmatter 白名单、NFKC 名称校验与渐进式披露目录结构），确保产出的 Skill 可在各类兼容 Agent 中无缝复用。
-- **五个 SDLC 核心命令**：`init`、`create`、`inspect`、`lint` 与 `release` 覆盖从建仓到发布的完整链路（评测由独立的 [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI 提供）。
-- **L1 / L2 / L3 上下文预算**：离线估算元数据、`SKILL.md` 正文以及 `references/`、`scripts/`、`assets/` 的 Token 占用，并标出失效引用与孤儿文件。
-- **10 条确定性 lint 规则与原子 `--fix`**：内置 `SPEC-001` 至 `SEC-002` 静态检查，支持 `--strict`、`--json`、GitHub Code Scanning SARIF 2.1.0（`--sarif`）与 `--fix-dry-run` 预览。
-- **独立 Tag 版本管理**：原生支持 monorepo 中的 `<skill>/vX.Y.Z` 独立 Tag 与单 Skill 仓库的 `vX.Y.Z`，不产生版本号提交。
-- **可复现的发布产物**：构建字节级一致的 `.zip` 与 `.tar.gz` 归档、SHA-256 校验和及路径级变更日志，支持零配置 `--snapshot` 本地演练，并可发布到 GitHub Releases 与 ClawHub。
+- **兼容 AAIF AgentSkills 规范**：原生对齐 [AAIF AgentSkills](https://agentskills.io) 开放标准，确保产出的 Skill 可在各类兼容 Agent 间无缝迁移。
+- **质量与上下文可度量**：在发布前清晰量化 Token 预算与渐进式披露结构，通过离线静态门禁守住交付质量。
+- **覆盖完整生产生命周期**：以统一、确定性的工作流贯通构建与发布，并与独立的 [`agore-eval`](https://github.com/agore-dev/agore-eval) 评测工具清晰解耦。
+- **基于 Tag 的可复现交付**：以独立 Git Tag 驱动打包与多上游发布，不污染源码提交历史。
 
 ## 文档与社区
 
