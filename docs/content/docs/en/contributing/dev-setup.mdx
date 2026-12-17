@@ -13,9 +13,9 @@ Install [mise](https://mise.run):
 curl https://mise.run | sh
 ```
 
-`mise.toml` pins the entire toolchain (Go 1.26.12, Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint 1.7.12, shellcheck 0.12.0, GoReleaser 2.20.3, govulncheck 1.10.0, act 0.2.87, VHS 0.12.1). Docker is needed only if you run CI workflows locally via `act`.
+`mise.toml` at the repository root pins the full development toolchain (Go 1.26.12, Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint 1.7.12, shellcheck 0.12.0, GoReleaser 2.20.3, govulncheck 1.10.0, act 0.2.87, VHS 0.12.1). It activates automatically when you enter the repository; Docker is additionally required if you want to run GitHub Actions locally with `act`.
 
-Download dependencies and build the CLI:
+Pull down all Go and docs-site dependencies and build the binary:
 
 ```bash
 mise run setup
@@ -32,9 +32,9 @@ Tests live beside the code in every package using table-driven cases:
 | Layer | Command | What it covers |
 | --- | --- | --- |
 | Unit & race tests | `mise run test` / `mise run test:race` | Fast, deterministic package tests and race detection (`go test -race ./...`) |
-| Command tests | `mise run test` (`internal/cli/cli_test.go`) | Drives every Cobra command in-process against a fake `App` (no TTY, no network) |
-| Coverage gate | `mise run cover` | Runs `scripts/coverage.sh` (`-covermode=atomic`), failing below **90.0%** total statement coverage (`COVERAGE_MIN` / `COVERAGE_PROFILE`) |
-| End-to-end | `mise run e2e` | Runs `scripts/e2e.sh` with a freshly compiled binary inside a temp directory |
+| Command tests | `mise run test` (`internal/cli/cli_test.go`) | Injects fake Git, fake output streams, and fake publishers into `App`, driving every Cobra command in-process |
+| Coverage gate | `mise run cover` | Runs `scripts/coverage.sh` (`-covermode=atomic`), failing below **90.0%** statement coverage (overridable via `COVERAGE_MIN`; the profile defaults to `coverage.out`) |
+| End-to-end tests | `mise run e2e` | Runs `scripts/e2e.sh`, exercising the full lifecycle with the real compiled binary in a temp directory |
 
 A cross-package invariant in `internal/lint/rules_test.go` asserts that all three embedded scaffold templates (`minimal`, `progressive`, `scripted`) lint with **0 errors and 0 warnings**.
 
@@ -54,7 +54,9 @@ A cross-package invariant in `internal/lint/rules_test.go` asserts that all thre
 10. Verifies `SKILL.md` hash is identical before and after release.
 11. Confirms `dist/` never leaks into the repository.
 
-### Full local gate
+### Full local gate in one pass
+
+Before opening a PR, run the complete set of local checks that CI runs:
 
 ```bash
 mise run vet        # go vet ./...
@@ -64,9 +66,9 @@ mise run ci         # build + vet + test + test:race + cover
 mise run check      # ci + lint + security + docs:build + e2e
 ```
 
-## Run real GitHub workflows locally with `act`
+## Run the real CI workflows locally with `act`
 
-Requires Docker; makes no GitHub writes and needs no secrets:
+When pushing repeatedly just to verify `.github/workflows/` gets old, use the repository's built-in `act` environment to run the workflows in local containers (requires Docker; nothing is written remotely and no GitHub Secrets are consumed):
 
 ```bash
 mise run ci:act                        # Go (ubuntu leg), quality, lint, security
@@ -88,7 +90,11 @@ flowchart TB
 `}
 />
 
-Files involved: `.actrc`, `.github/act/{Dockerfile,ci.json,release-dry-run.json}`, and `scripts/act-{image,ci,release-dry-run}.sh`. Key caveats: Go jobs pass `GOFLAGS=-buildvcs=false` because act's copy mode omits `.git` (`lint` uses `--bind` for `goreleaser check`), coverage upload is guarded with `if: ${{ !env.ACT }}`, and macOS/Windows matrix legs remain GitHub-only.
+Relevant files for the local `act` environment are `.actrc`, `.github/act/Dockerfile`, `.github/act/ci.json`, `.github/act/release-dry-run.json`, and `scripts/act-*.sh`. Three known differences to keep in mind:
+
+- act's copy mode has no `.git`, so Go jobs work around it with `GOFLAGS=-buildvcs=false`; only the `lint` job uses `--bind`, because `goreleaser check` needs a Git repository context.
+- `act` does not support `upload-artifact@v7`, so the coverage upload step is guarded with `if: ${{ !env.ACT }}`.
+- The macOS / Windows matrix and `linux/amd64` run only on GitHub Actions; running locally on an ARM machine uses the native `linux/arm64`.
 
 ## Land your first pull request
 
@@ -107,7 +113,7 @@ Never commit directly to `main`; branch protection requires a pull request. Do n
   <Step>
     ### Implement and add table-driven tests
 
-    Keep one concern per package (see [Architecture & Offline Determinism](./architecture.mdx)), never import `internal/cli` from domain packages, and keep total statement coverage at or above 90.0%.
+    Keep one concern per package (see [Architecture](./architecture.mdx)); domain packages must never import `internal/cli`. Add happy-path and boundary cases to the matching `*_test.go`, keeping statement coverage at or above 90.0%.
   </Step>
   <Step>
     ### Pass the full local gate
@@ -117,14 +123,21 @@ Never commit directly to `main`; branch protection requires a pull request. Do n
     ```
   </Step>
   <Step>
-    ### Commit and open a PR
+    ### Commit with conventional prefixes and open a PR
 
-    Use GoReleaser changelog prefixes (`feat:`, `fix:`, `docs:`, `test:`, `chore:` — `docs:`, `test:`, and `chore:` are filtered out of the CLI changelog), push your branch, and fill out `.github/PULL_REQUEST_TEMPLATE.md` against `main`.
+    Commit prefixes line up with the GoReleaser changelog groups: `feat:`, `fix:`, `docs:`, `test:`, `chore:` (`docs:`, `test:`, and `chore:` are filtered out of the CLI binary changelog). For example:
+
+    ```bash
+    git commit -m "test(release): cover negated character classes in MatchExclude"
+    git push -u origin fix/your-change
+    ```
+
+    Open a PR against `main` and fill in `.github/PULL_REQUEST_TEMPLATE.md`. CI automatically runs the cross-platform Go matrix, the coverage gate, lint, `govulncheck`, the docs build, CodeQL, dependency review, and OpenSSF Scorecard.
   </Step>
 </Steps>
 
 ## Related
 
-- Codebase layout and injection model: [Architecture & Offline Determinism](./architecture.mdx)
-- Adding CLI commands or lint rules: [Extending Commands & Lint Rules](./extending.mdx)
-- Full `mise` task table, docs maintenance, and releases: [Maintainers Guide](./maintainers.mdx)
+- Code layering and package responsibilities: [Architecture](./architecture.mdx)
+- Adding commands or lint rules: [Extending commands & rules](./extending.mdx)
+- All `mise` tasks, docs upkeep, and the release process: [Maintenance & releases](./maintainers.mdx)
