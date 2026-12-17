@@ -23,12 +23,12 @@
 [![Docs](https://img.shields.io/badge/Docs-skill.agore.dev-0B6B4B?style=flat-square&logo=readthedocs&logoColor=white)](https://skill.agore.dev/zh/docs)
 [![Stars](https://img.shields.io/github/stars/agore-dev/agore-skill?style=flat-square&logo=github&color=D97706)](https://github.com/agore-dev/agore-skill)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-0B6B4B?style=flat-square&logo=github&logoColor=white)](CONTRIBUTING.md)
-[![Agent Skills Spec](https://img.shields.io/badge/Spec-Agent%20Skills-5146B8?style=flat-square)](https://agentskills.io)
+[![AAIF AgentSkills Spec](https://img.shields.io/badge/Spec-AAIF%20AgentSkills-5146B8?style=flat-square)](https://agentskills.io)
 [![X @yufeiminds](https://img.shields.io/badge/X-@yufeiminds-111318?style=flat-square&logo=x&logoColor=white)](https://x.com/yufeiminds)
 
 <p><strong>像发布软件一样发布 Agent Skills：离线、确定性、基于独立 Git Tag 版本化。</strong></p>
 
-[在线文档](https://skill.agore.dev/zh/docs) · [快速开始](#快速开始) · [录屏演示](#录屏演示) · [CLI 参考](https://skill.agore.dev/zh/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
+[在线文档](https://skill.agore.dev/zh/docs) · [快速开始](https://skill.agore.dev/zh/docs/quickstart) · [录屏演示](#录屏演示) · [CLI 参考](https://skill.agore.dev/zh/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
 
 </div>
 
@@ -36,7 +36,7 @@
 
 ## 简介
 
-**`agore-skill`** 是面向 [Agent Skills](https://agentskills.io) 的生产端 SDLC 命令行工具。它在单个轻快的 Go 二进制文件中整合了仓库初始化、Skill 脚手架生成、L1/L2/L3 上下文占用分析、静态 lint 与原子自动修复，以及基于独立 Git Tag 的可复现发布流程。
+**`agore-skill`** 是面向 Agentic AI Foundation（AAIF）[AgentSkills 规范](https://agentskills.io)的生产端 SDLC 命令行工具。它在单个轻快的 Go 二进制文件中整合了仓库初始化、Skill 脚手架生成、L1/L2/L3 上下文占用分析、静态 lint 与原子自动修复，以及基于独立 Git Tag 的可复现发布流程。
 
 它与 `npx skills`（skills.sh）等负责安装 Skill 的消费端工具严格正交，专注于 Skill 的构建、校验与交付，并始终坚持两条核心不变式：
 
@@ -65,39 +65,20 @@
 
 </details>
 
-> 访问 [skill.agore.dev](https://skill.agore.dev/zh) 查看每个命令的完整 VHS 终端录屏。
+> 访问 [skill.agore.dev](https://skill.agore.dev/zh) 查看每个命令的完整 VHS 终端录屏与使用指南。
 
 ## 核心特性
 
+- **原生兼容 AAIF AgentSkills 规范**：完整遵循 [AAIF AgentSkills](https://agentskills.io) 开放标准（`SKILL.md` 入口文件、`name` / `description` / `license` / `compatibility` / `allowed-tools` / `metadata` 标准 frontmatter 白名单、NFKC 名称校验与渐进式披露目录结构），确保产出的 Skill 可在各类兼容 Agent 中无缝复用。
 - **五个 SDLC 核心命令**：`init`、`create`、`inspect`、`lint` 与 `release` 覆盖从建仓到发布的完整链路（评测由独立的 [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI 提供）。
 - **L1 / L2 / L3 上下文预算**：离线估算元数据、`SKILL.md` 正文以及 `references/`、`scripts/`、`assets/` 的 Token 占用，并标出失效引用与孤儿文件。
 - **10 条确定性 lint 规则与原子 `--fix`**：内置 `SPEC-001` 至 `SEC-002` 静态检查，支持 `--strict`、`--json`、GitHub Code Scanning SARIF 2.1.0（`--sarif`）与 `--fix-dry-run` 预览。
 - **独立 Tag 版本管理**：原生支持 monorepo 中的 `<skill>/vX.Y.Z` 独立 Tag 与单 Skill 仓库的 `vX.Y.Z`，不产生版本号提交。
-- **可复现的发布产物**：构建字节级一致的 `.zip` 与 `.tar.gz` 归档、SHA-256 校验和及路径级变更日志，支持发布到 GitHub Releases 与 ClawHub。
-- **零配置与快照模式**：无需 `agore.yaml` 即可运行 `inspect`、`lint` 与 `release --snapshot`，本地无 Tag、无上传即可验证完整打包产物。
-
-## 快速开始
-
-通过 Homebrew 安装（或从 [GitHub Releases](https://github.com/agore-dev/agore-skill/releases) 下载预编译二进制文件）：
-
-```bash
-brew install agore-dev/tap/agore-skill
-```
-
-从空仓库一键跑通完整生命周期与本地快照打包：
-
-```bash
-agore-skill init --yes
-agore-skill create demo-skill -t progressive \
-  -d "Use when testing the agore-skill lifecycle end to end."
-agore-skill inspect
-agore-skill lint --strict
-agore-skill release --skill demo-skill --snapshot --clean
-```
-
-更多内容（如使用 `mise` 从源码构建、配置 CI 门禁与正式发布流程）请查阅 [5 分钟快速开始](https://skill.agore.dev/zh/docs/quickstart)。
+- **可复现的发布产物**：构建字节级一致的 `.zip` 与 `.tar.gz` 归档、SHA-256 校验和及路径级变更日志，支持零配置 `--snapshot` 本地演练，并可发布到 GitHub Releases 与 ClawHub。
 
 ## 文档与社区
+
+前往 **[skill.agore.dev](https://skill.agore.dev/zh)** 获取安装方式、5 分钟快速开始与完整技术文档：
 
 | 文档入口 | 内容说明 |
 | --- | --- |
@@ -108,6 +89,6 @@ agore-skill release --skill demo-skill --snapshot --clean
 | [配置参考](https://skill.agore.dev/zh/docs/reference/config) | 完整的 `agore.yaml` 字段、预算阈值、过滤规则与发布器配置 |
 | [AI / Agent 文档（`llms.txt`）](https://skill.agore.dev/llms.txt) | 面向 AI Agent 的全站 Markdown 页面索引 |
 
-**社区交流**：[参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [问题反馈](https://github.com/agore-dev/agore-skill/issues) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev)
+**社区交流**：[参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [问题反馈](https://github.com/agore-dev/agore-skill/issues) · [版本发布](https://github.com/agore-dev/agore-skill/releases) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev)
 
 **许可证**：[Apache-2.0](LICENSE) © 2026 Agore。

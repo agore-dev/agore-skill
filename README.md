@@ -23,12 +23,12 @@
 [![Docs](https://img.shields.io/badge/Docs-skill.agore.dev-0B6B4B?style=flat-square&logo=readthedocs&logoColor=white)](https://skill.agore.dev/en/docs)
 [![Stars](https://img.shields.io/github/stars/agore-dev/agore-skill?style=flat-square&logo=github&color=D97706)](https://github.com/agore-dev/agore-skill)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-0B6B4B?style=flat-square&logo=github&logoColor=white)](CONTRIBUTING.md)
-[![Agent Skills Spec](https://img.shields.io/badge/Spec-Agent%20Skills-5146B8?style=flat-square)](https://agentskills.io)
+[![AAIF AgentSkills Spec](https://img.shields.io/badge/Spec-AAIF%20AgentSkills-5146B8?style=flat-square)](https://agentskills.io)
 [![X @yufeiminds](https://img.shields.io/badge/X-@yufeiminds-111318?style=flat-square&logo=x&logoColor=white)](https://x.com/yufeiminds)
 
 <p><strong>Ship Agent Skills like software — deterministic, offline, tag-versioned.</strong></p>
 
-[Documentation](https://skill.agore.dev/en/docs) · [Quick Start](#quick-start) · [Demo](#demo) · [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
+[Documentation](https://skill.agore.dev/en/docs) · [Quick Start](https://skill.agore.dev/en/docs/quickstart) · [Demo](#demo) · [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
 
 </div>
 
@@ -36,7 +36,7 @@
 
 ## Overview
 
-**`agore-skill`** is the production-side SDLC CLI for [Agent Skills](https://agentskills.io). It unifies repository initialization, skill scaffolding, L1/L2/L3 context inspection, static linting with atomic autofix, and reproducible tag-based releasing in a single fast Go binary.
+**`agore-skill`** is the production-side SDLC CLI for the Agentic AI Foundation (AAIF) [AgentSkills specification](https://agentskills.io). It unifies repository initialization, skill scaffolding, L1/L2/L3 context inspection, static linting with atomic autofix, and reproducible tag-based releasing in a single fast Go binary.
 
 It stays strictly orthogonal to consumption installers such as `npx skills` (skills.sh) — those install skills, while `agore-skill` authors, validates, and ships them under two core invariants:
 
@@ -65,39 +65,20 @@ It stays strictly orthogonal to consumption installers such as `npx skills` (ski
 
 </details>
 
-> Explore all per-command VHS recordings on [skill.agore.dev](https://skill.agore.dev/en).
+> Explore all per-command VHS recordings and guides on [skill.agore.dev](https://skill.agore.dev/en).
 
 ## Key Features
 
+- **AAIF AgentSkills specification compatible**: enforces the official [AAIF AgentSkills](https://agentskills.io) standard (`SKILL.md` entrypoints, allowed frontmatter schema `name` / `description` / `license` / `compatibility` / `allowed-tools` / `metadata`, NFKC name validation, and progressive-disclosure layout) so skills stay portable across compliant AI agents.
 - **5-command SDLC**: `init`, `create`, `inspect`, `lint`, and `release` cover authoring through publishing (evaluation lives in the standalone [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI).
 - **L1 / L2 / L3 context budgets**: offline token estimation across metadata, `SKILL.md` body, and `references/` · `scripts/` · `assets/`, flagging broken links and orphan files.
 - **10 deterministic lint rules + atomic `--fix`**: static checks (`SPEC-001` … `SEC-002`) with `--strict`, `--json`, GitHub Code Scanning SARIF 2.1.0 (`--sarif`), and `--fix-dry-run`.
 - **Independent tag versioning**: monorepo-native `<skill>/vX.Y.Z` tags alongside single-skill `vX.Y.Z` tags, with zero bump commits.
-- **Reproducible release bundles**: deterministic `.zip` and `.tar.gz` archives, SHA-256 checksums, path-level changelogs, and GitHub Releases / ClawHub publishers.
-- **Zero-config & snapshot mode**: run `inspect`, `lint`, and `release --snapshot` without an `agore.yaml`, testing full bundles locally with no tag or upload.
-
-## Quick Start
-
-Install via Homebrew (or download prebuilt binaries from [GitHub Releases](https://github.com/agore-dev/agore-skill/releases)):
-
-```bash
-brew install agore-dev/tap/agore-skill
-```
-
-Run the full lifecycle from empty repository to local snapshot bundle:
-
-```bash
-agore-skill init --yes
-agore-skill create demo-skill -t progressive \
-  -d "Use when testing the agore-skill lifecycle end to end."
-agore-skill inspect
-agore-skill lint --strict
-agore-skill release --skill demo-skill --snapshot --clean
-```
-
-See the [5-minute Quickstart](https://skill.agore.dev/en/docs/quickstart) for source builds with `mise`, CI workflow setup, and publishing guides.
+- **Reproducible release bundles**: deterministic `.zip` and `.tar.gz` archives, SHA-256 checksums, path-level changelogs, zero-config `--snapshot` dry runs, and GitHub Releases / ClawHub publishers.
 
 ## Documentation & Community
+
+Visit **[skill.agore.dev](https://skill.agore.dev/en)** for installation instructions, the 5-minute Quickstart, and complete documentation:
 
 | Resource | Description |
 | --- | --- |
@@ -108,6 +89,6 @@ See the [5-minute Quickstart](https://skill.agore.dev/en/docs/quickstart) for so
 | [Configuration](https://skill.agore.dev/en/docs/reference/config) | Full `agore.yaml` schema, budgets, exclude filters, and publishers |
 | [AI / Agent Docs (`llms.txt`)](https://skill.agore.dev/llms.txt) | Machine-readable Markdown index of every documentation page |
 
-**Community**: [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/agore-dev/agore-skill/issues) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev)
+**Community**: [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/agore-dev/agore-skill/issues) · [Releases](https://github.com/agore-dev/agore-skill/releases) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev)
 
 **License**: [Apache-2.0](LICENSE) © 2026 Agore.
