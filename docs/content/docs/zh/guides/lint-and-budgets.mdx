@@ -105,7 +105,7 @@ agore-skill lint --changed --fix-dry-run
 
 ## 使用可复用的 GitHub Action
 
-仓库根目录提供复合 GitHub Action，它会下载经过 SHA-256 校验的 `agore-skill` 发布包，并在你的工作区中运行。先检出仓库，再通过 `uses` 引用该 Action：
+仓库根目录提供 JavaScript GitHub Action（`node24`），它会下载经过 SHA-256 校验的 `agore-skill` 发布包，并在你的工作区中运行。它可以直接在 Linux、macOS 和 Windows Runner 上运行，消费方工作流无需额外安装 Node.js。先检出仓库，再通过 `uses` 引用该 Action：
 
 ```yaml
 name: Validate Skills
@@ -138,7 +138,7 @@ Action 本身应固定到包含它的发布 Tag 或完整提交 SHA。该 Action
 | `version` | `latest` | 要安装的 CLI 版本，接受 `vX.Y.Z`、`X.Y.Z` 或 `latest`。为保证 CI 可复现，建议固定版本。 |
 | `working-directory` | `.` | 相对仓库根目录的运行目录。 |
 
-Action 提供一个输出 `version`，内容为 `agore-skill --version` 打印的版本文本。它支持 amd64 与 arm64 架构的 Linux、macOS 和 Windows Runner。在 Pull Request 中使用 `--changed` 时，需要像上例一样检出完整历史，让 `workspace.base` 分支可用于计算差异。
+Action 提供一个输出 `version`，内容为 `agore-skill --version` 打印的版本文本。它支持 amd64 与 arm64 架构的 Linux、macOS 和 Windows Runner。在 Pull Request 中使用 `--changed` 时，需要像上例一样检出完整历史，让 `workspace.base` 分支可用于计算差异。该 Action 运行打包后的 Node.js 程序，并通过参数数组直接调用 `agore-skill`，输入内容不会经过 shell 求值。
 
 ## 接入 GitHub 代码扫描（SARIF）
 

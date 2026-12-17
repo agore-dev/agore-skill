@@ -15,7 +15,7 @@ curl https://mise.run | sh
 
 仓库根目录的 `mise.toml` 锁定了全套开发工具版本（Go 1.26.12、Node 24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint 1.7.12、shellcheck 0.12.0、GoReleaser 2.20.3、govulncheck 1.10.0、act 0.2.87、VHS 0.12.1）。进入仓库目录后会自动激活。如需在本地用 `act` 跑 GitHub Actions，还需安装 Docker。
 
-拉取全部 Go 与文档站依赖并构建二进制：
+拉取全部 Go、文档站与 GitHub Action 依赖并构建二进制：
 
 ```bash
 mise run setup
@@ -35,6 +35,7 @@ mise run build
 | 命令集成测试 | `mise run test`（`internal/cli/cli_test.go`） | 向 `App` 注入假 Git、假输出流与假发布器，进程内驱动全部 Cobra 命令 |
 | 覆盖率门禁 | `mise run cover` | 执行 `scripts/coverage.sh`（`-covermode=atomic`），语句覆盖率低于 **90.0%** 即失败（可通过 `COVERAGE_MIN` 覆盖，profile 默认写入 `coverage.out`） |
 | 端到端测试 | `mise run e2e` | 运行 `scripts/e2e.sh`，在临时目录用真实编译产物跑通全生命周期 |
+| GitHub Action | `mise run action:check` | 运行 `action/` 下的 Node 24 单元与 HTTP 集成测试，并校验已提交的 esbuild 打包产物与源码一致 |
 
 还有一条跨包不变式：`internal/lint/rules_test.go` 会断言内置的三套脚手架模板（`minimal`、`progressive`、`scripted`）在 `lint` 下始终保持 **0 Error、0 Warning**。
 
@@ -63,7 +64,8 @@ mise run vet        # go vet ./...
 mise run lint       # golangci-lint、actionlint、shellcheck、goreleaser check
 mise run security   # govulncheck ./...
 mise run ci         # build + vet + test + test:race + cover
-mise run check      # ci + lint + security + docs:build + e2e
+mise run action:check # GitHub Action 测试与 bundle 一致性检查
+mise run check      # ci + lint + security + docs:build + action:check + e2e
 ```
 
 ## 用 `act` 在本地运行真实 CI 工作流

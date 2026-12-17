@@ -19,6 +19,9 @@ coverage.out
 /docs/*.tsbuildinfo
 /docs/next-env.d.ts
 
+# GitHub Action dependencies (the bundled action/dist/index.cjs is committed)
+/action/node_modules/
+
 # Editor and OS noise
 .DS_Store
 ._*

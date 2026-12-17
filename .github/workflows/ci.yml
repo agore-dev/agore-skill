@@ -50,24 +50,31 @@ jobs:
 
           go=false
           docs=false
+          action=false
           if [ -z "$changed" ]; then
             # Manual dispatch or an unknown diff base: validate both sides.
             go=true
             docs=true
+            action=true
           else
             while IFS= read -r file; do
               [ -z "$file" ] && continue
               case "$file" in
                 docs/*) docs=true ;;
+                action/*|action.yml) action=true ;;
+                mise.toml) go=true; action=true ;;
                 .github/ISSUE_TEMPLATE/*) ;;
                 README*|CHANGELOG*|LICENSE*|*.md) ;;
                 *) go=true ;;
               esac
             done <<< "$changed"
           fi
-          echo "go=$go" >> "$GITHUB_OUTPUT"
-          echo "docs=$docs" >> "$GITHUB_OUTPUT"
-          printf 'changed scope: go=%s docs=%s\n' "$go" "$docs"
+          {
+            echo "go=$go"
+            echo "docs=$docs"
+            echo "action=$action"
+          } >> "$GITHUB_OUTPUT"
+          printf 'changed scope: go=%s docs=%s action=%s\n' "$go" "$docs" "$action"
 
       - name: Install pinned tools
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
@@ -95,3 +102,9 @@ jobs:
         run: |
           pnpm --dir docs install --frozen-lockfile
           pnpm --dir docs typecheck
+
+      - name: Action tests and bundle check
+        if: steps.changes.outputs.action == 'true'
+        run: |
+          pnpm --dir action install --frozen-lockfile
+          mise run action:check

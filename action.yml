@@ -1,5 +1,5 @@
 name: agore-skill
-description: Install agore-skill and run an Agent Skills lifecycle command.
+description: Install a checksum-verified agore-skill release and run an Agent Skills lifecycle command.
 author: Agore
 
 branding:
@@ -23,17 +23,7 @@ inputs:
 outputs:
   version:
     description: The version reported by the installed agore-skill binary.
-    value: ${{ steps.agore_skill.outputs.version }}
 
 runs:
-  using: composite
-  steps:
-    - name: Run agore-skill
-      id: agore_skill
-      shell: bash
-      env:
-        AGORE_SKILL_ACTION_PATH: ${{ github.action_path }}
-        AGORE_SKILL_ARGS: ${{ inputs.args }}
-        AGORE_SKILL_VERSION: ${{ inputs.version }}
-        AGORE_SKILL_WORKDIR: ${{ inputs.working-directory }}
-      run: bash "$AGORE_SKILL_ACTION_PATH/scripts/github-action.sh"
+  using: node24
+  main: action/dist/index.cjs

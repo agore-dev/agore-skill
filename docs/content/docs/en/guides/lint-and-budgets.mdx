@@ -105,7 +105,7 @@ agore-skill lint --changed --fix-dry-run
 
 ## Use the reusable GitHub Action
 
-The repository root ships a composite GitHub Action that downloads a checksum-verified `agore-skill` release and runs it in your workspace. Check out the repository first, then call the action with `uses`:
+The repository root ships a JavaScript GitHub Action (`node24`) that downloads a checksum-verified `agore-skill` release and runs it in your workspace. It runs natively on Linux, macOS, and Windows runners without requiring Node.js setup in the consumer workflow. Check out the repository first, then call the action with `uses`:
 
 ```yaml
 name: Validate Skills
@@ -138,7 +138,7 @@ Pin the action itself to a release tag or full commit SHA that includes this act
 | `version` | `latest` | Release version of the CLI to install. Accepts `vX.Y.Z`, `X.Y.Z`, or `latest`. Pin it for reproducible CI. |
 | `working-directory` | `.` | Directory, relative to the repository root, to run the command in. |
 
-The action exposes one output, `version`, containing the version string printed by `agore-skill --version`. It supports Linux, macOS, and Windows runners on amd64 and arm64. When you use `--changed` on a pull request, check out full history (as shown above) so the `workspace.base` branch is available for the diff.
+The action exposes one output, `version`, containing the version string printed by `agore-skill --version`. It supports Linux, macOS, and Windows runners on amd64 and arm64. When you use `--changed` on a pull request, check out full history (as shown above) so the `workspace.base` branch is available for the diff. The action runs a bundled Node.js program and invokes `agore-skill` directly with an argument array, so input values are never evaluated by a shell.
 
 ## GitHub code scanning with SARIF
 

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **Reusable GitHub Action**: added a root composite `action.yml` that downloads a checksum-verified `agore-skill` release and runs a configurable CLI command in the consumer workspace. Inputs are `args` (default `lint`), `version` (default `latest`), and `working-directory` (default `.`), with a `version` output; tests cover the action metadata, release download and checksum verification, argument validation, and exit-code propagation.
+- **Reusable GitHub Action**: added a root Node 24 JavaScript action (`action.yml`, bundled `action/dist/index.cjs`) that downloads a checksum-verified `agore-skill` release with `@actions/tool-cache` and runs a configurable CLI command in the consumer workspace. Inputs are `args` (default `lint`), `version` (default `latest`), and `working-directory` (default `.`), with a `version` output; Node tests cover metadata, quote-aware argument parsing, release resolution, checksum verification, extraction, and exit-code propagation, and CI verifies the committed bundle is up to date.
 
 ### Changed (clean-break refactor)
 

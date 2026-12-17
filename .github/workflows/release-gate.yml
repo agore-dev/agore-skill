@@ -39,6 +39,10 @@ jobs:
         run: mise run security
       - name: CLI lifecycle e2e
         run: mise run e2e
+      - name: Install action dependencies
+        run: pnpm --dir action install --frozen-lockfile
+      - name: Action tests and bundle check
+        run: mise run action:check
       - name: Install docs dependencies
         run: pnpm --dir docs install --frozen-lockfile
       - name: Typecheck docs

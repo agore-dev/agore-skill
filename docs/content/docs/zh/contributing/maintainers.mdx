@@ -11,7 +11,7 @@ description: mise 任务清单、GitHub Actions 工作流、文档站与 VHS 录
 
 | 任务 | 依赖 | 执行内容 |
 | --- | --- | --- |
-| `setup` | 无 | `go mod download` 与 `pnpm --dir docs install --frozen-lockfile` |
+| `setup` | 无 | `go mod download`、`pnpm --dir docs install --frozen-lockfile` 与 `pnpm --dir action install --frozen-lockfile` |
 | `build` | 无 | `go build -trimpath -o bin/agore-skill ./cmd/agore-skill` |
 | `vet` | 无 | `go vet ./...` |
 | `test` | 无 | `go test ./...` |
@@ -21,10 +21,14 @@ description: mise 任务清单、GitHub Actions 工作流、文档站与 VHS 录
 | `security` | 无 | `govulncheck ./...` |
 | `docs:install` | 无 | `pnpm --dir docs install --frozen-lockfile` |
 | `docs:build` | 无 | `pnpm --dir docs build` |
+| `action:install` | 无 | `pnpm --dir action install --frozen-lockfile` |
+| `action:test` | 无 | `pnpm --dir action test` |
+| `action:build` | 无 | `pnpm --dir action build`（改写 `action/dist/index.cjs`） |
+| `action:check` | 无 | `pnpm --dir action check`（bundle 一致性与测试） |
 | `docs:vhs` | 无 | 使用 VHS 渲染 `docs/vhs/*.tape` 到 `docs/public/demos/` |
 | `e2e` | 无 | `sh scripts/e2e.sh` |
 | `ci` | `build`、`vet`、`test`、`test:race`、`cover` | 等价于 CI 的 Go 质量门禁 |
-| `check` | `ci`、`lint`、`security`、`docs:build`、`e2e` | 提交 PR 前必须通过的完整本地门禁 |
+| `check` | `ci`、`lint`、`security`、`docs:build`、`action:check`、`e2e` | 提交 PR 前必须通过的完整本地门禁 |
 | `ci:act` | 无 | `sh scripts/act-ci.sh`（通过 Docker + act 本地跑 CI） |
 | `release:act-dry-run` | 无 | `sh scripts/act-release-dry-run.sh`（本地 GoReleaser 快照演练） |
 
@@ -120,5 +124,5 @@ git push origin vX.Y.Z
 
 - **OpenSSF Scorecard**：私有仓库阶段 `scorecard.yml` 保持 `publish_results: false`。公开仓库后改为 `true`，重跑工作流以生成徽章并在 [bestpractices.dev](https://www.bestpractices.dev/) 完成登记。
 - **供应链加固**：所有第三方 Action 锁定 Commit SHA，GoReleaser 产物经 cosign 无密钥签名。CI `security` 任务使用锁定 Go 1.26.12 运行 `govulncheck ./...` 确保标准库零可达漏洞。
-- **Dependabot（`.github/dependabot.yml`）**：每周一错峰（`06:00` / `06:15` / `06:30 UTC`）自动检查 `gomod`（根目录，标签 `go`）、`npm`（`docs/`）与 `github-actions`，每个生态最多 5 个未合并 PR，minor 与 patch 更新自动合并为单 PR。
+- **Dependabot（`.github/dependabot.yml`）**：每周一错峰（`06:00` / `06:15` / `06:30 UTC`）自动检查 `gomod`（根目录，标签 `go`）、`npm`（`docs/` 与 `action/`）与 `github-actions`，每个生态最多 5 个未合并 PR，minor 与 patch 更新自动合并为单 PR。
 - **分支保护**：`main` 保持要求 PR 评审、分支最新以及 `go`、`quality`、`lint`、`security`、`docs` 全部检查通过。

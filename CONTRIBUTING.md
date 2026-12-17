@@ -12,7 +12,7 @@ Everything is pinned in [`mise.toml`](mise.toml): Go, Node, pnpm, golangci-lint,
 git clone https://github.com/agore-dev/agore-skill
 cd agore-skill
 mise install      # installs every pinned tool
-mise run setup    # go mod download + pnpm --dir docs install --frozen-lockfile
+mise run setup    # go mod download + docs and action pnpm install --frozen-lockfile
 ```
 
 ## Build, test, coverage
