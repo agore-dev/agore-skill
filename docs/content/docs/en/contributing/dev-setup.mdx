@@ -15,7 +15,7 @@ curl https://mise.run | sh
 
 `mise.toml` at the repository root pins the full development toolchain (Go 1.26.12, Node 24.14.0, pnpm 10.32.1, golangci-lint 2.15.0, actionlint 1.7.12, shellcheck 0.12.0, GoReleaser 2.20.3, govulncheck 1.10.0, act 0.2.87, VHS 0.12.1). It activates automatically when you enter the repository; Docker is additionally required if you want to run GitHub Actions locally with `act`.
 
-Pull down all Go and docs-site dependencies and build the binary:
+Pull down all Go, docs-site, and GitHub Action dependencies and build the binary:
 
 ```bash
 mise run setup
@@ -35,6 +35,7 @@ Tests live beside the code in every package using table-driven cases:
 | Command tests | `mise run test` (`internal/cli/cli_test.go`) | Injects fake Git, fake output streams, and fake publishers into `App`, driving every Cobra command in-process |
 | Coverage gate | `mise run cover` | Runs `scripts/coverage.sh` (`-covermode=atomic`), failing below **90.0%** statement coverage (overridable via `COVERAGE_MIN`; the profile defaults to `coverage.out`) |
 | End-to-end tests | `mise run e2e` | Runs `scripts/e2e.sh`, exercising the full lifecycle with the real compiled binary in a temp directory |
+| GitHub Action | `mise run action:check` | Runs the Node 24 unit and HTTP integration tests under `action/` and verifies the committed esbuild bundle is current |
 
 A cross-package invariant in `internal/lint/rules_test.go` asserts that all three embedded scaffold templates (`minimal`, `progressive`, `scripted`) lint with **0 errors and 0 warnings**.
 
@@ -63,7 +64,8 @@ mise run vet        # go vet ./...
 mise run lint       # golangci-lint, actionlint, shellcheck, goreleaser check
 mise run security   # govulncheck ./...
 mise run ci         # build + vet + test + test:race + cover
-mise run check      # ci + lint + security + docs:build + e2e
+mise run action:check # GitHub Action tests + bundle freshness check
+mise run check      # ci + lint + security + docs:build + action:check + e2e
 ```
 
 ## Run the real CI workflows locally with `act`

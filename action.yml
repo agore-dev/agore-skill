@@ -1,0 +1,29 @@
+name: agore-skill
+description: Install a checksum-verified agore-skill release and run an Agent Skills lifecycle command.
+author: Agore
+
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  args:
+    description: Space-separated arguments passed to agore-skill; the first token must be one of init, create, inspect, lint, or release.
+    required: false
+    default: lint
+  version:
+    description: agore-skill release version to install, for example v0.3.0, 0.3.0, or latest.
+    required: false
+    default: latest
+  working-directory:
+    description: Directory, relative to the repository root, to run agore-skill in.
+    required: false
+    default: .
+
+outputs:
+  version:
+    description: The version reported by the installed agore-skill binary.
+
+runs:
+  using: node24
+  main: action/dist/index.cjs

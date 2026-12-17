@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Reusable GitHub Action**: added a root Node 24 JavaScript action (`action.yml`, bundled `action/dist/index.cjs`) that downloads a checksum-verified `agore-skill` release with `@actions/tool-cache` and runs a configurable CLI command in the consumer workspace. Inputs are `args` (default `lint`), `version` (default `latest`), and `working-directory` (default `.`), with a `version` output; Node tests cover metadata, quote-aware argument parsing, release resolution, checksum verification, extraction, and exit-code propagation, and CI verifies the committed bundle is up to date.
+
 ### Changed (clean-break refactor)
 
 - **Five-command SDLC surface**: the top-level CLI is now exactly `init`, `create`, `inspect`, `lint` and `release`. The `eval` command, `ui.EvalHint` and the generated workflow's evaluation step were removed; evaluation is provided by the standalone `agore-eval` CLI. The CLI uses the pure Charmbracelet v2 stack (`charm.land/lipgloss/v2`, `charm.land/bubbles/v2`, `charm.land/huh/v2`, `github.com/charmbracelet/fang`) with a unified `--no-color` flag and automatic plain-text output for non-TTY stdout and `NO_COLOR`.

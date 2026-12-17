@@ -11,7 +11,7 @@ Day-to-day repository maintenance lives in `mise.toml` and `.github/workflows/`.
 
 | Task | Depends on | Runs |
 | --- | --- | --- |
-| `setup` | — | `go mod download` and `pnpm --dir docs install --frozen-lockfile` |
+| `setup` | — | `go mod download`, `pnpm --dir docs install --frozen-lockfile` and `pnpm --dir action install --frozen-lockfile` |
 | `build` | — | `go build -trimpath -o bin/agore-skill ./cmd/agore-skill` |
 | `vet` | — | `go vet ./...` |
 | `test` | — | `go test ./...` |
@@ -21,10 +21,14 @@ Day-to-day repository maintenance lives in `mise.toml` and `.github/workflows/`.
 | `security` | — | `govulncheck ./...` |
 | `docs:install` | — | `pnpm --dir docs install --frozen-lockfile` |
 | `docs:build` | — | `pnpm --dir docs build` |
+| `action:install` | — | `pnpm --dir action install --frozen-lockfile` |
+| `action:test` | — | `pnpm --dir action test` |
+| `action:build` | — | `pnpm --dir action build` (rewrites `action/dist/index.cjs`) |
+| `action:check` | — | `pnpm --dir action check` (bundle freshness + tests) |
 | `docs:vhs` | — | Renders `docs/vhs/*.tape` into `docs/public/demos/` |
 | `e2e` | — | `sh scripts/e2e.sh` |
 | `ci` | `build`, `vet`, `test`, `test:race`, `cover` | CI-equivalent Go gate |
-| `check` | `ci`, `lint`, `security`, `docs:build`, `e2e` | Full local PR gate |
+| `check` | `ci`, `lint`, `security`, `docs:build`, `action:check`, `e2e` | Full local PR gate |
 | `ci:act` | — | `sh scripts/act-ci.sh` (Docker + act) |
 | `release:act-dry-run` | — | `sh scripts/act-release-dry-run.sh` (GoReleaser snapshot via act) |
 
@@ -118,5 +122,5 @@ Rehearse with `agore-skill release --skill <skill> --snapshot --clean`, then tag
 
 - **OpenSSF Scorecard**: keep `publish_results: false` while the repository is private; flip it to `true` once public, re-run the workflow to generate the badge, and register at [bestpractices.dev](https://www.bestpractices.dev/).
 - **Supply-chain hardening**: all third-party Actions are pinned to commit SHAs; GoReleaser artifacts are signed keylessly with cosign; the CI `security` job runs `govulncheck ./...` on the pinned Go toolchain to keep reachable standard-library findings at zero.
-- **Dependabot (`.github/dependabot.yml`)**: weekly checks on Mondays, staggered (`06:00` / `06:15` / `06:30 UTC`) across `gomod` (repository root, label `go`), `npm` (`docs/`), and `github-actions`, up to 5 open PRs per ecosystem, with minor and patch updates grouped into a single PR.
+- **Dependabot (`.github/dependabot.yml`)**: weekly checks on Mondays, staggered (`06:00` / `06:15` / `06:30 UTC`) across `gomod` (repository root, label `go`), `npm` (`docs/` and `action/`), and `github-actions`, up to 5 open PRs per ecosystem, with minor and patch updates grouped into a single PR.
 - **Branch protection**: `main` requires PR review, up-to-date branches, and green `go`, `quality`, `lint`, `security`, and `docs` checks.
