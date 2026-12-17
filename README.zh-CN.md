@@ -36,7 +36,7 @@
 
 ## 简介
 
-**`agore-skill`** 是面向 Agentic AI Foundation（AAIF）[AgentSkills 规范](https://agentskills.io)的生产端 SDLC 命令行工具。它在单个轻快的 Go 二进制文件中整合了仓库初始化、Skill 脚手架生成、L1/L2/L3 上下文占用分析、静态 lint 与原子自动修复，以及基于独立 Git Tag 的可复现发布流程。
+**`agore-skill`** 是原生兼容 Agentic AI Foundation（AAIF）[AgentSkills 规范](https://agentskills.io)的生产端 SDLC 命令行工具，确保产出的 Skill 可在各类兼容 Agent 间无缝迁移。它在单个轻快的 Go 二进制文件中整合了仓库初始化、Skill 脚手架生成、L1/L2/L3 上下文占用分析、静态 lint 与原子自动修复，以及基于独立 Git Tag 的可复现发布流程。
 
 它与 `npx skills`（skills.sh）等负责安装 Skill 的消费端工具严格正交，专注于 Skill 的构建、校验与交付，并始终坚持两条核心不变式：
 
@@ -67,16 +67,9 @@
 
 > 访问 [skill.agore.dev](https://skill.agore.dev/zh) 查看每个命令的完整 VHS 终端录屏与使用指南。
 
-## 核心特性
-
-- **兼容 AAIF AgentSkills 规范**：原生对齐 [AAIF AgentSkills](https://agentskills.io) 开放标准，确保产出的 Skill 可在各类兼容 Agent 间无缝迁移。
-- **质量与上下文可度量**：在发布前清晰量化 Token 预算与渐进式披露结构，通过离线静态门禁守住交付质量。
-- **覆盖完整生产生命周期**：以统一、确定性的工作流贯通构建与发布，并与独立的 [`agore-eval`](https://github.com/agore-dev/agore-eval) 评测工具清晰解耦。
-- **基于 Tag 的可复现交付**：以独立 Git Tag 驱动打包与多上游发布，不污染源码提交历史。
-
 ## 文档与社区
 
-前往 **[skill.agore.dev](https://skill.agore.dev/zh)** 获取安装方式、5 分钟快速开始与完整技术文档：
+前往官网 **[skill.agore.dev](https://skill.agore.dev/zh)** 了解完整特性介绍、安装方式、5 分钟快速开始与技术文档：
 
 | 文档入口 | 内容说明 |
 | --- | --- |

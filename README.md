@@ -36,7 +36,7 @@
 
 ## Overview
 
-**`agore-skill`** is the production-side SDLC CLI for the Agentic AI Foundation (AAIF) [AgentSkills specification](https://agentskills.io). It unifies repository initialization, skill scaffolding, L1/L2/L3 context inspection, static linting with atomic autofix, and reproducible tag-based releasing in a single fast Go binary.
+**`agore-skill`** is a production-side SDLC CLI built for native compatibility with the Agentic AI Foundation (AAIF) [AgentSkills specification](https://agentskills.io), so every skill stays portable across compliant AI agents. It unifies repository initialization, skill scaffolding, L1/L2/L3 context inspection, static linting with atomic autofix, and reproducible tag-based releasing in a single fast Go binary.
 
 It stays strictly orthogonal to consumption installers such as `npx skills` (skills.sh) — those install skills, while `agore-skill` authors, validates, and ships them under two core invariants:
 
@@ -67,16 +67,9 @@ It stays strictly orthogonal to consumption installers such as `npx skills` (ski
 
 > Explore all per-command VHS recordings and guides on [skill.agore.dev](https://skill.agore.dev/en).
 
-## Key Features
-
-- **AAIF AgentSkills Compatible** — Built natively for the [AAIF AgentSkills](https://agentskills.io) open standard so every skill stays portable across compliant AI agents.
-- **Measurable Quality & Context** — Keep token budgets, progressive disclosure, and safety checks visible and enforceable before release.
-- **Full Production SDLC** — One offline, deterministic workflow from scaffolding to publishing, cleanly decoupled from standalone [`agore-eval`](https://github.com/agore-dev/agore-eval).
-- **Reproducible, Tag-Driven Releases** — Ship independently versioned skills to GitHub Releases or ClawHub with zero version-bump commits.
-
 ## Documentation & Community
 
-Visit **[skill.agore.dev](https://skill.agore.dev/en)** for installation instructions, the 5-minute Quickstart, and complete documentation:
+Explore **[skill.agore.dev](https://skill.agore.dev/en)** for the full feature walkthrough, installation guide, 5-minute Quickstart, and complete documentation:
 
 | Resource | Description |
 | --- | --- |
