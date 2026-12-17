@@ -69,14 +69,35 @@ task is safe before this directory is populated.
   in ffmpeg 9 with VHS 0.12, so every tape keeps the Catppuccin Mocha colors
   as an inline JSON palette. Colors are part of what the demos demonstrate,
   so the theme is a recording setting, not a docs setting.
-- **Sizing**: 1280×640 px, `FontSize 18`, `Framerate 24`, `TypingSpeed 25ms`,
-  `CursorBlink false`. FontSize 22 is enough for the TUI demos but wraps the
-  ~108-column help and checksum lines; 18px at 1280px keeps every recorded
-  line on one row.
+- **Sizing**: `Width 1280`, `FontSize 18`, `Framerate 24`, `TypingSpeed 20ms`,
+  `CursorBlink false`, and a **per-tape `Height`** sized to what the tape
+  actually records: content rows + 2 margin rows (~24 px per row plus 60 px
+  padding on each edge). FontSize 22 would wrap the wide help and checksum
+  lines; 18px at 1280px gives a 103-column terminal, where every recorded
+  line fits on one row except the two-sentence `--help` intro (wraps to a
+  second line — that is why `help.tape` is the tall outlier). Current
+  heights:
+
+  | Tape                    | Height | Why                                  |
+  | ----------------------- | ------ | ------------------------------------ |
+  | `workflow-init.tape`    | 260    | command + 1 output line              |
+  | `workflow-lint.tape`    | 260    | command + 1 output line              |
+  | `workflow-create.tape`  | 300    | long command wraps to 2 rows         |
+  | `workflow-inspect.tape` | 500    | 12-row budget panel                  |
+  | `workflow-release.tape` | 460    | release block + `ls dist/`           |
+  | `help.tape`             | 780    | full `--help` needs 27 rows          |
+  | `create.tape`           | 600    | huh form needs 18 rows at its peak   |
+  | `lint-release.tape`     | 570    | four commands stacked                |
+
+  When CLI output changes, re-measure: render the tape, extract the last
+  frame, and raise/lower `Height` in ~20 px steps so the prompt line sits
+  about two rows above the bottom edge. Never let the recorded output
+  scroll: the current `help.tape` window (22 rows at the old 640 px height)
+  used to clip the top of `--help`.
 
 ## Size budget
 
-Each GIF stays under ~200 KB today (budget: 6 MB). Growth levers, in order:
+Each GIF stays well under the 6 MB budget (currently ~13–195 KB). Growth levers, in order:
 shorter `Sleep`s, fewer keystrokes, `Framerate` 20. GIF frames only store
 pixels that changed, so quiet stretches are cheap but not free. Tapes render
 GIF only; the one exception is `create.tape`, which also declares an MP4

@@ -20,10 +20,10 @@ Output "docs/public/demos/lint-release.gif"
 # --- Recording settings -------------------------------------------------
 
 Set Width 1280
-Set Height 640
+Set Height 570
 Set FontSize 18
 Set Framerate 24
-Set TypingSpeed 25ms
+Set TypingSpeed 20ms
 Set Theme { "background": "#1e1e2e", "foreground": "#cdd6f4", "black": "#45475a", "red": "#f38ba8", "green": "#a6e3a1", "yellow": "#f9e2af", "blue": "#89b4fa", "magenta": "#f5c2e7", "cyan": "#94e2d5", "white": "#bac2de", "brightBlack": "#585b70", "brightRed": "#f38ba8", "brightGreen": "#a6e3a1", "brightYellow": "#f9e2af", "brightBlue": "#89b4fa", "brightMagenta": "#f5c2e7", "brightCyan": "#94e2d5", "brightWhite": "#a6adc8" }
 Set CursorBlink false
 
@@ -59,17 +59,17 @@ Show
 Type "agore-skill lint --strict"
 Enter
 Wait+Screen /No lint issues/
-Sleep 1.5s
+Sleep 1s
 
 Type "agore-skill release --skill demo-skill --snapshot --clean"
 Enter
 Wait+Screen /CHANGELOG/
-Sleep 2s
+Sleep 1.2s
 
 Type "ls dist/"
 Enter
-Sleep 1s
+Sleep 800ms
 
 Type "cat dist/demo-skill_v0.0.0-snapshot_checksums.txt"
 Enter
-Sleep 1.5s
+Sleep 1.2s

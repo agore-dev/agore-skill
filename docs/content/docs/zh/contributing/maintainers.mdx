@@ -88,7 +88,7 @@ mise run docs:vhs
 
 - 在 `Hide` / `Show` 块中重建隔离目录 `/tmp/agore-vhs-*`，不泄露本机用户名或路径。
 - 设置 `export PATH="$PWD/bin:$PATH"`、`export PS1='$ '`、`Env COLORTERM "truecolor"`、`Env TERM "xterm-256color"`、`Env NO_COLOR ""`。
-- 统一主题 `Catppuccin Mocha`、分辨率 `1280×640`、`FontSize 18`、`Framerate 24`、`TypingSpeed 25ms`、`CursorBlink false`。
+- 统一主题 `Catppuccin Mocha`、`Width 1280` 加按内容逐 tape 设定的 `Height`（详见 `docs/vhs/README.md`）、`FontSize 18`、`Framerate 24`、`TypingSpeed 20ms`、`CursorBlink false`。
 - 单个 GIF 控制在 6 MB 以内（当前均在 50–200 KB），录制后用 `ffmpeg -ss 5 -i docs/public/demos/create.gif -vframes 1 /tmp/frame.png` 抽帧核查配色与隐私。
 
 ## 双轨发版流程
