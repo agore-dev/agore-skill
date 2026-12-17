@@ -119,6 +119,6 @@ git push origin vX.Y.Z
 ## OpenSSF 安全基线与 Dependabot
 
 - **OpenSSF Scorecard**：私有仓库阶段 `scorecard.yml` 保持 `publish_results: false`；公开仓库后改为 `true`，重跑工作流以生成徽章并在 [bestpractices.dev](https://www.bestpractices.dev/) 完成登记。
-- **供应链加固**：所有第三方 Action 锁定 Commit SHA；GoReleaser 产物经 cosign 无密钥签名；CI `security` 任务使用锁定 Go 1.26.11 运行 `govulncheck ./...` 确保标准库零可达漏洞。
+- **供应链加固**：所有第三方 Action 锁定 Commit SHA；GoReleaser 产物经 cosign 无密钥签名；CI `security` 任务使用锁定 Go 1.26.12 运行 `govulncheck ./...` 确保标准库零可达漏洞。
 - **Dependabot（`.github/dependabot.yml`）**：每周一错峰（`06:00` / `06:15` / `06:30 UTC`）自动检查 `gomod`（根目录，标签 `go`）、`npm`（`docs/`）与 `github-actions`，每个生态最多 5 个未合并 PR，minor 与 patch 更新自动合并为单 PR。
 - **分支保护**：`main` 保持要求 PR 评审、分支最新以及 `go`、`quality`、`lint`、`security`、`docs` 全部检查通过。
