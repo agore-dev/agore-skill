@@ -3,9 +3,11 @@ title: JSON & SARIF
 description: Field-by-field reference for inspect --json, lint --json diagnostics, lint --sarif, and the offline token estimator.
 ---
 
-`agore-skill` emits three machine-readable formats: `inspect --json`, `lint --json`, and `lint --sarif`. Keys below match the exact serialized JSON field names.
+`agore-skill` offers three structured outputs for automation and CI tooling: `inspect --json`, `lint --json`, and `lint --sarif`. Key names below match the serialized output exactly.
 
-## `inspect --json` (`[]inspect.Report`)
+## The `inspect --json` report structure
+
+The output is a 2-space-indented JSON array (`[]inspect.Report`) with one object per skill:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -14,33 +16,77 @@ description: Field-by-field reference for inspect --json, lint --json diagnostic
 | `l1_tokens` | `int` | Estimated tokens of trimmed `name + " " + description`. |
 | `l2_tokens` | `int` | Estimated tokens of the `SKILL.md` body. |
 | `l2_lines` | `int` | Line count of the `SKILL.md` body (trailing newline excluded). |
-| `l3_total_tokens` | `int` | Sum of token estimates over **all** scanned text files (binary files contribute `0`). |
+| `l3_total_tokens` | `int` | Token sum over **all** scanned attached text files (not limited to referenced ones); binary files are excluded. |
 | `latest_version` | `string` | Newest `<skill>/v*` SemVer tag without prefix (e.g. `v1.2.0`; root skill also falls back to `v*`). Omitted if none. |
 | `unreleased_commits` | `int` | Commits since `latest_version` touching the skill directory. Omitted when `0` or no tag. |
 | `files` | `[]FileStat` | All scanned regular files plus synthetic entries for broken references. |
 | `broken_refs` | `[]string` | Sorted list of missing referenced relative paths. |
 | `orphan_files` | `[]string` | Sorted list of unreachable files under `references/` or `scripts/`. |
 
-### `FileStat`
+### `FileStat` element fields
 
-Sorted by `rel_path`. Includes regular files filtered through [the file funnel](./release-format.mdx#the-file-funnel) (excluding `SKILL.md` itself):
+The `files` array is sorted by `rel_path`, contains regular files only (never `SKILL.md` itself), and follows [the file funnel](./release-format.mdx#the-file-funnel):
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `rel_path` | `string` | Slash-separated path relative to the skill directory. |
-| `category` | `string` | `"references"`, `"scripts"`, `"assets"`, or `"other"`. |
+| `rel_path` | `string` | Forward-slash path relative to the skill directory. |
+| `category` | `string` | `"references"`, `"scripts"`, or `"assets"` when the top-level directory matches, otherwise `"other"`. Broken references are classified by their path using the same rule. |
 | `tokens` | `int` | Token estimate (`0` for broken refs and binary files). |
 | `lines` | `int` | Line count (`0` for broken refs and binary files). |
 | `bytes` | `int64` | Byte size (`0` for broken refs). |
-| `referenced` | `bool` | Reachable from `SKILL.md` directly or transitively via `references/*.md`. |
-| `exists` | `bool` | `false` marks a broken reference. |
+| `referenced` | `bool` | Whether the file can be reached from `SKILL.md` directly or transitively via `references/*.md`. |
+| `exists` | `bool` | `false` marks a broken reference (mentioned but the file is missing). |
 | `executable` | `bool` | True when any execute bit (`mode & 0111`) is set. |
 | `has_shebang` | `bool` | True when content begins with `#!`. |
-| `binary` | `bool` | True when a NUL byte (`0x00`) appears in the first 512 bytes. Omitted when false. |
+| `binary` | `bool` | True when the first 512 bytes contain a NUL byte (`0x00`); omitted when `false`. |
 
-## `lint --json` (`[]lint.Diagnostic`)
+Example output:
 
-Emits a **flat JSON array** across all linted skills (`[]` when clean):
+```json
+[
+  {
+    "skill_name": "demo-skill",
+    "skill_dir": "skills/demo-skill",
+    "l1_tokens": 18,
+    "l2_tokens": 20,
+    "l2_lines": 4,
+    "l3_total_tokens": 29,
+    "latest_version": "v0.1.0",
+    "unreleased_commits": 1,
+    "files": [
+      {
+        "rel_path": "assets/logo.png",
+        "category": "assets",
+        "tokens": 0,
+        "lines": 0,
+        "bytes": 17,
+        "referenced": false,
+        "exists": true,
+        "executable": false,
+        "has_shebang": false,
+        "binary": true
+      },
+      {
+        "rel_path": "references/guide.md",
+        "category": "references",
+        "tokens": 16,
+        "lines": 4,
+        "bytes": 64,
+        "referenced": true,
+        "exists": true,
+        "executable": false,
+        "has_shebang": false
+      }
+    ],
+    "broken_refs": [],
+    "orphan_files": []
+  }
+]
+```
+
+## The `lint --json` diagnostic structure
+
+The output is a **flat JSON array** across all linted skills (`[]` when clean):
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -70,21 +116,25 @@ Example diagnostic:
 
 Safe repairs are computed lazily by `lint --fix` / `--fix-dry-run` from the diagnostic and the skill state; they are not serialized into JSON diagnostics.
 
-## `lint --sarif` (SARIF 2.1.0)
+## The `lint --sarif` log structure
 
-Emits a 2-space-indented [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log (mutually exclusive with `--json`):
+`--sarif` emits a 2-space-indented [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log (mutually exclusive with `--json`):
 
-- Single `run` with `tool.driver.name = "agore-skill"` declaring all ten rules (`id`, `name`, `shortDescription`, `helpUri` linking to [Lint Rules Reference](./lint-rules.mdx), and `defaultConfiguration.level`).
-- Each diagnostic maps to one `result`: `ruleId`, `ruleIndex`, `level` (`"error"` / `"warning"`), `message.text` (prefixed with `[<skill>] ` when known), `partialFingerprints.primaryLocationLineHash`, and `locations[0].physicalLocation.artifactLocation.uri` as the workspace-root-relative forward-slash path (omitted if file is empty).
-- `physicalLocation.region` (`startLine`, `startColumn`) is emitted only when `line > 0`, so file-level rules omit `region`.
-- Clean runs emit an empty `results` array; exit codes remain unchanged.
+- It contains a single `run` whose `tool.driver.name` is `agore-skill`, declaring all ten rules with `id`, `name`, `shortDescription`, `helpUri` (linking to [Lint rules](./lint-rules.mdx)), and `defaultConfiguration.level`.
+- Each diagnostic maps to one `result`:
+  - `ruleId` carries the rule ID and `ruleIndex` points into `rules`; `level` maps `Error` to `"error"` and `Warning` to `"warning"`.
+  - `message.text` is prefixed with `[<skill>] ` when the skill name is known.
+  - `partialFingerprints.primaryLocationLineHash` provides a stable fingerprint.
+  - `locations[0].physicalLocation.artifactLocation.uri` is a forward-slash path relative to the workspace root (the skill directory joined with the diagnostic file); `locations` is omitted when no file is associated.
+  - `physicalLocation.region` (`startLine`, `startColumn`) is emitted only when `line > 0`; file-level rules emit no `region`.
+- Clean runs emit an empty `results` array. Exit code semantics are identical to plain lint, which makes it a drop-in for `github/codeql-action/upload-sarif` (with `if: always()`).
 
-## Offline token estimator
+## The offline token estimation algorithm
 
-Both `inspect` and `CTX-001` use `EstimateTokens`:
+`inspect` and `CTX-001` share the same pure-arithmetic offline estimator, `EstimateTokens`:
 
-- ASCII bytes count as ¼ token each, rounded up: `(asciiBytes + 3) / 4`.
-- Non-ASCII runes (including CJK) count as `1.5` tokens each.
+- ASCII bytes count 1 token per 4 bytes, rounded up: `(asciiBytes + 3) / 4`.
+- Each non-ASCII character (including CJK characters) counts as `1.5` tokens.
 - Non-empty text never estimates below `1`.
 
-No network, tokenizer model, or dictionary is required — identical input yields identical numbers on every machine.
+No network access, vocabulary downloads, or tokenizer models are required; the same text runs in microseconds and always yields the same result on any machine.

@@ -58,9 +58,9 @@ skill:
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `version` | `int` | `1` | Config schema version. |
-| `project` | `object` | — | Project identity. |
-| `workspace` | `object` | — | Git workspace settings. |
-| `skill` | `object` | — | Skill lifecycle sub-domain. |
+| `project` | `object` | empty object | Project identity. |
+| `workspace` | `object` | empty object | Git workspace settings. |
+| `skill` | `object` | empty object | Skill lifecycle sub-domain. |
 
 ### `project`
 
@@ -89,7 +89,7 @@ skill:
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `strict` | `bool` | `false` | Treat warnings as failures (`--strict` forces this on; also blocks `release` on warnings when enabled in `agore.yaml`). |
-| `ignore` | `[]string` | `[]` | Rule IDs to skip globally (e.g. `["TRIG-001", "CTX-003"]`). |
+| `ignore` | `[]string` | `[]` | Lint rule IDs skipped globally (e.g. `["TRIG-001", "CTX-003"]`); unknown IDs are silently ignored. |
 | `budgets` | `object` | see below | Context budgets used by `CTX-001` and `inspect` bars. |
 
 ### `skill.lint.budgets`
@@ -110,5 +110,5 @@ Any budget `<= 0` is treated as absent and replaced by its default.
 
 ## Related
 
-- How `paths` works for single-repo and monorepo layouts: [Context Disclosure & Zero-Config Discovery](../concepts/context-and-discovery.mdx)
-- Shared file exclusion funnel: [Release Format Reference](./release-format.mdx#the-file-funnel)
+- How `skill.paths` discovers single-repo and monorepo layouts: [Context & discovery](../concepts/context-and-discovery.mdx)
+- Exclude rules and the file funnel: [Release format](./release-format.mdx#the-file-funnel)
