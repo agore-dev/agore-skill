@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Reusable GitHub Action**: added a root composite `action.yml` that downloads a checksum-verified `agore-skill` release and runs a configurable CLI command in the consumer workspace. Inputs are `args` (default `lint`), `version` (default `latest`), and `working-directory` (default `.`), with a `version` output; tests cover the action metadata, release download and checksum verification, argument validation, and exit-code propagation.
+
 ### Changed (clean-break refactor)
 
 - **Five-command SDLC surface**: the top-level CLI is now exactly `init`, `create`, `inspect`, `lint` and `release`. The `eval` command, `ui.EvalHint` and the generated workflow's evaluation step were removed; evaluation is provided by the standalone `agore-eval` CLI. The CLI uses the pure Charmbracelet v2 stack (`charm.land/lipgloss/v2`, `charm.land/bubbles/v2`, `charm.land/huh/v2`, `github.com/charmbracelet/fang`) with a unified `--no-color` flag and automatic plain-text output for non-TTY stdout and `NO_COLOR`.

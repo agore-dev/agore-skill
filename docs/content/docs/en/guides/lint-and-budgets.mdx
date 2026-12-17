@@ -103,6 +103,43 @@ agore-skill lint --changed --fix-dry-run
 
 `--fix-dry-run` never touches a file. As soon as an auto-fixable diff exists it prints a standard unified diff and exits `1`, prompting the developer to run `agore-skill lint --changed --fix` locally and commit.
 
+## Use the reusable GitHub Action
+
+The repository root ships a composite GitHub Action that downloads a checksum-verified `agore-skill` release and runs it in your workspace. Check out the repository first, then call the action with `uses`:
+
+```yaml
+name: Validate Skills
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: agore-dev/agore-skill@v0.4.0
+        with:
+          args: lint --strict --changed
+```
+
+Pin the action itself to a release tag or full commit SHA that includes this action. The action can run any top-level command; pass `args` as a space-separated command line:
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `args` | `lint` | Arguments passed to `agore-skill`. The first token must be one of `init`, `create`, `inspect`, `lint`, or `release`. |
+| `version` | `latest` | Release version of the CLI to install. Accepts `vX.Y.Z`, `X.Y.Z`, or `latest`. Pin it for reproducible CI. |
+| `working-directory` | `.` | Directory, relative to the repository root, to run the command in. |
+
+The action exposes one output, `version`, containing the version string printed by `agore-skill --version`. It supports Linux, macOS, and Windows runners on amd64 and arm64. When you use `--changed` on a pull request, check out full history (as shown above) so the `workspace.base` branch is available for the diff.
+
 ## GitHub code scanning with SARIF
 
 Emit a SARIF 2.1.0 log and upload it to GitHub code scanning so annotations land directly on the PR diff:
