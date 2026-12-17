@@ -25,7 +25,7 @@ builds:
       - -s -w -X main.version={{.Version}}
 
 archives:
-  - id: default
+  - id: agore-skill
     ids:
       - agore-skill
     name_template: >-
@@ -40,6 +40,27 @@ archives:
 checksum:
   name_template: checksums.txt
   algorithm: sha256
+
+brews:
+  - name: agore-skill
+    ids:
+      - agore-skill
+    repository:
+      owner: agore-dev
+      name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Formula
+    homepage: "https://skill.agore.dev"
+    description: "The tools to create excellent agent skill."
+    license: "Apache-2.0"
+    install: |
+      bin.install "agore-skill"
+    skip_upload: auto
+    commit_author:
+      name: "github-actions[bot]"
+      email: "41898282+github-actions[bot]@users.noreply.github.com"
+    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
 
 changelog:
   use: github

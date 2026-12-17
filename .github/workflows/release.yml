@@ -50,6 +50,16 @@ jobs:
           fi
           echo "Validating $GITHUB_SHA against $base"
           git merge-base --is-ancestor "$GITHUB_SHA" "$base"
+      - name: Verify Homebrew tap token is configured
+        # Tag pushes and an explicit dry_run=false dispatch publish normally.
+        if: github.event_name == 'push' || github.event.inputs.dry_run == 'false'
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN secret is not configured"
+            exit 1
+          fi
       - name: Install cosign
         # Tag pushes and an explicit dry_run=false dispatch publish normally.
         # A manual run defaults to dry_run=true and never touches OIDC/cosign.
@@ -82,3 +92,4 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
