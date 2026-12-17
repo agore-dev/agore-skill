@@ -1,6 +1,6 @@
 ---
 title: Git Tag 版本
-description: 为什么 agore-skill 将独立 Git Tag 作为唯一版本真相来源；release 绝不修改 SKILL.md，而 lint --fix 是一等公民的原子 SDLC 自动修复工具。
+description: 为什么 agore-skill 将独立 Git Tag 作为唯一版本真相来源。release 绝不修改 SKILL.md，而 lint --fix 是一等公民的原子 SDLC 自动修复工具。
 ---
 
 很多发版工具会把版本号写回源码清单里，再顺手生成一个 bump 提交。`agore-skill` 刻意不做任何这类改动：一个 Skill 的版本号只存在于唯一一处，即独立的 Git Tag `<skill>/vX.Y.Z`。
@@ -19,9 +19,9 @@ flowchart LR
 
 ## 这样设计带来什么收益
 
-- **`SKILL.md` 保持纯净**：`SKILL.md` 是 Agent 与消费端工具直接读取的入口文件。如果发版流程往 frontmatter 里回写版本号，每次发版都会弄脏工作区或产生额外提交，导致消费者读到的内容与作者评审过的源码不一致。`release` 绝不修改 `SKILL.md`，也绝不向 Skill 目录写入字节；`lint --fix` 则是一等公民的原子 SDLC 自动修复工具，负责原子修复安全的 frontmatter 与脚本权限问题。E2E 测试还会对 `SKILL.md` 做发布前后哈希校验来守住发布红线。
+- **`SKILL.md` 保持纯净**：`SKILL.md` 是 Agent 与消费端工具直接读取的入口文件。如果发版流程往 frontmatter 里回写版本号，每次发版都会弄脏工作区或产生额外提交，导致消费者读到的内容与作者评审过的源码不一致。`release` 绝不修改 `SKILL.md`，也绝不向 Skill 目录写入字节。`lint --fix` 则是一等公民的原子 SDLC 自动修复工具，负责原子修复安全的 frontmatter 与脚本权限问题。E2E 测试还会对 `SKILL.md` 做发布前后哈希校验来守住发布红线。
 - **多 Skill 独立演进**：同一个 Monorepo 里的 `alpha` 和 `beta` 可以按各自节奏发版，`alpha/v1.4.0` 与 `beta/v0.3.1` 互不干扰。这也是为什么无前缀的 `vX.Y.Z` 只允许用于单 Skill 仓库：在多 Skill 仓库里它存在歧义，CLI 会直接拒绝。
-- **产物可复现**：版本号只出现在归档文件名（`demo-skill_v1.2.0.zip`）与 Changelog 标题中，不污染 Skill 内部文件；叠加固定的归档时间戳，同一提交重复打包得到的字节流与 SHA-256 完全一致。
+- **产物可复现**：版本号只出现在归档文件名（`demo-skill_v1.2.0.zip`）与 Changelog 标题中，不污染 Skill 内部文件。叠加固定的归档时间戳，同一提交重复打包得到的字节流与 SHA-256 完全一致。
 - **发布即安装**：自动生成的 Changelog 安装命令 `npx skills add <owner>/<repo>@<tag> --skill <skill>` 直接锁定本次发布的精确 Tag，没有中间层漂移。
 - **两套 Tag 命名空间互不冲突**：在 `agore-skill` 自身仓库中，CLI 二进制发布使用 `vX.Y.Z`（由 GoReleaser 监听 `v*` 触发），Skill 发布使用 `<skill>/vX.Y.Z`，两个命名空间天然隔离。
 

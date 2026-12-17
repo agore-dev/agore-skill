@@ -1,6 +1,6 @@
 # Contributing to agore-skill
 
-Thanks for your interest in contributing. This document covers the local setup, the quality gates a pull request must pass, and the conventions the project uses. The deeper context lives in the [contributor docs](docs/content/docs/en/contributor/index.mdx) ([中文](docs/content/docs/zh/contributor/index.mdx)).
+Thanks for your interest in contributing. This document covers the local setup, the quality gates a pull request must pass, and the conventions the project uses. The deeper context lives in the [contributing docs](docs/content/docs/en/contributing/dev-setup.mdx) ([中文](docs/content/docs/zh/contributing/dev-setup.mdx)).
 
 By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -53,7 +53,7 @@ mise run build
 mise run docs:vhs       # requires ttyd and ffmpeg on PATH
 ```
 
-Conventions for new or edited pages: one page, one Diátaxis type; the audience decides the section; cross-page links use relative file paths; `zh/` mirrors `en/` paths exactly. See [How to extend the docs](docs/content/docs/en/contributor/how-to-guides/extend-the-docs.mdx) and [How to translate the docs](docs/content/docs/en/contributor/how-to-guides/translate-the-docs.mdx).
+Conventions for new or edited pages: one page, one Diátaxis type; the audience decides the section; cross-page links use relative file paths; `zh/` mirrors `en/` paths exactly. See [docs site & VHS demo upkeep](docs/content/docs/en/contributing/maintainers.mdx#docs-site--vhs-demos) ([中文](docs/content/docs/zh/contributing/maintainers.mdx)) for maintaining pages and re-recording terminal demos.
 
 ## Local CI and release dry-run with act
 

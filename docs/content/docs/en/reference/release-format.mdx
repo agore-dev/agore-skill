@@ -39,7 +39,7 @@ Both contain a single top-level directory named after the skill:
   </FileTree.Folder>
 </FileTree>
 
-Entry timestamps are pinned to `1980-01-01 00:00:00 UTC` and file permissions are preserved (`+x` stays intact), making identical content produce byte-identical archives.
+Entry timestamps are pinned to `1980-01-01 00:00:00 UTC` and original file permissions are preserved (executable scripts keep `+x`). Repackaging the same source at any time, on any machine, produces byte-for-byte identical archives and hashes.
 
 ## The file funnel
 
@@ -53,7 +53,11 @@ Entry timestamps are pinned to `1980-01-01 00:00:00 UTC` and file permissions ar
 | Workspace-root `dist/` | `dist/` |
 | `agore.yaml` at the skill root | `agore.yaml` |
 
-2. **`.gitignore` rules** read from the workspace root and (when different) the skill directory. Blank lines, `#` comments, and `!` negation lines are ignored (**negation is not supported**). Trailing `/` (`node_modules/`) matches directories at any depth; patterns without `/` (`*.log`) match basenames at any depth; patterns containing `/` (`build/out.txt`, optional leading `/`) anchor to the `.gitignore` location.
+2. **`.gitignore` rules** are read from the workspace root and from the skill directory (when the two differ):
+   - Blank lines, `#` comment lines, and `!` negation lines are ignored (**negation is not supported** — `!keep.log` neither excludes nor un-excludes).
+   - Rules ending in `/` (such as `dist/`, `node_modules/`) match that directory and everything inside it, at any depth.
+   - Rules without `/` (such as `*.log`) match by file name at any depth.
+   - Rules containing `/` (such as `build/out.txt`, optional leading `/`) anchor to the directory containing that `.gitignore`.
 3. **Exclude globs** from `skill.exclude` (see below).
 
 ## Exclude globs
@@ -109,6 +113,6 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 
 ## Related
 
-- Step-by-step release guide: [Bundle & Release](../guides/release.mdx)
-- Why versions live only in git tags: [Why Git Tags Are the SSOT](../concepts/git-tag-versioning.mdx)
-- CLI binary release pipeline: [Maintainers Guide](../contributing/maintainers.mdx)
+- Hands-on release steps: [Bundle & release](../guides/release.mdx)
+- Why versions live in git tags: [Git tag versions](../concepts/git-tag-versioning.mdx)
+- GoReleaser release pipeline for the CLI binary itself: [Maintenance & releases](../contributing/maintainers.mdx)

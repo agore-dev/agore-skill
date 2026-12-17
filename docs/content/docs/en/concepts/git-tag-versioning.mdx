@@ -1,6 +1,6 @@
 ---
 title: Git tag versions
-description: Why agore-skill drives skill versions exclusively from independent git tags; release never modifies SKILL.md and lint --fix is a first-class atomic SDLC autofix tool.
+description: Why agore-skill drives skill versions exclusively from independent git tags; release never modifies SKILL.md and lint --fix is a first-class atomic SDLC auto-fix tool.
 ---
 
 Most release tools write version numbers back into a manifest file and create a bump commit. `agore-skill` deliberately avoids all of that: a skill's version lives in exactly one place — the independent git tag `<skill>/vX.Y.Z`.
@@ -19,22 +19,22 @@ flowchart LR
 
 ## What this design buys
 
-- **`SKILL.md` stays pure**: agents and skills.sh consume `SKILL.md` directly. Rewriting a version into frontmatter would dirty the working tree or add release commits, making what consumers read diverge from what authors reviewed. `release` never modifies `SKILL.md` or writes into the skill directory; `lint --fix` is a first-class atomic SDLC autofix tool that repairs safe frontmatter and script-permission issues, and `scripts/e2e.sh` hashes `SKILL.md` before and after release to enforce the release contract.
+- **`SKILL.md` stays pure**: agents and consumption tools read `SKILL.md` directly. Rewriting a version into frontmatter would dirty the working tree or add release commits, making what consumers read diverge from what authors reviewed. `release` never modifies `SKILL.md` or writes into the skill directory; `lint --fix` is a first-class atomic SDLC auto-fix tool that repairs safe frontmatter and script-permission issues. E2E tests even hash `SKILL.md` before and after release to enforce this release red line.
 - **Independent versions per skill**: in a monorepo, `alpha/v1.4.0` and `beta/v0.3.1` ship on their own clocks. Plain `vX.Y.Z` is accepted only in single-skill repositories and rejected as ambiguous once multiple skills exist.
 - **Reproducible bundles**: the version appears only in artifact file names (`demo-skill_v1.2.0.zip`) and the changelog header. Combined with pinned archive timestamps, identical content produces byte-identical bundles.
-- **The tag you ship is the tag consumers install**: the generated `npx skills add <owner>/<repo>@<tag> --skill <skill>` command pins consumers to the exact release tag.
-- **Separate binary vs. skill namespaces**: in `agore-skill` itself, `vX.Y.Z` tags trigger GoReleaser for the CLI binary while `<skill>/vX.Y.Z` tags version skills — the namespaces never collide.
+- **The tag you ship is the tag consumers install**: the auto-generated changelog's `npx skills add <owner>/<repo>@<tag> --skill <skill>` command pins consumers to the exact release tag, with no drift through intermediate layers.
+- **Two tag namespaces never collide**: in the `agore-skill` repository itself, CLI binary releases use `vX.Y.Z` (GoReleaser listens for `v*`) while skill releases use `<skill>/vX.Y.Z` — the two namespaces are naturally isolated.
 
 ## The trade-off
 
-Real releases require an exact tag on `HEAD` and a clean working tree, with no "newest tag anywhere" fallback. That friction is intentional: it guarantees a tag refers to one exact commit snapshot.
+A real release requires two things: an exact version tag on `HEAD`, and a clean working tree. The CLI never guesses the "newest tag in history" — whether the tag arrives through `--tag`, CI's `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, or `git tag --points-at HEAD`, it must point exactly at `HEAD`. That friction is intentional: it guarantees that one tag corresponds to one exact commit snapshot.
 
-Two features keep day-to-day work smooth:
+Two features keep the cost of daily development low:
 
-- **`--snapshot` mode** lets you verify lint, bundling, and checksums locally without tagging or committing.
-- **`agore-skill inspect`** makes in-between states visible with `[unreleased]`, `[v1.2.0]`, and `[v1.2.0 · +N unreleased]` badges plus `latest_version` and `unreleased_commits` in `--json`.
+- **Rehearse without tagging**: `agore-skill release --snapshot` runs the full bundle-and-verify flow locally — no tag and no clean working tree required.
+- **Intermediate states stay visible**: `agore-skill inspect` shows a release-status badge for every skill (`[unreleased]`, `[v1.2.0]`, or `[v1.2.0 · +N unreleased]`), and the JSON report includes `latest_version` and `unreleased_commits`, so unpublished work is obvious at a glance.
 
 ## Related
 
-- Tag grammar and snapshot rules: [Release Format Reference](../reference/release-format.mdx)
-- Step-by-step release guide: [Bundle & Release](../guides/release.mdx)
+- Tag grammar and resolution precedence: [Release format](../reference/release-format.mdx)
+- Full release walkthrough: [Bundle & release](../guides/release.mdx)

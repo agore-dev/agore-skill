@@ -3,26 +3,30 @@ title: Scope boundary
 description: Why agore-skill stays strictly orthogonal to skills.sh / npx skills, and why evaluation delegates to agore-eval.
 ---
 
-The Agent Skills ecosystem has two halves, and `agore-skill` owns strictly one of them.
+The Agent Skills ecosystem splits naturally into a production half and a consumption half, and `agore-skill` owns strictly the production side. It never crosses the line.
 
-## Two separate responsibilities
+## A clear division of responsibilities
 
-- **Consumption (`skills.sh`, `npx skills add`)**: runs on the end user's machine, optimizing for catalog discovery, broad compatibility, and tolerant installation.
-- **Production (`agore-skill`)**: runs in the author's repository and CI, optimizing for deterministic lint gates, context budgets, reproducible bundles, and clean tag-based releases.
+- **Consumption (e.g. skills.sh and `npx skills add`)**: runs on the end user's machine, focused on catalog discovery, fetching skills across sources, and installing them into each agent's local paths. Consumption wants tolerant parsing and broad coverage.
+- **Production (`agore-skill`)**: runs in the skill author's repository and CI, focused on scaffolding, context budgets, deterministic lint gates, reproducible bundling, and versioned releases. Production wants strict constraints and hard gates.
 
 ## Why the boundary stays strict
 
-Combining both concerns turns every strict lint rule into an install-compatibility debate and leaks installation state into release pipelines. Keeping them orthogonal lets each tool stay sharp:
+The two halves optimize for opposite goals. Merging production and consumption into one tool would turn every strict lint rule into a compatibility tax weighed against "will this break historical skill installs", while every install feature would pollute the release pipeline in return. Only a clean split lets each side stay pure within its own responsibility.
 
-- `agore-skill` never installs skills; `npx skills` never lints or releases them.
-- The single coupling point is one-directional: `agore-skill release` emits the exact `npx skills add <owner>/<repo>@<tag> --skill <skill>` command at the top of each generated changelog.
-- `LAYOUT-001` enforces the directory depth that consumption tools discover (root or one level down), aligning both ecosystems without runtime coupling.
+The boundary shows up directly in implementation details:
 
-## Why evaluation lives in `agore-eval`
+- `agore-skill` never installs skills, and `npx skills` never lints or releases them.
+- The **only** coupling point between the two is one-directional: `agore-skill release` prints the consumer-ready install command `npx skills add <owner>/<repo>@<tag> --skill <skill>` at the top of the auto-generated changelog.
+- The `LAYOUT-001` rule validates up front against the directory depth consumption tools can discover (root or one level down), so any skill that passes the production gate is naturally discoverable by consumers — with no runtime calls between the two tools.
 
-Evaluation is a third concern — running models, grading outputs, and tracking regressions. `agore-skill` intentionally has no `eval` subcommand; install and run the separately distributed [`agore-eval`](https://eval.agore.dev) CLI directly. That keeps `agore-skill` small, offline, and dependency-free while letting `agore-eval` evolve on its own schedule.
+## Why evaluation is split into a standalone `agore-eval`
+
+Evaluation belongs to neither static production builds nor local installs; it is its own domain that drives models, executes assertions, and records traces.
+
+That's why `agore-skill` deliberately ships no `eval` subcommand. Install and run the independently distributed [`agore-eval`](https://eval.agore.dev) CLI directly. This keeps `agore-skill` lightweight, offline, and dependency-free, while `agore-eval` iterates at its own pace.
 
 ## Related
 
-- How the consumer install line is generated: [Release Format Reference](../reference/release-format.mdx)
-- Evaluating with the standalone CLI: [Evaluate with agore-eval](../guides/eval.mdx)
+- Changelog and consumer install command spec: [Release format](../reference/release-format.mdx)
+- Evaluating with the standalone CLI: [Evaluation](../guides/eval.mdx)

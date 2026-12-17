@@ -92,7 +92,7 @@ Tracing `agore-skill inspect --changed`:
 
 ## Testability & dependency injection (`cli.App`)
 
-Every effectful boundary is a field on `App` in `internal/cli/root.go`:
+To keep command code from scattering `os.Getenv`, `exec.Command`, or direct terminal and network access, every effectful capability is concentrated into fields of the `App` struct in `internal/cli/root.go`:
 
 | `App` field | Real effect replaced |
 | --- | --- |
@@ -103,17 +103,19 @@ Every effectful boundary is a field on `App` in `internal/cli/root.go`:
 | `PublishGitHub` | GitHub REST publisher (`GITHUB_TOKEN`) |
 | `PublishClawhub` | ClawHub direct streaming publisher (`CLAWHUB_TOKEN`) |
 
-`NewApp()` wires real implementations; `cli_test.go` injects fakes to run full command suites hermetically in milliseconds without a TTY, network, or git fixtures.
+Production wires real implementations via `NewApp()`; `cli_test.go` only has to construct an `App` with fakes to run every happy path and error branch in milliseconds — no TTY, no network, no real Git repository — which is what sustains the 90.0%+ statement coverage gate.
 
 ## Deterministic & offline-first design
 
-- **Embedded templates**: compiled into the binary with `go:embed`; `create` never touches the network.
-- **Pure-arithmetic token estimation**: ASCII at ¼ token, non-ASCII runes at `1.5`, trading exact tokenizer fidelity for zero dependencies and identical numbers everywhere.
-- **Stable discovery & pinned archive timestamps**: sorted skill lists and `1980-01-01 00:00:00 UTC` timestamps with preserved file modes yield byte-identical bundles and checksums.
-- **Fixed rule set**: ten pure built-in rules rather than dynamic plugins ensure lint output depends solely on the skill directory and config.
-- **Single network seam**: only non-snapshot `release` with upload publishers (`github`, `clawhub`) makes HTTPS requests.
+Every check and bundling output is a statement about the content itself — it should not drift with the machine, the clock, or the network:
+
+- **Templates are compiled into the binary**: all three templates ship via `go:embed` in `internal/skill/templates/`, so `create` never fetches a template repo online.
+- **Pure-arithmetic token estimation**: ASCII at 1/4, non-ASCII at 1.5 — exact model tokenizers are traded away for zero dependencies and absolute cross-machine consistency.
+- **Fixed ordering and pinned timestamps**: discovery order is deterministic (root skill first, then lexicographic) and archive timestamps are locked to `1980-01-01 00:00:00 UTC` with permission bits preserved, so repeated bundling yields identical hashes.
+- **A fixed rule set**: ten built-in pure-function rules instead of open third-party plugins keep `lint` output a function of the skill directory and `agore.yaml` alone.
+- **A single network boundary**: apart from the online `github` / `clawhub` publishers in real (non-snapshot) mode, the CLI makes no network requests at all.
 
 ## Related
 
-- Extending commands and lint rules: [Extending Commands & Lint Rules](./extending.mdx)
-- Local test suite and coverage gate: [Local Dev, Testing & First Contribution](./dev-setup.mdx)
+- How to extend commands and rules: [Extending commands & rules](./extending.mdx)
+- Local testing and the coverage gate: [Dev setup](./dev-setup.mdx)

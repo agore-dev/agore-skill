@@ -8,7 +8,7 @@ description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档
 `agore-skill release` 接受两种 SemVer Tag 格式：
 
 1. **标准独立 Tag（所有仓库通用）**：`<skill-name>/v<SemVer>`，例如 `diataxis/v1.2.0`，将版本 `v1.2.0` 绑定到 `diataxis`。
-2. **单 Skill 兼容 Tag**：`v<SemVer>`，例如 `v1.2.0`。仅当工作区恰好只有 1 个 Skill 时合法；在多 Skill 仓库中会因歧义直接报错：`plain tag "v1.2.0" is ambiguous in a workspace with 2 skills; use <skill>/v1.2.0`。
+2. **单 Skill 兼容 Tag**：`v<SemVer>`，例如 `v1.2.0`。仅当工作区恰好只有 1 个 Skill 时合法。在多 Skill 仓库中会因歧义直接报错：`plain tag "v1.2.0" is ambiguous in a workspace with 2 skills; use <skill>/v1.2.0`。
 
 约束规则：
 
@@ -18,14 +18,14 @@ description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档
 
 未显式传 `--tag` 时，Tag 解析优先级如下（只看指向 `HEAD` 的 Tag，绝不回溯历史上的“最新 Tag”）：
 
-1. CI Tag 推送环境变量：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空；
-2. 传入 `--skill <name>` 时：`git tag --points-at HEAD` 中按字典序首个 `<skill>/v*` SemVer Tag；
-3. `git tag --points-at HEAD` 中按字典序首个发布 Tag（`<skill>/v*` 或 `v*`）；
+1. CI Tag 推送环境变量：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空。
+2. 传入 `--skill <name>` 时：`git tag --points-at HEAD` 中按字典序首个 `<skill>/v*` SemVer Tag。
+3. `git tag --points-at HEAD` 中按字典序首个发布 Tag（`<skill>/v*` 或 `v*`）。
 4. 回退调用 `git describe --tags --exact-match HEAD`。
 
 ## 归档结构与确定性保证
 
-通过 Lint 门禁（任意 `Error` 阻断；默认 `Warning` 放行，配置 `skill.lint.strict: true` 后 `Warning` 也会阻断）后，打包器在 `dist/` 下生成两份归档：
+通过 Lint 门禁（任意 `Error` 阻断，默认 `Warning` 放行，配置 `skill.lint.strict: true` 后 `Warning` 也会阻断）后，打包器在 `dist/` 下生成两份归档：
 
 - `dist/<skill>_<version>.zip`（Deflate 压缩）
 - `dist/<skill>_<version>.tar.gz`（Gzipped Tar）
@@ -69,7 +69,7 @@ description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档
 | 通配符 | 匹配语义 |
 | --- | --- |
 | `*` | 单个路径段内的任意字符（不跨 `/`） |
-| `**` | 跨路径段的任意字符；`**/` 可匹配零层或多层目录 |
+| `**` | 跨路径段的任意字符。`**/` 可匹配零层或多层目录 |
 | `?` | 单个非 `/` 字符 |
 | `[abc]` / `[!abc]` | 字符集匹配（`!` 表示取反） |
 
@@ -100,7 +100,7 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 ## Changes
 ````
 
-2. **路径限定提交列表（`## Changes`）**：执行 `git log <range> --oneline -- <skill-rel-path>`，只列出改动过该 Skill 目录的提交。上一个版本 Tag 通过 `git tag --list "<skill>/v*" --sort=-v:refname` 选取；区间为 `<previous-tag>..<current-tag>`（或 `<previous-tag>..HEAD`）。在没有 Git 历史或 `--snapshot` 模式下，正文固定为 `_No changes recorded for this skill._`。
+2. **路径限定提交列表（`## Changes`）**：执行 `git log <range> --oneline -- <skill-rel-path>`，只列出改动过该 Skill 目录的提交。上一个版本 Tag 通过 `git tag --list "<skill>/v*" --sort=-v:refname` 选取，区间为 `<previous-tag>..<current-tag>`（或 `<previous-tag>..HEAD`）。在没有 Git 历史或 `--snapshot` 模式下，正文固定为 `_No changes recorded for this skill._`。
 
 ## 快照模式与正式发布对照
 

@@ -3,7 +3,7 @@ title: Lint rules
 description: All ten deterministic lint rules with severity, exact trigger logic, message templates, and auto-fix boundaries.
 ---
 
-`agore-skill lint` runs ten rules per skill in fixed order. Severities are `Error` and `Warning`; rules listed in `skill.lint.ignore` are skipped completely. Message templates below match the exact `%`-formatted output from the implementation.
+`agore-skill lint` runs ten deterministic rules per skill in fixed order. Rule severities are `Error` and `Warning`; rules listed in `skill.lint.ignore` are skipped entirely and generate no auto-fixes either. The code blocks below are the exact formatting templates from the source.
 
 ## Summary table
 
@@ -13,7 +13,7 @@ description: All ten deterministic lint rules with severity, exact trigger logic
 | [`SPEC-002`](#spec-002) | Error | Invalid or mismatched `name` | Lowercase to NFKC directory name only |
 | [`SPEC-003`](#spec-003) | Error | Empty/oversized `description` or oversized `compatibility` | none |
 | [`LAYOUT-001`](#layout-001) | Error | Directory nested deeper than depth 2 | none |
-| [`TRIG-001`](#trig-001) | Warning | Under 40 runes or missing word-bounded trigger wording | none |
+| [`TRIG-001`](#trig-001) | Warning | Description under 40 code points or missing word-bounded trigger wording | none |
 | [`CTX-001`](#ctx-001) | Warning | L1/L2 token or line budget exceeded | none |
 | [`CTX-002`](#ctx-002) | Error | Referenced file missing (directly or via `references/*.md`) | none |
 | [`CTX-003`](#ctx-003) | Warning | Unreachable file in `references/` or `scripts/` | none |
@@ -130,7 +130,7 @@ skill directory "%s" is nested too deeply for skills.sh discovery (use root, <na
 
 **Severity**: Warning (trigger description)
 
-**Triggers when** trimmed `description` is shorter than 40 Unicode code points **or** it does not match the word-bounded trigger pattern `(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b` and does not contain `适用于` or `当`. Word boundaries avoid false positives such as `before` or `platform`; length is counted in runes, not bytes:
+**Triggers when** trimmed `description` is shorter than 40 Unicode code points **or** it does not match the word-bounded trigger pattern `(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b` and does not contain the Chinese trigger words `适用于` or `当`. Word boundaries avoid misreading substrings like `before` or `platform` as trigger words; length is counted in Unicode code points, not bytes:
 
 ```text
 description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
@@ -158,7 +158,9 @@ context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
 
 **Severity**: Error (dead reference)
 
-**Triggers per broken reference**: a relative path reachable from `SKILL.md` (via Markdown links or explicit `references/`, `scripts/`, `assets/` path mentions, tolerating optional `./` prefixes and stripping trailing sentence punctuation) that does not exist in the skill directory. Reachability walks `references/*.md` transitively breadth-first (cycle-safe), so missing multi-hop links (`SKILL.md` → `references/a.md` → `references/b.md`) are reported too:
+**Triggers per broken reference**: a relative path reachable from `SKILL.md` that does not exist in the skill directory. Reference extraction covers Markdown links plus explicitly mentioned `references/`, `scripts/`, and `assets/` paths (external URLs, anchors, and paths escaping the skill directory are excluded). Parsing tolerates an optional `./` prefix (e.g. `./references/guide.md`) and strips trailing sentence punctuation (e.g. `Read references/guide.md.` or ``Run `./scripts/run.sh`.``).
+
+Reachability is transitive: starting from `SKILL.md`, relative links inside `references/*.md` are walked breadth-first (cycle-safe). Missing multi-hop links (`SKILL.md` → `references/a.md` → `references/b.md`) therefore trigger `CTX-002` too:
 
 ```text
 referenced file "%s" does not exist in skill directory
@@ -172,7 +174,7 @@ referenced file "%s" does not exist in skill directory
 
 **Severity**: Warning (disclosure orphan)
 
-**Triggers per orphan**: a file under `references/` or `scripts/` (`assets/` is exempt) never reachable from `SKILL.md` directly or transitively through `references/*.md`:
+**Triggers per orphan**: a file under `references/` or `scripts/` (`assets/` is exempt) that cannot be reached from `SKILL.md` directly or transitively through `references/*.md`. Once any reachable reference document cites it, it is not an orphan:
 
 ```text
 file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
@@ -216,5 +218,5 @@ script "%s" should have executable permissions (+x) and a #! shebang line
 
 ## Related
 
-- CI integration and per-rule fix recipes: [Lint, Budgets & CI Gates](../guides/lint-and-budgets.mdx)
-- Adding a new rule in Go: [Extending Commands & Lint Rules](../contributing/extending.mdx)
+- CI integration and per-rule fix recipes: [Checks & CI gates](../guides/lint-and-budgets.mdx)
+- How to add a lint rule to the project: [Extending commands & rules](../contributing/extending.mdx)

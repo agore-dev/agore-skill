@@ -7,7 +7,7 @@ description: agore-skill 是 Agent Skill 的生产端命令行工具，覆盖初
 
 ## 两条核心不变式
 
-1. **版本只存在于独立 Git Tag**：每个 Skill 使用 `<skill>/vX.Y.Z` 格式的 Git Tag 管理版本（单 Skill 仓库也兼容 `vX.Y.Z`）。`release` 绝不修改 `SKILL.md`，也不产生版本提交；`lint --fix` 是一等公民的原子 SDLC 自动修复工具，用于安全修复 frontmatter 与脚本权限问题。
+1. **版本只存在于独立 Git Tag**：每个 Skill 使用 `<skill>/vX.Y.Z` 格式的 Git Tag 管理版本（单 Skill 仓库也兼容 `vX.Y.Z`）。`release` 绝不修改 `SKILL.md`，也不产生版本提交。`lint --fix` 是一等公民的原子 SDLC 自动修复工具，用于安全修复 frontmatter 与脚本权限问题。
 2. **检查即发布，离线确定性**：`inspect`、`lint` 与 `release` 共用同一套文件过滤管道（自动跳过隐藏路径、`dist/`、`agore.yaml`、`.gitignore` 匹配项和 `skill.exclude`）。离线 Token 估算、确定性排序与固定归档时间戳保证了同一份源码在任何机器上都能得出一致的检查结果与字节级一致的产物。
 
 ## 5 个命令速览

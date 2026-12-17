@@ -7,6 +7,8 @@ description: Choose between minimal, progressive, and scripted templates, contro
 
 ## Choose a template
 
+The three templates differ in how deeply content is layered:
+
 | Template | Files generated | Best for |
 | --- | --- | --- |
 | `minimal` | `SKILL.md` | Short skills that fit in one screen without extra references. |
@@ -42,7 +44,14 @@ Missing parent directories are created automatically. If the target directory or
 
 ## Interactive vs. non-interactive usage
 
-In a TTY, omitting the name or description opens an interactive form asking for the kebab-case name, what the skill does, when the agent should trigger it, and the template. It composes the description as `<what>. Use when <when>.` (stripping a duplicate leading `"use when "`), satisfying `TRIG-001` automatically.
+In an interactive terminal (TTY), omitting the name or description opens an interactive form that asks, in order:
+
+1. The skill name (with live kebab-case validation: `^[a-z0-9]+(-[a-z0-9]+)*$`, up to 64 characters).
+2. What the skill does.
+3. When the agent should trigger it.
+4. Which template to use.
+
+The form automatically composes items 2 and 3 into `<what>. Use when <when>.` (a leading `"use when "` supplied by the trigger answer is de-duplicated), so skills created interactively pass `TRIG-001` by default.
 
 <VhsDemo
   name="create"
@@ -74,6 +83,6 @@ Omitting `-d` outside a TTY fails immediately:
 
 ## Related
 
-- Full `create` flags and validation: [CLI Reference](../reference/cli.mdx#create)
-- Why detail belongs in `references/`: [Context Disclosure & Zero-Config Discovery](../concepts/context-and-discovery.mdx)
-- All ten lint rules: [Lint Rules Reference](../reference/lint-rules.mdx)
+- Full `create` flags and validation rules: [CLI Reference](../reference/cli.mdx#create)
+- Why long-form detail belongs in `references/`: [Context & discovery](../concepts/context-and-discovery.mdx)
+- All ten lint rules explained: [Lint rules](../reference/lint-rules.mdx)

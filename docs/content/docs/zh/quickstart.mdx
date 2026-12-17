@@ -12,11 +12,11 @@ description: 安装 agore-skill，5 分钟内完成仓库初始化、创建 Skil
 - **Git**：CLI 会调用本地 `git` 读取 Tag、变更差异与远程仓库地址。运行 `git --version` 确认可用。
 - **Homebrew**（macOS / Linux，用于日常安装），或 **Go 1.26.0+ / mise**（用于源码构建）。
 
-`agore-skill` 是单个静态二进制文件，除 `git` 外无其他运行时依赖；除非开启了在线发布器执行 `release`，否则全程离线运行。
+`agore-skill` 是单个静态二进制文件，除 `git` 外无其他运行时依赖。除非开启了在线发布器执行 `release`，否则全程离线运行。
 
 ## 安装 CLI
 
-日常使用推荐通过 Homebrew 安装；如果你要参与开发或想直接编译主干版本，可以从源码构建：
+日常使用推荐通过 Homebrew 安装。如果你要参与开发或想直接编译主干版本，可以从源码构建：
 
 <CommandTabs items={['Homebrew（推荐）', '源码构建（贡献者）']}>
   <Tab>
@@ -53,7 +53,7 @@ description: 安装 agore-skill，5 分钟内完成仓库初始化、创建 Skil
   <TerminalLine type="output">    agore-skill [command] [--flags]</TerminalLine>
 </Terminal>
 
-本地源码构建时 `--version` 输出 `agore-skill version dev`；通过 GoReleaser 发布的正式二进制会输出去掉 `v` 前缀的版本号（例如 `agore-skill version 0.2.0`）。
+本地源码构建时 `--version` 输出 `agore-skill version dev`。通过 GoReleaser 发布的正式二进制会输出去掉 `v` 前缀的版本号（例如 `agore-skill version 0.2.0`）。
 
 ## 跑通你的第一个 Skill
 
@@ -145,7 +145,7 @@ description: 安装 agore-skill，5 分钟内完成仓库初始化、创建 Skil
     - 生成 `.gitignore`，默认包含 `dist/` 和 `.DS_Store`。
     - 生成 `.github/workflows/agore-skill.yml`，在 PR 上自动运行 `inspect --changed` 与 `lint --changed --strict`，在 push 上运行全量 `inspect` / `lint`，在推送 `v*` / `*/v*` Tag 时自动发布。如果不需要 CI 文件，加上 `--no-ci` 即可。
 
-    除了正式发布，其余命令——包括 `release --snapshot`——在没有 `agore.yaml` 时也会直接使用内置默认值零配置运行。
+    除了正式发布，其余命令（包括 `release --snapshot`）在没有 `agore.yaml` 时也会直接使用内置默认值零配置运行。
   </Step>
 
   <Step>
@@ -267,7 +267,7 @@ description: 安装 agore-skill，5 分钟内完成仓库初始化、创建 Skil
 
     归档顶层目录就是 `demo-skill/`，消费端解压即可使用。同时 `skills/demo-skill/SKILL.md` 没有任何改动，版本号只出现在归档文件名和 Changelog 中。
 
-    `--snapshot` 是专门用于本地演练的模式，不需要 Git Tag 也不要求工作区干净；正式发布则要求 `HEAD` 存在精确版本 Tag 且工作区干净。
+    `--snapshot` 是专门用于本地演练的模式，不需要 Git Tag 也不要求工作区干净。正式发布则要求 `HEAD` 存在精确版本 Tag 且工作区干净。
   </Step>
 </Steps>
 
