@@ -20,10 +20,10 @@ Output "docs/public/demos/create.mp4"
 # --- Recording settings -------------------------------------------------
 
 Set Width 1280
-Set Height 640
+Set Height 600
 Set FontSize 18
 Set Framerate 24
-Set TypingSpeed 25ms
+Set TypingSpeed 20ms
 Set Theme { "background": "#1e1e2e", "foreground": "#cdd6f4", "black": "#45475a", "red": "#f38ba8", "green": "#a6e3a1", "yellow": "#f9e2af", "blue": "#89b4fa", "magenta": "#f5c2e7", "cyan": "#94e2d5", "white": "#bac2de", "brightBlack": "#585b70", "brightRed": "#f38ba8", "brightGreen": "#a6e3a1", "brightYellow": "#f9e2af", "brightBlue": "#89b4fa", "brightMagenta": "#f5c2e7", "brightCyan": "#94e2d5", "brightWhite": "#a6adc8" }
 Set CursorBlink false
 
@@ -57,7 +57,7 @@ Show
 Type "agore-skill create"
 Enter
 Wait+Screen /Skill Name/
-Sleep 1s
+Sleep 600ms
 
 # Skill name — the input starts focused.
 Type "demo-skill"
@@ -75,15 +75,15 @@ Sleep 500ms
 # Template select: move the highlight down and back so the movement is
 # visible, then submit with the default `progressive` template.
 Down
-Sleep 300ms
+Sleep 250ms
 Up
-Sleep 300ms
+Sleep 250ms
 Enter
 
 Wait+Screen /Created/
-Sleep 1s
+Sleep 800ms
 
 # Show the generated tree.
 Type "find skills -type f | sort"
 Enter
-Sleep 1.5s
+Sleep 1.2s

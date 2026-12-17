@@ -59,12 +59,12 @@ export function VhsDemo({
             aria-label={alt}
           />
         ) : (
+          /* No width/height hints: every tape sizes its window to its own
+             output, so the intrinsic GIF dimensions are the only truth. */
           <img
             className="block h-auto w-full"
             src={gif}
             alt={alt}
-            width={1280}
-            height={640}
             loading="lazy"
             decoding="async"
           />

@@ -87,7 +87,7 @@ Eight tapes live in `docs/vhs/` (`workflow-init`, `workflow-create`, `workflow-i
 
 - Rebuild an isolated `/tmp/agore-vhs-*` workspace inside `Hide` / `Show`; never leak home-directory paths.
 - Set `export PATH="$PWD/bin:$PATH"`, `export PS1='$ '`, `Env COLORTERM "truecolor"`, `Env TERM "xterm-256color"`, and `Env NO_COLOR ""`.
-- Use `Theme "Catppuccin Mocha"`, `1280×640`, `FontSize 18`, `Framerate 24`, `TypingSpeed 25ms`, `CursorBlink false`.
+- Use `Theme "Catppuccin Mocha"`, `Width 1280` with a per-tape `Height` sized to the recorded output (see `docs/vhs/README.md`), `FontSize 18`, `Framerate 24`, `TypingSpeed 20ms`, `CursorBlink false`.
 - Keep GIFs under 6 MB (currently ~50–200 KB) and spot-check frames with `ffmpeg -ss 5 -i docs/public/demos/create.gif -vframes 1 /tmp/frame.png`.
 
 ## Dual-track releases
