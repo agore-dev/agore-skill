@@ -11,6 +11,9 @@ permissions:
 jobs:
   dependency-review:
     name: Review dependency changes
+    # Dependency review needs GitHub Advanced Security on private repositories.
+    # The workflow stays ready and runs as soon as the repository is public.
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
