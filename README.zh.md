@@ -44,8 +44,10 @@
 ## 安装
 
 ```bash
-brew install agore-dev/tap/agore-skill
+brew install --cask agore-dev/tap/agore-skill
 ```
+
+支持通过 Homebrew 在 macOS 与 Linux 上安装。
 
 开发场景从源码构建，使用 [mise](https://mise.jdx.dev) 固定整套工具链（Go、golangci-lint、goreleaser、govulncheck、VHS、act）：
 
