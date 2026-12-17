@@ -13,9 +13,9 @@ A skill's context cost is paid in stages:
   ariaLabel="The three disclosure levels and their budgets"
   chart={`
 flowchart TB
-    AGENT["agent lists available skills"] --> L1["L1 — Metadata: name + description, budget 120 tokens (CTX-001)"]
-    L1 -- "skill applies — always paid" --> L2["L2 — Body of SKILL.md, budget 2500 tokens + 300 lines"]
-    L2 -- "agent goes deeper — paid only when read" --> L3["L3 — references/, scripts/, assets/; no hard budget, orphan check CTX-003"]
+    AGENT["agent lists available skills"] --> L1["L1 — Metadata: name + description, default budget 120 tokens"]
+    L1 -- "loaded once the skill triggers" --> L2["L2 — Body of SKILL.md, default budget 2500 tokens / 300 lines"]
+    L2 -- "read on demand for deeper detail" --> L3["L3 — extended material: references/, scripts/, assets/, with dead-link and orphan checks"]
     L1 -. "warning when exceeded" .-> CTX["lint CTX-001"]
     L2 -. "warning when exceeded" .-> CTX
 `}
@@ -23,22 +23,22 @@ flowchart TB
 
 - **L1 (Metadata)**: frontmatter `name` and `description`. Paid whenever an agent lists available skills, so it has the tightest default budget (`120` tokens).
 - **L2 (Body)**: Markdown body of `SKILL.md`. Paid when the skill is activated; defaults to `2500` tokens and `300` lines.
-- **L3 (Progressive disclosure)**: files under `references/`, `scripts/`, and `assets/`, loaded only when the agent follows a link or runs a script.
+- **L3 (on-demand extensions)**: detailed docs, scripts, and assets under `references/`, `scripts/`, and `assets/`. Context is only consumed when the agent or a script explicitly reads them. The built-in `progressive` and `scripted` templates are organized exactly this way: a lean entrypoint with long-form detail pushed down into `references/guide.md`.
 
 ### Why budgets warn instead of error
 
-`CTX-001` is a `Warning` because context cost is project policy, not a syntax failure. Teams tune `skill.lint.budgets` in `agore.yaml` and decide with `--strict` whether warnings block CI — while ensuring L1 never grows silently.
+`CTX-001` defaults to `Warning`. Exceeding a budget means context got expensive, not that the skill is broken. Teams can adjust thresholds in `agore.yaml` as needed and decide whether to block CI via `--strict`. What the tool actually refuses is letting L1 balloon without anyone noticing.
 
 ### Why token estimation is pure arithmetic
 
-`inspect` and `CTX-001` use one deterministic offline estimator: `(asciiBytes + 3) / 4` for ASCII bytes and `1.5` tokens per non-ASCII rune (minimum `1` for non-empty text). No tokenizer downloads or model dependencies are needed; treat the numbers as stable relative indicators across commits and machines.
+`inspect` and `CTX-001` share one offline, pure-arithmetic estimator (1 token per 4 ASCII bytes, rounded up; `1.5` tokens per non-ASCII character; minimum `1` for non-empty text). It needs no external model or vocabulary download, runs in microseconds on any machine, and always returns the same number. Real tokenizers of specific models will disagree somewhat, but as a stable relative yardstick for "this change doubled the description", determinism and zero dependencies are worth far more than chasing any single model's exact tokenizer.
 
-### Transitive reachability, dead links, and orphans
+### Transitive reachability, dead references, and orphans
 
-Starting from Markdown links and explicit `references/`, `scripts/`, and `assets/` mentions in `SKILL.md` (accepting `./` prefixes and stripping trailing punctuation), `inspect` walks `references/*.md` breadth-first (cycle-safe):
+When analyzing L3, the tool extracts every Markdown link from `SKILL.md` plus explicitly mentioned `references/`, `scripts/`, and `assets/` paths (tolerating `./` prefixes and trailing sentence punctuation), then walks relative links inside `references/*.md` breadth-first (cycle-safe):
 
-- **Dead references (`CTX-002`, Error)**: any reachable path that does not exist fails lint.
-- **Orphans (`CTX-003`, Warning)**: files under `references/` or `scripts/` never reachable from `SKILL.md` (`assets/` is exempt).
+- **Dead references (`CTX-002`, Error)**: a reachable path points at a file that doesn't exist — the agent would hit a wall trying to read it, so it always fails as an Error.
+- **Orphan files (`CTX-003`, Warning)**: a file under `references/` or `scripts/` that can't be reached from `SKILL.md` directly or transitively, meaning it will never be disclosed. Static assets under `assets/` are exempt from this check.
 
 ## Zero-config discovery: why there is no `mode` field
 
@@ -58,12 +58,14 @@ Any matching directory that **directly contains `SKILL.md` or `skill.md`** (`SKI
 - Monorepos put skills under `skills/<name>/`.
 - Hybrid repos can have both (the root skill always sorts first).
 
-Directories without either entry file are skipped during default discovery, so `skills/*` does not turn unrelated directories into errors. An explicitly targeted directory without an entry file is still linted and reports `SPEC-001`.
+Directories without either entry file are skipped during default discovery, so `skills/*` matching an unrelated subdirectory is not an error. But if you explicitly pass a directory with no entry file to `lint`, it still reports `SPEC-001`.
 
-The default `[".", "skills/*"]` matches the one-level nesting that skills.sh discovers, and `LAYOUT-001` enforces the same boundary from the lint side. Because discovery always produces a slice of targets, `inspect`, `lint`, and `release` work identically across repo shapes — and every command except `release` runs zero-config when `agore.yaml` is absent.
+The default `[".", "skills/*"]` aligns exactly with the auto-discovery depth of consumption tools (skills.sh), and `LAYOUT-001` guards the same boundary from the lint side (nesting deeper than one level is forbidden).
+
+Internally, the discovery engine always returns the same target slice, whether it holds 1 skill or 20. As a result `inspect` and `lint` behave identically for whole-repo and single-target runs, and `release` only has to enforce that it operates on exactly one target per run. Except for `release`, every command runs with the built-in defaults above when `agore.yaml` is absent.
 
 ## Related
 
-- Reading budget panels and CI gates: [Lint, Budgets & CI Gates](../guides/lint-and-budgets.mdx)
-- Monorepo setup and `--changed`: [Existing Repos & Monorepos](../guides/existing-repo.mdx)
-- Full config schema: [agore.yaml Reference](../reference/config.mdx)
+- Reading context panels and configuring CI gates: [Checks & CI gates](../guides/lint-and-budgets.mdx)
+- Hands-on single-repo and monorepo configuration: [Existing repos](../guides/existing-repo.mdx)
+- Every config field explained: [agore.yaml Reference](../reference/config.mdx)
