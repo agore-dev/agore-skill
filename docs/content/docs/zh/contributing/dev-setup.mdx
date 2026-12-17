@@ -13,7 +13,7 @@ description: 用 mise 安装锁定工具链，运行单元测试、90% 覆盖率
 curl https://mise.run | sh
 ```
 
-仓库根目录的 `mise.toml` 锁定了全套开发工具版本（Go 1.26.12、Node 24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint 1.7.12、shellcheck 0.12.0、GoReleaser 2.20.3、govulncheck 1.10.0、act 0.2.87、VHS 0.12.1）。进入仓库目录后会自动激活；如需在本地用 `act` 跑 GitHub Actions，还需安装 Docker。
+仓库根目录的 `mise.toml` 锁定了全套开发工具版本（Go 1.26.12、Node 24.14.0、pnpm 10.32.1、golangci-lint 2.15.0、actionlint 1.7.12、shellcheck 0.12.0、GoReleaser 2.20.3、govulncheck 1.10.0、act 0.2.87、VHS 0.12.1）。进入仓库目录后会自动激活。如需在本地用 `act` 跑 GitHub Actions，还需安装 Docker。
 
 拉取全部 Go 与文档站依赖并构建二进制：
 
@@ -42,16 +42,16 @@ mise run build
 
 运行 `mise run e2e`（或 `sh scripts/e2e.sh`）只在临时目录操作，不污染当前仓库，依次验证 11 个阶段：
 
-1. 使用 `-trimpath` 编译 `./cmd/agore-skill` 到临时目录；
-2. `agore-skill --help` 正常运行；
-3. `init --yes` 生成 `agore.yaml`、`.gitignore` 与 CI 工作流；
-4. `create` 生成 `progressive` 模板 `skills/demo-skill`；
-5. `inspect` 正常渲染面板；
-6. `lint --strict` 退出码为 `0`；
-7. `release --snapshot --clean` 产出 4 个发布文件；
-8. `.tar.gz` 与 `.zip` 归档均包含 `demo-skill/SKILL.md` 与 `demo-skill/references/guide.md`；
-9. `sha256sum -c`（macOS 为 `shasum -a 256 -c`）校验通过；
-10. 发布前后 `SKILL.md` 哈希完全一致（确保零改动）；
+1. 使用 `-trimpath` 编译 `./cmd/agore-skill` 到临时目录。
+2. `agore-skill --help` 正常运行。
+3. `init --yes` 生成 `agore.yaml`、`.gitignore` 与 CI 工作流。
+4. `create` 生成 `progressive` 模板 `skills/demo-skill`。
+5. `inspect` 正常渲染面板。
+6. `lint --strict` 退出码为 `0`。
+7. `release --snapshot --clean` 产出 4 个发布文件。
+8. `.tar.gz` 与 `.zip` 归档均包含 `demo-skill/SKILL.md` 与 `demo-skill/references/guide.md`。
+9. `sha256sum -c`（macOS 为 `shasum -a 256 -c`）校验通过。
+10. 发布前后 `SKILL.md` 哈希完全一致（确保零改动）。
 11. 仓库根目录无 `dist/` 泄漏。
 
 ### 一键跑通完整本地门禁
@@ -92,14 +92,14 @@ flowchart TB
 
 本地 `act` 环境的相关文件包括 `.actrc`、`.github/act/Dockerfile`、`.github/act/ci.json`、`.github/act/release-dry-run.json` 以及 `scripts/act-*.sh`。需要注意三点已知差异：
 
-- `act` 拷贝模式不含 `.git`，Go 任务通过 `GOFLAGS=-buildvcs=false` 绕过；仅 `lint` 任务使用 `--bind`，因为 `goreleaser check` 需要 Git 仓库上下文。
+- `act` 拷贝模式不含 `.git`，Go 任务通过 `GOFLAGS=-buildvcs=false` 绕过。仅 `lint` 任务使用 `--bind`，因为 `goreleaser check` 需要 Git 仓库上下文。
 - `act` 不支持 `upload-artifact@v7`，因此覆盖率上传步骤加了 `if: ${{ !env.ACT }}` 保护。
-- macOS / Windows 矩阵与 `linux/amd64` 仅在 GitHub Actions 上执行；在 ARM 机器上本地运行会使用原生 `linux/arm64`。
+- macOS / Windows 矩阵与 `linux/amd64` 仅在 GitHub Actions 上执行。在 ARM 机器上本地运行会使用原生 `linux/arm64`。
 
 ## 提交你的第一个 PR
 
 <Callout>
-禁止直接向 `main` 分支提交；仓库分支保护强制要求通过 PR 合并。另外，开发改动切勿手动打版本 Tag（`vX.Y.Z` 与 `<skill>/vX.Y.Z` 保留给发版流程）。
+禁止直接向 `main` 分支提交。仓库分支保护强制要求通过 PR 合并。另外，开发改动切勿手动打版本 Tag（`vX.Y.Z` 与 `<skill>/vX.Y.Z` 保留给发版流程）。
 </Callout>
 
 <Steps>

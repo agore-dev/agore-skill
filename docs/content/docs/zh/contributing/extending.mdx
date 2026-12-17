@@ -3,7 +3,7 @@ title: 扩展命令与规则
 description: 按照 App 依赖注入模式新增 Cobra 命令，或在 internal/lint 中实现确定性静态规则与安全自动修复。
 ---
 
-`agore-skill` 刻意保持克制的命令总数（5 个核心命令）与固定规则集（10 条 Lint 规则）。新增命令或规则首先是一项产品设计决策；达成共识后，可按以下工程步骤落地。
+`agore-skill` 刻意保持克制的命令总数（5 个核心命令）与固定规则集（10 条 Lint 规则）。新增命令或规则首先是一项产品设计决策。达成共识后，可按以下工程步骤落地。
 
 ## 新增一条 Lint 规则
 
@@ -36,8 +36,8 @@ func fixExample(ctx FixContext) (*FilePatch, error) {
 
 - 字节/行处理必须基于原始 `s.Raw`，绝不能用 `s.Body`（解析器会对 `Body` 归一化换行符并剥离 BOM）。
 - 通过 `s.EntryFileName()` 获取入口文件名，绝不硬编码 `SKILL.md`（`skill.md` 也是合法入口文件）。
-- 保留标量引号、注释、CRLF 与 BOM；遇到流式映射、重复键、尾部多余内容等无法无歧义原地替换的形态时放弃修复。
-- 返回补丁前先在内存应用编辑并重新解析，确认规则不再触发；校验不通过则不返回修复。
+- 保留标量引号、注释、CRLF 与 BOM。遇到流式映射、重复键、尾部多余内容等无法无歧义原地替换的形态时放弃修复。
+- 返回补丁前先在内存应用编辑并重新解析，确认规则不再触发。校验不通过则不返回修复。
 - 权限修复通过 `FilePatch.AddMode` 只作用于 Skill 目录内的常规非符号链接文件，绝不猜测补写 shebang。
 - 把判定逻辑拆为独立窄函数（如 `nameLowercaseCandidate`），方便单测覆盖。
 
@@ -45,9 +45,9 @@ func fixExample(ctx FixContext) (*FilePatch, error) {
 
 在 `internal/lint/rules_test.go` 中至少补充以下用例：
 
-- 触发条件正例与刚好不触发的边界反例；
-- 消息文本逐字节匹配模板；
-- 列入 `skill.lint.ignore` 时完全跳过（也不产生修复）；
+- 触发条件正例与刚好不触发的边界反例。
+- 消息文本逐字节匹配模板。
+- 列入 `skill.lint.ignore` 时完全跳过（也不产生修复）。
 - 若挂载自动修复，补测修复后重跑归零、二次运行无修复、风险语法拒绝修复，以及 CRLF / BOM / 引号保留。
 
 运行测试并确认三套内置脚手架模板依然保持 **0 Error、0 Warning**：
@@ -59,8 +59,8 @@ mise run cover
 
 ### 5. 同步文档
 
-- 在 [10 条 Lint 规则一览](../reference/lint-rules.mdx)（中英文）补充触发逻辑、模板和自动修复边界；
-- 在 [上下文预算、Lint 与 CI 门禁](../guides/lint-and-budgets.mdx) 补充对应修复建议；
+- 在 [10 条 Lint 规则一览](../reference/lint-rules.mdx)（中英文）补充触发逻辑、模板和自动修复边界。
+- 在 [上下文预算、Lint 与 CI 门禁](../guides/lint-and-budgets.mdx) 补充对应修复建议。
 - 最终运行 `mise run check` 确保全绿。
 
 ---
@@ -79,12 +79,12 @@ mise run cover
 
 在 `internal/cli/cli_test.go` 中通过注入假 `App` 覆盖：
 
-- 正常流程输出断言；
-- 每个错误分支的精确错误信息；
+- 正常流程输出断言。
+- 每个错误分支的精确错误信息。
 - 对应的错误返回（退出路径）。
 
 ### 3. 同步文档与官网
 
-- 更新 [CLI 命令参考](../reference/cli.mdx)（中英文）与 `docs/app/[lang]/(home)/page.tsx` 中的命令说明与统计数字；
-- 若改动影响了 `root.go` 的帮助横幅或命令输出，重新录制对应 VHS 演示（见 [仓库约定、文档维护、发版与安全](./maintainers.mdx#文档站与-vhs-录屏维护)）；
+- 更新 [CLI 命令参考](../reference/cli.mdx)（中英文）与 `docs/app/[lang]/(home)/page.tsx` 中的命令说明与统计数字。
+- 若改动影响了 `root.go` 的帮助横幅或命令输出，重新录制对应 VHS 演示（见 [仓库约定、文档维护、发版与安全](./maintainers.mdx#文档站与-vhs-录屏维护)）。
 - 运行 `mise run check` 验证全部检查通过。

@@ -35,7 +35,7 @@ description: agore-skill 的仓库目录、十个 internal 包职责、纯 Charm
 
 ## 依赖方向与执行流
 
-包依赖严格单向：`cmd/agore-skill` 调用 `cli`；`cli` 编排各领域包与 `ui`；任何领域包都不得反向导入 `cli` 或 `ui`。`filefilter` 作为叶子包同时被 `inspect` 和 `release` 导入，从代码层面保证了“检查所见即发布所得”。`internal/git` 是唯一调用 `git` 二进制的适配层，供 `workspace`、`inspect`、`release` 与 `cli` 复用。
+包依赖严格单向：`cmd/agore-skill` 调用 `cli`，`cli` 编排各领域包与 `ui`，任何领域包都不得反向导入 `cli` 或 `ui`。`filefilter` 作为叶子包同时被 `inspect` 和 `release` 导入，从代码层面保证了“检查所见即发布所得”。`internal/git` 是唯一调用 `git` 二进制的适配层，供 `workspace`、`inspect`、`release` 与 `cli` 复用。
 
 <Mermaid
   ariaLabel="internal 包单向依赖关系图"
@@ -67,9 +67,9 @@ flowchart TD
 
 以 `agore-skill inspect --changed` 为例，一次命令执行经过六个阶段：
 
-1. **命令分发（`internal/cli`）**：Cobra 解析全局与子命令参数；任意返回错误由 `charmbracelet/fang` 统一渲染为 `ERROR` 横幅并映射为退出码 `1`。
-2. **加载配置（`internal/config`）**：读取 `agore.yaml` 或内置默认值，容忍未知顶层子域；不存在旧版 exclude 兼容别名。
-3. **目录发现（`internal/workspace`）**：展开 `skill.paths`，识别直接包含 `SKILL.md` 或 `skill.md` 的目录（`SKILL.md` 优先；根 Skill 固定首位，其余按相对路径字典序）；传入 `--changed` 时通过 `App.Git.ChangedFiles`（底层为 `internal/git`）合并 `git diff --name-only <base>...HEAD` 与 `git status --porcelain`。
+1. **命令分发（`internal/cli`）**：Cobra 解析全局与子命令参数。任意返回错误由 `charmbracelet/fang` 统一渲染为 `ERROR` 横幅并映射为退出码 `1`。
+2. **加载配置（`internal/config`）**：读取 `agore.yaml` 或内置默认值，容忍未知顶层子域，不存在旧版 exclude 兼容别名。
+3. **目录发现（`internal/workspace`）**：展开 `skill.paths`，识别直接包含 `SKILL.md` 或 `skill.md` 的目录（`SKILL.md` 优先，根 Skill 固定首位，其余按相对路径字典序）。传入 `--changed` 时通过 `App.Git.ChangedFiles`（底层为 `internal/git`）合并 `git diff --name-only <base>...HEAD` 与 `git status --porcelain`。
 4. **解析入口（`internal/skill`）**：选择入口文件（优先 `SKILL.md`，其次 `skill.md`），拆分 frontmatter 与正文，提取本地相对引用（处理 `./` 前缀与句尾标点），并收集未知顶层键供 `SPEC-001` 报告。
 5. **分析文件（`internal/inspect` + `internal/filefilter` + `internal/git`）**：经由共享过滤管道筛选文件，离线估算 Token，对 `references/*.md` 执行防环广度优先可达性遍历，识别前 512 字节含 NUL 的二进制文件，并通过 `internal/git` 读取最新 Tag 计算 `latest_version` 与 `unreleased_commits`。
 6. **输出结果（`internal/ui`）**：渲染纯 Charm v2 Lipgloss 面板（含版本徽章与进度条），或在 `--json` 下直接序列化结构体。
@@ -103,7 +103,7 @@ flowchart TD
 | `PublishGitHub` | GitHub REST API 发布器（`GITHUB_TOKEN`） |
 | `PublishClawhub` | ClawHub 目录直传发布器（`CLAWHUB_TOKEN`） |
 
-生产环境由 `NewApp()` 注入真实实现；`cli_test.go` 只需构造带假实现的 `App`，就能在毫秒级、无 TTY、无网络、无真实 Git 仓库的条件下跑通全部正常流程与错误分支，支撑起 90.0%+ 的语句覆盖率门禁。
+生产环境由 `NewApp()` 注入真实实现。`cli_test.go` 只需构造带假实现的 `App`，就能在毫秒级、无 TTY、无网络、无真实 Git 仓库的条件下跑通全部正常流程与错误分支，支撑起 90.0%+ 的语句覆盖率门禁。
 
 ## 离线优先与确定性设计
 

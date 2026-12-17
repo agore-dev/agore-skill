@@ -11,13 +11,13 @@ description: inspect --json、lint --json 诊断数组与 lint --sarif 的完整
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `skill_name` | `string` | frontmatter 中的 `name`；为空时回落为目录名。 |
+| `skill_name` | `string` | frontmatter 中的 `name`。为空时回落为目录名。 |
 | `skill_dir` | `string` | Skill 相对工作区根目录的路径（根 Skill 为 `.`）。 |
 | `l1_tokens` | `int` | `name + " " + description`（去除首尾空白）的估算 Token 数。 |
 | `l2_tokens` | `int` | `SKILL.md` 正文（frontmatter 之后）的估算 Token 数。 |
 | `l2_lines` | `int` | `SKILL.md` 正文行数（尾随换行符不额外计行）。 |
-| `l3_total_tokens` | `int` | **所有**已扫描文本附属文件的 Token 总和（不限于被引用的文件）；二进制文件不计入。 |
-| `latest_version` | `string` | 该 Skill 最新的 `<skill>/v*` SemVer Tag 去掉前缀后的版本（如 `v1.2.0`）；根 Skill 同时兼容 `v*`。无 Tag 时省略。 |
+| `l3_total_tokens` | `int` | **所有**已扫描文本附属文件的 Token 总和（不限于被引用的文件）。二进制文件不计入。 |
+| `latest_version` | `string` | 该 Skill 最新的 `<skill>/v*` SemVer Tag 去掉前缀后的版本（如 `v1.2.0`）。根 Skill 同时兼容 `v*`。无 Tag 时省略。 |
 | `unreleased_commits` | `int` | 自 `latest_version` 以来触及该 Skill 目录的提交数（`git log <tag>..HEAD -- <skill-rel-path>`）。为 0 或无 Tag 时省略。 |
 | `files` | `[]FileStat` | 全部已扫描的附属文件，外加每条失效引用对应的合成条目。 |
 | `broken_refs` | `[]string` | 被引用但不存在的相对路径列表（已排序）。 |
@@ -38,7 +38,7 @@ description: inspect --json、lint --json 诊断数组与 lint --sarif 的完整
 | `exists` | `bool` | `false` 表示该条目是一条失效引用（被提及但文件不存在）。 |
 | `executable` | `bool` | 文件权限包含任意执行位（`mode & 0111`）时为 `true`。 |
 | `has_shebang` | `bool` | 文件内容以 `#!` 开头时为 `true`。 |
-| `binary` | `bool` | 前 512 字节包含 NUL 字节（`0x00`）时为 `true`；为 `false` 时省略。 |
+| `binary` | `bool` | 前 512 字节包含 NUL 字节（`0x00`）时为 `true`。为 `false` 时省略。 |
 
 示例输出：
 
@@ -92,12 +92,12 @@ description: inspect --json、lint --json 诊断数组与 lint --sarif 的完整
 | --- | --- | --- |
 | `rule_id` | `string` | 10 条规则 ID 之一（`SPEC-001` 到 `SEC-002`）。 |
 | `severity` | `string` | `"Error"` 或 `"Warning"`。 |
-| `skill` | `string` | 对应 Skill 的 frontmatter `name`；无法解析时为空字符串。 |
-| `skill_dir` | `string` | 相对工作区根目录的 Skill 目录路径；为空时省略。 |
-| `file` | `string` | 触发规则的文件（`SKILL.md`/`skill.md` 或对应相对路径）；为空时省略。 |
+| `skill` | `string` | 对应 Skill 的 frontmatter `name`。无法解析时为空字符串。 |
+| `skill_dir` | `string` | 相对工作区根目录的 Skill 目录路径。为空时省略。 |
+| `file` | `string` | 触发规则的文件（`SKILL.md`/`skill.md` 或对应相对路径）。为空时省略。 |
 | `message` | `string` | 按规则模板格式化后的可读诊断信息。 |
-| `line` | `int` | 字段级规则（`SPEC-001`…`SPEC-003`、`TRIG-001`、`SEC-001`）的真实 1-based 源码行号；文件级规则省略，使 SARIF 也省略 `region`。 |
-| `column` | `int` | 1-based 列号（已知行时为 `1`）；未知时省略。 |
+| `line` | `int` | 字段级规则（`SPEC-001`…`SPEC-003`、`TRIG-001`、`SEC-001`）的真实 1-based 源码行号。文件级规则省略，使 SARIF 也省略 `region`。 |
+| `column` | `int` | 1-based 列号（已知行时为 `1`）。未知时省略。 |
 
 诊断示例：
 
@@ -122,11 +122,11 @@ description: inspect --json、lint --json 诊断数组与 lint --sarif 的完整
 
 - 包含单个 `run`，`tool.driver.name` 为 `agore-skill`，并声明全部 10 条规则的 `id`、`name`、`shortDescription`、`helpUri`（指向 [10 条 Lint 规则一览](./lint-rules.mdx)）与 `defaultConfiguration.level`。
 - 每条诊断映射为一个 `result`：
-  - `ruleId` 对应规则 ID，`ruleIndex` 指向规则在 `rules` 中的下标；`level` 将 `Error` 映射为 `"error"`、`Warning` 映射为 `"warning"`。
+  - `ruleId` 对应规则 ID，`ruleIndex` 指向规则在 `rules` 中的下标。`level` 将 `Error` 映射为 `"error"`、`Warning` 映射为 `"warning"`。
   - `message.text` 在已知 Skill 名称时以 `[<skill>] ` 作为前缀。
   - `partialFingerprints.primaryLocationLineHash` 提供稳定的指纹。
-  - `locations[0].physicalLocation.artifactLocation.uri` 为相对工作区根目录的正斜杠路径（Skill 目录拼上诊断文件）；无关联文件时省略 `locations`。
-  - 仅当 `line > 0` 时输出 `physicalLocation.region`（`startLine`、`startColumn`）；文件级规则不输出 `region`。
+  - `locations[0].physicalLocation.artifactLocation.uri` 为相对工作区根目录的正斜杠路径（Skill 目录拼上诊断文件）。无关联文件时省略 `locations`。
+  - 仅当 `line > 0` 时输出 `physicalLocation.region`（`startLine`、`startColumn`）。文件级规则不输出 `region`。
 - 无问题时输出空 `results` 数组。退出码语义与普通 Lint 完全一致，便于搭配 `github/codeql-action/upload-sarif`（`if: always()`）使用。
 
 ## 离线 Token 估算算法

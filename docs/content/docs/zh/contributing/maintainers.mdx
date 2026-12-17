@@ -30,7 +30,7 @@ description: mise 任务清单、GitHub Actions 工作流、文档站与 VHS 录
 
 ## 仓库约定与 CI 工作流
 
-- **分支与提交**：`go.mod` 语言下限为 `go 1.26.0`；文档包版本独立记录在 `docs/package.json`。PR 目标分支为 `main`，提交前缀遵循 `feat:`、`fix:`、`docs:`、`test:`、`chore:`（Dependabot 使用 `chore(deps)` 与 `chore(ci)`）。
+- **分支与提交**：`go.mod` 语言下限为 `go 1.26.0`，文档包版本独立记录在 `docs/package.json`。PR 目标分支为 `main`，提交前缀遵循 `feat:`、`fix:`、`docs:`、`test:`、`chore:`（Dependabot 使用 `chore(deps)` 与 `chore(ci)`）。
 - **五个 GitHub Actions 工作流**（所有第三方 Action 均锁定到 Commit SHA）：
 
 <Mermaid
@@ -54,11 +54,11 @@ flowchart LR
 
 | 工作流 | 触发条件 | 关键权限与行为 |
 | --- | --- | --- |
-| `ci.yml` | push / PR 到 `main`、`workflow_dispatch` | `contents: read`；含 `go`、`quality`（上传 `coverage.out` 保留 14 天，本地 `act` 跳过）、`lint`、`security`、`docs` 五个任务 |
+| `ci.yml` | push / PR 到 `main`、`workflow_dispatch` | `contents: read`。含 `go`、`quality`（上传 `coverage.out` 保留 14 天，本地 `act` 跳过）、`lint`、`security`、`docs` 五个任务 |
 | `codeql.yml` | push / PR 到 `main`、周一 `03:24 UTC` | 分析 Go（先执行 `go build ./...`）与 `javascript-typescript`（文档站），上传 SARIF |
 | `dependency-review.yml` | PR 到 `main` | `fail-on-severity: high`，在 PR 下自动评论依赖变更摘要 |
-| `release.yml` | 推送 `v*` Tag、`workflow_dispatch`（默认 `dry_run: true`） | `contents: write`、`id-token: write`；并发组不取消在途任务 |
-| `scorecard.yml` | `branch_protection_rule`、push 到 `main`、周一 `04:40 UTC` | 输出 `results.sarif` 并上传至代码扫描；仓库私有时 `publish_results: false` |
+| `release.yml` | 推送 `v*` Tag、`workflow_dispatch`（默认 `dry_run: true`） | `contents: write`、`id-token: write`。并发组不取消在途任务 |
+| `scorecard.yml` | `branch_protection_rule`、push 到 `main`、周一 `04:40 UTC` | 输出 `results.sarif` 并上传至代码扫描。仓库私有时 `publish_results: false` |
 
 ## 文档站与 VHS 录屏维护
 
@@ -102,7 +102,7 @@ mise run docs:vhs
 
 ### 发布 CLI 二进制
 
-1. 确保目标提交在 `main` 上、工作区干净且 `mise run check` 全绿；先用 `mise run release:act-dry-run` 本地演练一次。
+1. 确保目标提交在 `main` 上、工作区干净且 `mise run check` 全绿。先用 `mise run release:act-dry-run` 本地演练一次。
 2. 推送版本 Tag：
 
 ```bash
@@ -118,7 +118,7 @@ git push origin vX.Y.Z
 
 ## OpenSSF 安全基线与 Dependabot
 
-- **OpenSSF Scorecard**：私有仓库阶段 `scorecard.yml` 保持 `publish_results: false`；公开仓库后改为 `true`，重跑工作流以生成徽章并在 [bestpractices.dev](https://www.bestpractices.dev/) 完成登记。
-- **供应链加固**：所有第三方 Action 锁定 Commit SHA；GoReleaser 产物经 cosign 无密钥签名；CI `security` 任务使用锁定 Go 1.26.12 运行 `govulncheck ./...` 确保标准库零可达漏洞。
+- **OpenSSF Scorecard**：私有仓库阶段 `scorecard.yml` 保持 `publish_results: false`。公开仓库后改为 `true`，重跑工作流以生成徽章并在 [bestpractices.dev](https://www.bestpractices.dev/) 完成登记。
+- **供应链加固**：所有第三方 Action 锁定 Commit SHA，GoReleaser 产物经 cosign 无密钥签名。CI `security` 任务使用锁定 Go 1.26.12 运行 `govulncheck ./...` 确保标准库零可达漏洞。
 - **Dependabot（`.github/dependabot.yml`）**：每周一错峰（`06:00` / `06:15` / `06:30 UTC`）自动检查 `gomod`（根目录，标签 `go`）、`npm`（`docs/`）与 `github-actions`，每个生态最多 5 个未合并 PR，minor 与 patch 更新自动合并为单 PR。
 - **分支保护**：`main` 保持要求 PR 评审、分支最新以及 `go`、`quality`、`lint`、`security`、`docs` 全部检查通过。

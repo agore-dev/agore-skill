@@ -18,12 +18,12 @@ agore-skill init --yes
 - **项目名称（`project.name`）**：取当前目录名。
 - **仓库地址（`project.repository`）**：读取 `git remote get-url origin`，若无 `origin` 则留空。
 - **基准分支（`workspace.base`）**：默认为 `main`。
-- **Skill 布局（`skill.paths`）**：根目录有 `SKILL.md` 且没有 `skills/` 时写为 `["."]`；只有 `skills/` 目录时写为 `["skills/*"]`；其余情况保持默认 `[".", "skills/*"]`。
+- **Skill 布局（`skill.paths`）**：根目录有 `SKILL.md` 且没有 `skills/` 时写为 `["."]`。只有 `skills/` 目录时写为 `["skills/*"]`。其余情况保持默认 `[".", "skills/*"]`。
 
 同时还会自动补齐另外两项配置：
 
-- **`.gitignore`**：不存在时创建并写入 `dist/` 与 `.DS_Store`；已存在且缺少 `dist` / `dist/` 时在末尾追加 `dist/`。
-- **`.github/workflows/agore-skill.yml`**：包含 `verify`（PR 上执行 `inspect --changed`、`lint --changed --strict`，push `main` 上执行全量 `inspect`、`lint --strict`）和 `release`（推送 `v*` / `*/v*` Tag 时执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`）。已有同名工作流默认保留不覆盖；不想生成 CI 文件时传 `--no-ci`。
+- **`.gitignore`**：不存在时创建并写入 `dist/` 与 `.DS_Store`。已存在且缺少 `dist` / `dist/` 时在末尾追加 `dist/`。
+- **`.github/workflows/agore-skill.yml`**：包含 `verify`（PR 上执行 `inspect --changed`、`lint --changed --strict`，push `main` 上执行全量 `inspect`、`lint --strict`）和 `release`（推送 `v*` / `*/v*` Tag 时执行 `agore-skill release --clean --tag "${GITHUB_REF_NAME}"`）。已有同名工作流默认保留不覆盖。不想生成 CI 文件时传 `--no-ci`。
 
 在交互终端中省略 `--yes` 会弹出表单，预填探测结果供你修改。在 CI 或无 TTY 脚本环境中必须传入 `--yes`，否则会以退出码 `1` 报错退出。
 
@@ -84,7 +84,7 @@ skill:
 
 需要注意三条行为细节：
 
-- 只匹配目录内的直接子入口文件（`SKILL.md` 或 `skill.md`）。`skills/alpha/docs/notes.md` 不会触发发现；嵌套过深的 `team/skills/alpha/SKILL.md` 也不在默认路径范围内。
+- 只匹配目录内的直接子入口文件（`SKILL.md` 或 `skill.md`）。`skills/alpha/docs/notes.md` 不会触发发现，嵌套过深的 `team/skills/alpha/SKILL.md` 也不在默认路径范围内。
 - 匹配不到结果的 Glob 不会报错，空的 `skills/` 目录完全合法。
 - 如果根目录本身是一个 Skill，它始终排在列表最前面，其余按相对路径字母序排列。
 
@@ -105,7 +105,7 @@ flowchart TD
     S2 --> SET
     SET --> CMD["inspect / lint"]
     CMD -->|--changed| GIT["git diff --name-only base...HEAD + git status --porcelain"]
-    GIT --> KEEP["保留包含变更文件的 Skill；任意变更都会命中根 Skill"]
+    GIT --> KEEP["保留包含变更文件的 Skill，任意变更都会命中根 Skill"]
 `}
 />
 
@@ -141,7 +141,7 @@ agore-skill inspect skills/alpha/SKILL.md  # 按 SKILL.md 文件路径
 agore-skill inspect alpha beta             # 同时指定多个目标
 ```
 
-目标解析分两步：先在已发现的 Skill 列表中按名称或相对路径匹配；若未命中，则回退到文件系统，只要传入的目录包含 `SKILL.md` 或 `skill.md` 就会被接受（即使它不在 `skill.paths` 中）。不含入口文件的目录作为显式目标传给 `lint` 时也会被接受，以便直接报告 `SPEC-001`。两步都失败时报错：
+目标解析分两步：先在已发现的 Skill 列表中按名称或相对路径匹配。若未命中，则回退到文件系统，只要传入的目录包含 `SKILL.md` 或 `skill.md` 就会被接受（即使它不在 `skill.paths` 中）。不含入口文件的目录作为显式目标传给 `lint` 时也会被接受，以便直接报告 `SPEC-001`。两步都失败时报错：
 
 <Terminal title="agore-skill inspect nope" tone="error">
   <TerminalLine type="output" tone="error">Skill target "nope" not found (use a skill name or a directory containing SKILL.md or skill.md).</TerminalLine>

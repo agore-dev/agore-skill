@@ -3,7 +3,7 @@ title: Lint 规则
 description: agore-skill 全部 10 条静态检查规则的严重级别、精确触发条件、报错模板与自动修复边界。
 ---
 
-`agore-skill lint` 按固定顺序对每个 Skill 运行 10 条确定性规则。规则级别分为 `Error` 与 `Warning`；出现在 `skill.lint.ignore` 中的规则会被跳过，也不会生成自动修复。下文代码块展示的是源码中的精确格式化模板。
+`agore-skill lint` 按固定顺序对每个 Skill 运行 10 条确定性规则。规则级别分为 `Error` 与 `Warning`。出现在 `skill.lint.ignore` 中的规则会被跳过，也不会生成自动修复。下文代码块展示的是源码中的精确格式化模板。
 
 ## 规则总览
 
@@ -28,11 +28,11 @@ description: agore-skill 全部 10 条静态检查规则的严重级别、精确
 
 **级别**：Error（合规 frontmatter 检查）
 
-入口文件为 `SKILL.md`；当目录中仅存在小写拼写时，接受 `skill.md`（两者同时存在时 `SKILL.md` 优先）。
+入口文件为 `SKILL.md`。当目录中仅存在小写拼写时，接受 `skill.md`（两者同时存在时 `SKILL.md` 优先）。
 
 **触发条件**：Skill 目录既没有 `SKILL.md` 也没有 `skill.md`、入口文件不以 `---\n` 开头、缺少闭合 `---` 行、YAML 解析失败，**或**包含允许集合之外的顶层键。允许的顶层键仅限：`name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata`。常见笔误是把 `allowed-tools` 写成下划线形式的 `allowed_tools`。多个未知键按字母排序后用逗号拼接报告，报错消息中会使用实际读取的入口文件名。
 
-当入口文件缺失或 frontmatter 无法解析时，该 Skill 仅报告 `SPEC-001`；由于字段无法读取，后续字段级规则不会级联运行。
+当入口文件缺失或 frontmatter 无法解析时，该 Skill 仅报告 `SPEC-001`。由于字段无法读取，后续字段级规则不会级联运行。
 
 ```text
 %s not found in skill directory "%s"
@@ -86,7 +86,7 @@ frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
 frontmatter name "%s" must match directory name "%s"
 ```
 
-**自动修复**：部分支持。对去除首尾空白并经 NFKC 归一化后的 `name` 执行 `strings.ToLower`；只有当结果发生变化且满足全部 `SPEC-002` 校验（包括与 NFKC 归一化后的目录名一致）时才提供修复。ASCII 与 Unicode 名称均可修复（含 Kelvin 符号、全角字母等经 NFKC 归一化的情况），保留原标量引号，且会在内存中重新解析确认后置条件、不改动其他字段。前导 / 尾随 / 连续连字符、下划线或其他非法字符、目录名不匹配、空名、超过 64 码点的名称均不自动修复，也永不重命名目录。
+**自动修复**：部分支持。对去除首尾空白并经 NFKC 归一化后的 `name` 执行 `strings.ToLower`。只有当结果发生变化且满足全部 `SPEC-002` 校验（包括与 NFKC 归一化后的目录名一致）时才提供修复。ASCII 与 Unicode 名称均可修复（含 Kelvin 符号、全角字母等经 NFKC 归一化的情况），保留原标量引号，且会在内存中重新解析确认后置条件、不改动其他字段。前导 / 尾随 / 连续连字符、下划线或其他非法字符、目录名不匹配、空名、超过 64 码点的名称均不自动修复，也永不重命名目录。
 
 ---
 
@@ -94,7 +94,7 @@ frontmatter name "%s" must match directory name "%s"
 
 **级别**：Error（描述与兼容性字段长度）
 
-**触发条件**：去除首尾空白后的 `description` 为空、原始值超过 1024 个字符，或 `compatibility` 超过 500 个字符。两者上限均按 Unicode 码点（而非字节）计数；去除首尾空白仅用于判空，长度按原值独立校验。
+**触发条件**：去除首尾空白后的 `description` 为空、原始值超过 1024 个字符，或 `compatibility` 超过 500 个字符。两者上限均按 Unicode 码点（而非字节）计数。去除首尾空白仅用于判空，长度按原值独立校验。
 
 ```text
 description must not be empty
@@ -130,7 +130,7 @@ skill directory "%s" is nested too deeply for skills.sh discovery (use root, <na
 
 **级别**：Warning（触发条件描述）
 
-**触发条件**：去除首尾空白后的 `description` 少于 40 个 Unicode 码点，**或**不匹配按词边界匹配的触发模式 `(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b` 且不包含中文触发词 `适用于`、`当`。词边界避免把 `before`、`platform` 之类的子串误判为触发词；长度按 Unicode 码点计数而非字节。
+**触发条件**：去除首尾空白后的 `description` 少于 40 个 Unicode 码点，**或**不匹配按词边界匹配的触发模式 `(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b` 且不包含中文触发词 `适用于`、`当`。词边界避免把 `before`、`platform` 之类的子串误判为触发词。长度按 Unicode 码点计数而非字节。
 
 ```text
 description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars
@@ -144,7 +144,7 @@ description should clearly state trigger conditions (e.g., "Use when...") and be
 
 **级别**：Warning（上下文预算超标）
 
-**触发条件**：以下任一项超限时触发：L1 Token 超过 `skill.lint.budgets.description_max_tokens`（默认 `120`）；L2 Token 超过 `body_max_tokens`（默认 `2500`）；L2 行数超过 `body_max_lines`（默认 `300`）。配置值小于等于 0 时自动回落默认值。
+**触发条件**：以下任一项超限时触发：L1 Token 超过 `skill.lint.budgets.description_max_tokens`（默认 `120`）。L2 Token 超过 `body_max_tokens`（默认 `2500`）。L2 行数超过 `body_max_lines`（默认 `300`）。配置值小于等于 0 时自动回落默认值。
 
 ```text
 context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
@@ -214,7 +214,7 @@ potential hardcoded secret or local absolute path detected in %s: %s
 script "%s" should have executable permissions (+x) and a #! shebang line
 ```
 
-**自动修复**：部分支持。当 `scripts/` 下常规非符号链接文件已具备 `#!` 首行但缺少执行位时，自动添加 `0111` 并保留原有其他权限位。绝不根据后缀猜测补写 shebang；Windows 无 POSIX 执行位，也不提供该修复；只读文件在写入阶段会被拒绝。
+**自动修复**：部分支持。当 `scripts/` 下常规非符号链接文件已具备 `#!` 首行但缺少执行位时，自动添加 `0111` 并保留原有其他权限位。绝不根据后缀猜测补写 shebang。Windows 无 POSIX 执行位，也不提供该修复。只读文件在写入阶段会被拒绝。
 
 ## 相关阅读
 
