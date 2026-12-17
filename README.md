@@ -15,57 +15,99 @@
 <br />
 
 [![CI](https://img.shields.io/github/actions/workflow/status/agore-dev/agore-skill/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
-[![Release CLI](https://img.shields.io/github/actions/workflow/status/agore-dev/agore-skill/release.yml?style=flat-square&logo=githubactions&logoColor=white&label=Release%20CLI)](https://github.com/agore-dev/agore-skill/actions/workflows/release.yml)
-[![CodeQL](https://img.shields.io/badge/CodeQL-enabled-0B6B4B?style=flat-square&logo=github&logoColor=white)](.github/workflows/codeql.yml)
-[![OpenSSF Scorecard](https://img.shields.io/badge/OpenSSF%20Scorecard-configured-5146B8?style=flat-square)](.github/workflows/scorecard.yml)
-[![OpenSSF Best Practices](https://img.shields.io/badge/OpenSSF%20Best%20Practices-ready-0B6B4B?style=flat-square)](OPENSSF.md)
-[![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025E8C?style=flat-square&logo=dependabot&logoColor=white)](.github/dependabot.yml)
-[![Sigstore Cosign](https://img.shields.io/badge/Signed-Sigstore%20Cosign-152D4F?style=flat-square)](.github/workflows/release.yml)
-[![Security Policy](https://img.shields.io/badge/Security-SECURITY.md-0B6B4B?style=flat-square)](SECURITY.md)
-
-[![Latest Release](https://img.shields.io/github/v/release/agore-dev/agore-skill?style=flat-square&logo=github&label=Release&color=0B6B4B)](https://github.com/agore-dev/agore-skill/releases/latest)
-[![Latest Tag](https://img.shields.io/github/v/tag/agore-dev/agore-skill?style=flat-square&logo=git&logoColor=white&label=Tag&color=5146B8)](https://github.com/agore-dev/agore-skill/tags)
-[![Release Date](https://img.shields.io/github/release-date/agore-dev/agore-skill?style=flat-square&label=Released&color=152D4F)](https://github.com/agore-dev/agore-skill/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/agore-dev/agore-skill/total?style=flat-square&logo=github&label=Downloads&color=0B6B4B)](https://github.com/agore-dev/agore-skill/releases)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/agore-dev/agore-skill?style=flat-square&logo=go&logoColor=white&label=Go)](go.mod)
+[![Release](https://img.shields.io/github/v/release/agore-dev/agore-skill?style=flat-square&logo=github&label=Release&color=0B6B4B)](https://github.com/agore-dev/agore-skill/releases/latest)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/agore-dev/agore-skill?style=flat-square&logo=go&logoColor=white&label=Go&color=007D9C)](go.mod)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Linux%20%7C%20Windows-152D4F?style=flat-square&logo=linux&logoColor=white)](.goreleaser.yaml)
-[![Architectures](https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-334A6B?style=flat-square)](.goreleaser.yaml)
-[![Agent Skills Spec](https://img.shields.io/badge/Spec-Agent%20Skills-0B6B4B?style=flat-square)](https://agentskills.io)
-[![SARIF](https://img.shields.io/badge/SARIF-2.1.0-5146B8?style=flat-square)](https://skill.agore.dev/en/docs/guides/lint-and-budgets)
+[![License](https://img.shields.io/github/license/agore-dev/agore-skill?style=flat-square&color=5146B8)](LICENSE)
 
-[![License](https://img.shields.io/github/license/agore-dev/agore-skill?style=flat-square&color=152D4F)](LICENSE)
-[![Top Language](https://img.shields.io/github/languages/top/agore-dev/agore-skill?style=flat-square&logo=go&logoColor=white)](https://github.com/agore-dev/agore-skill)
-[![Languages](https://img.shields.io/github/languages/count/agore-dev/agore-skill?style=flat-square&color=334A6B)](https://github.com/agore-dev/agore-skill)
-[![Code Size](https://img.shields.io/github/languages/code-size/agore-dev/agore-skill?style=flat-square&color=334A6B)](https://github.com/agore-dev/agore-skill)
-[![Repo Size](https://img.shields.io/github/repo-size/agore-dev/agore-skill?style=flat-square&color=334A6B)](https://github.com/agore-dev/agore-skill)
-[![Last Commit](https://img.shields.io/github/last-commit/agore-dev/agore-skill?style=flat-square&color=0B6B4B)](https://github.com/agore-dev/agore-skill/commits/main)
-[![Commit Activity](https://img.shields.io/github/commit-activity/m/agore-dev/agore-skill?style=flat-square&color=5146B8)](https://github.com/agore-dev/agore-skill/graphs/commit-activity)
-[![Contributors](https://img.shields.io/github/contributors/agore-dev/agore-skill?style=flat-square&color=152D4F)](https://github.com/agore-dev/agore-skill/graphs/contributors)
+[![Docs](https://img.shields.io/badge/Docs-skill.agore.dev-0B6B4B?style=flat-square&logo=readthedocs&logoColor=white)](https://skill.agore.dev/en/docs)
 [![Stars](https://img.shields.io/github/stars/agore-dev/agore-skill?style=flat-square&logo=github&color=D97706)](https://github.com/agore-dev/agore-skill)
-[![Forks](https://img.shields.io/github/forks/agore-dev/agore-skill?style=flat-square&logo=github&color=5146B8)](https://github.com/agore-dev/agore-skill/forks)
-[![Watchers](https://img.shields.io/github/watchers/agore-dev/agore-skill?style=flat-square&logo=github&color=0B6B4B)](https://github.com/agore-dev/agore-skill)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-0B6B4B?style=flat-square&logo=github&logoColor=white)](CONTRIBUTING.md)
+[![Agent Skills Spec](https://img.shields.io/badge/Spec-Agent%20Skills-5146B8?style=flat-square)](https://agentskills.io)
+[![X @yufeiminds](https://img.shields.io/badge/X-@yufeiminds-111318?style=flat-square&logo=x&logoColor=white)](https://x.com/yufeiminds)
 
-[![Open Issues](https://img.shields.io/github/issues/agore-dev/agore-skill?style=flat-square)](https://github.com/agore-dev/agore-skill/issues)
-[![Closed Issues](https://img.shields.io/github/issues-closed/agore-dev/agore-skill?style=flat-square&color=0B6B4B)](https://github.com/agore-dev/agore-skill/issues?q=is%3Aissue+is%3Aclosed)
-[![Open PRs](https://img.shields.io/github/issues-pr/agore-dev/agore-skill?style=flat-square)](https://github.com/agore-dev/agore-skill/pulls)
-[![Closed PRs](https://img.shields.io/github/issues-pr-closed/agore-dev/agore-skill?style=flat-square&color=5146B8)](https://github.com/agore-dev/agore-skill/pulls?q=is%3Apr+is%3Aclosed)
-[![Website](https://img.shields.io/website?url=https%3A%2F%2Fskill.agore.dev&style=flat-square&logo=cloudflarepages&logoColor=white&label=Website)](https://skill.agore.dev/en)
-[![Docs](https://img.shields.io/badge/Docs-EN%20%2F%20%E4%B8%AD%E6%96%87-0B6B4B?style=flat-square&logo=readthedocs&logoColor=white)](https://skill.agore.dev/en/docs)
-[![llms.txt](https://img.shields.io/badge/AI%20Docs-llms.txt-5146B8?style=flat-square&logo=markdown&logoColor=white)](https://skill.agore.dev/llms.txt)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-0B6B4B?style=flat-square)](CONTRIBUTING.md)
-[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-152D4F?style=flat-square)](CODE_OF_CONDUCT.md)
+<p><strong>Ship Agent Skills like software — deterministic, offline, tag-versioned.</strong></p>
 
-<br />
-
-**`agore-skill`** is the production-side SDLC CLI for [Agent Skills](https://agentskills.io) — unifying `init`, `create`, `inspect`, `lint`, and `release` in one deterministic, offline tool. Measure L1/L2/L3 context budgets, catch defects with 10 static lint rules and atomic `--fix`, and ship reproducible bundles versioned purely by independent Git tags. Strictly orthogonal to consumption installers like `npx skills`: `agore-skill` builds and ships skills like software.
-
-<br />
-
-[![Website](https://img.shields.io/badge/Website-skill.agore.dev-0B6B4B?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://skill.agore.dev/en)
-[![Documentation](https://img.shields.io/badge/Documentation-Read%20the%20Docs-5146B8?style=for-the-badge&logo=readthedocs&logoColor=white)](https://skill.agore.dev/en/docs)
-[![Quickstart](https://img.shields.io/badge/Quickstart-5%20Min%20Guide-152D4F?style=for-the-badge&logo=gnubash&logoColor=white)](https://skill.agore.dev/en/docs/quickstart)
-[![CLI Reference](https://img.shields.io/badge/CLI%20Reference-All%20Commands-1F2937?style=for-the-badge&logo=go&logoColor=white)](https://skill.agore.dev/en/docs/reference/cli)
-
-[Website](https://skill.agore.dev/en) · [Documentation](https://skill.agore.dev/en/docs) · [Quickstart](https://skill.agore.dev/en/docs/quickstart) · [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) · [Releases](https://github.com/agore-dev/agore-skill/releases) · [agore.dev](https://agore.dev)
+[Documentation](https://skill.agore.dev/en/docs) · [Quick Start](#quick-start) · [Demo](#demo) · [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
 
 </div>
+
+---
+
+## Overview
+
+**`agore-skill`** is the production-side SDLC CLI for [Agent Skills](https://agentskills.io). It unifies repository initialization, skill scaffolding, L1/L2/L3 context inspection, static linting with atomic autofix, and reproducible tag-based releasing in a single fast Go binary.
+
+It stays strictly orthogonal to consumption installers such as `npx skills` (skills.sh) — those install skills, while `agore-skill` authors, validates, and ships them under two core invariants:
+
+- **Git tags are the single source of truth for versions.** Skills are versioned via `<skill>/vX.Y.Z` (or `vX.Y.Z` in single-skill repos); `release` never mutates `SKILL.md`.
+- **What you inspect is what you publish.** `inspect`, `lint`, and `release` share one offline, deterministic file funnel, and `lint --fix` atomically repairs safe frontmatter and permission issues.
+
+## Demo
+
+<div align="center">
+  <img src="docs/public/demos/workflow-inspect.gif" alt="agore-skill inspect: L1/L2/L3 context footprint panel" width="100%" />
+  <p><em><code>agore-skill inspect</code> — L1 metadata budget, L2 body budget, and the L3 progressive-disclosure tree with per-file token counts.</em></p>
+</div>
+
+<details>
+<summary><strong>More recordings:</strong> interactive <code>create</code> form &amp; <code>lint --strict</code> + snapshot <code>release</code></summary>
+
+<br />
+
+<div align="center">
+  <img src="docs/public/demos/create.gif" alt="agore-skill create interactive TUI scaffolding" width="100%" />
+  <p><em><code>agore-skill create</code> — interactive TUI scaffolding for <code>minimal</code>, <code>progressive</code>, and <code>scripted</code> templates.</em></p>
+  <br />
+  <img src="docs/public/demos/lint-release.gif" alt="agore-skill lint --strict and release --snapshot" width="100%" />
+  <p><em><code>agore-skill lint --strict</code> &amp; <code>release --snapshot</code> — static gate, reproducible archives, SHA-256 checksums, and changelog.</em></p>
+</div>
+
+</details>
+
+> Explore all per-command VHS recordings on [skill.agore.dev](https://skill.agore.dev/en).
+
+## Key Features
+
+- **5-command SDLC**: `init`, `create`, `inspect`, `lint`, and `release` cover authoring through publishing (evaluation lives in the standalone [`agore-eval`](https://github.com/agore-dev/agore-eval) CLI).
+- **L1 / L2 / L3 context budgets**: offline token estimation across metadata, `SKILL.md` body, and `references/` · `scripts/` · `assets/`, flagging broken links and orphan files.
+- **10 deterministic lint rules + atomic `--fix`**: static checks (`SPEC-001` … `SEC-002`) with `--strict`, `--json`, GitHub Code Scanning SARIF 2.1.0 (`--sarif`), and `--fix-dry-run`.
+- **Independent tag versioning**: monorepo-native `<skill>/vX.Y.Z` tags alongside single-skill `vX.Y.Z` tags, with zero bump commits.
+- **Reproducible release bundles**: deterministic `.zip` and `.tar.gz` archives, SHA-256 checksums, path-level changelogs, and GitHub Releases / ClawHub publishers.
+- **Zero-config & snapshot mode**: run `inspect`, `lint`, and `release --snapshot` without an `agore.yaml`, testing full bundles locally with no tag or upload.
+
+## Quick Start
+
+Install via Homebrew (or download prebuilt binaries from [GitHub Releases](https://github.com/agore-dev/agore-skill/releases)):
+
+```bash
+brew install agore-dev/tap/agore-skill
+```
+
+Run the full lifecycle from empty repository to local snapshot bundle:
+
+```bash
+agore-skill init --yes
+agore-skill create demo-skill -t progressive \
+  -d "Use when testing the agore-skill lifecycle end to end."
+agore-skill inspect
+agore-skill lint --strict
+agore-skill release --skill demo-skill --snapshot --clean
+```
+
+See the [5-minute Quickstart](https://skill.agore.dev/en/docs/quickstart) for source builds with `mise`, CI workflow setup, and publishing guides.
+
+## Documentation & Community
+
+| Resource | Description |
+| --- | --- |
+| [Quickstart](https://skill.agore.dev/en/docs/quickstart) | Install the CLI and ship your first snapshot bundle in five minutes |
+| [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) | All five commands, flags, defaults, and exit codes |
+| [Lint & Context Budgets](https://skill.agore.dev/en/docs/guides/lint-and-budgets) | L1/L2/L3 budgets, `--strict` PR gates, `--fix`, and SARIF upload |
+| [Bundle & Release](https://skill.agore.dev/en/docs/guides/release) | Independent Git tag releases to GitHub Releases or ClawHub |
+| [Configuration](https://skill.agore.dev/en/docs/reference/config) | Full `agore.yaml` schema, budgets, exclude filters, and publishers |
+| [AI / Agent Docs (`llms.txt`)](https://skill.agore.dev/llms.txt) | Machine-readable Markdown index of every documentation page |
+
+**Community**: [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/agore-dev/agore-skill/issues) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev)
+
+**License**: [Apache-2.0](LICENSE) © 2026 Agore.
