@@ -18,7 +18,7 @@ concurrency:
 jobs:
   verify:
     name: Full verification (Ubuntu)
-    runs-on: [self-hosted, linux, agore-local]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -30,7 +30,7 @@ jobs:
       - name: Install pinned tools
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          cache: false
+          cache: true
       - name: Build, vet, race tests and coverage gate
         run: mise run ci
       - name: Lint Go, workflows, shell and goreleaser config

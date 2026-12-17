@@ -44,8 +44,10 @@ Two invariants hold everywhere:
 ## Installation
 
 ```bash
-brew install agore-dev/tap/agore-skill
+brew install --cask agore-dev/tap/agore-skill
 ```
+
+Available on macOS and Linux via Homebrew.
 
 For development, build from source with [mise](https://mise.jdx.dev), which pins the whole toolchain (Go, golangci-lint, goreleaser, govulncheck, VHS, act):
 
