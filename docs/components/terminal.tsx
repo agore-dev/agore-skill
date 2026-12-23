@@ -46,6 +46,7 @@ function CopyLineButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const { locale } = useI18n();
   const copyLabel = locale === 'zh' ? '复制命令' : 'Copy command';
+  const copiedLabel = locale === 'zh' ? '已复制命令' : 'Command copied';
 
   useEffect(() => {
     if (!copied) return;
@@ -54,16 +55,21 @@ function CopyLineButton({ text }: { text: string }) {
   }, [copied]);
 
   return (
-    <button
-      type="button"
-      aria-label={copyLabel}
-      className="absolute inset-y-0 end-0 my-auto hidden size-7 items-center justify-center rounded-md text-fd-muted-foreground opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-fd-foreground focus-visible:opacity-100 md:flex"
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => setCopied(true));
-      }}
-    >
-      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={copyLabel}
+        className="absolute inset-y-0 end-0 my-auto hidden size-7 items-center justify-center rounded-none text-fd-muted-foreground opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-fd-foreground focus-visible:opacity-100 md:flex"
+        onClick={() => {
+          void navigator.clipboard.writeText(text).then(() => setCopied(true));
+        }}
+      >
+        {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+      </button>
+      <span role="status" aria-live="polite" className="sr-only">
+        {copied ? copiedLabel : ''}
+      </span>
+    </>
   );
 }
 
@@ -140,7 +146,14 @@ export function Terminal({
           </span>
         )}
       </figcaption>
-      <div className={cn('overflow-x-auto px-2 py-2', toneClasses[tone])}>{children}</div>
+      <div
+        className={cn('agore-scroll-region overflow-x-auto px-2 py-2', toneClasses[tone])}
+        tabIndex={0}
+        role="group"
+        aria-label={title ?? 'Terminal output'}
+      >
+        {children}
+      </div>
     </figure>
   );
 }

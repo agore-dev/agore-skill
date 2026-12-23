@@ -19,6 +19,7 @@ export function CopyCommand({
   const [copied, setCopied] = useState(false);
   const { locale } = useI18n();
   const copyLabel = locale === 'zh' ? '复制命令' : 'Copy command';
+  const copiedLabel = locale === 'zh' ? '已复制命令' : 'Command copied';
 
   useEffect(() => {
     if (!copied) return;
@@ -29,8 +30,8 @@ export function CopyCommand({
   return (
     <div
       className={cn(
-        'group flex items-center justify-between gap-3 rounded-lg border px-4 py-3 font-mono text-sm',
-        dark ? 'border-white/12 bg-white/[0.045]' : 'bg-muted/40',
+        'group flex items-center justify-between gap-3 rounded-none border px-4 py-3 font-mono text-sm',
+        dark ? 'border-brand-mint bg-white/[0.045] shadow-[5px_5px_0_var(--brand-periwinkle)] [--ring:var(--brand-mint)]' : 'bg-muted/40',
         className,
       )}
     >
@@ -43,7 +44,7 @@ export function CopyCommand({
         <span
           className={cn(
             'mr-2 select-none',
-            dark ? 'text-white/40' : 'text-muted-foreground',
+            dark ? 'text-white/60' : 'text-muted-foreground',
           )}
         >
           $
@@ -55,17 +56,20 @@ export function CopyCommand({
         size="icon-sm"
         aria-label={copyLabel}
         className={cn(
-          'shrink-0',
+          'shrink-0 rounded-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:ring-0 motion-reduce:transition-none',
           dark
-            ? 'text-white/50 hover:text-white'
-            : 'text-muted-foreground hover:text-foreground',
+            ? 'text-white/60 hover:text-white focus-visible:outline-brand-mint'
+            : 'text-muted-foreground hover:text-foreground focus-visible:outline-ring',
         )}
         onClick={() => {
           void navigator.clipboard.writeText(command).then(() => setCopied(true));
         }}
       >
-        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
       </Button>
+      <span role="status" aria-live="polite" className="sr-only">
+        {copied ? copiedLabel : ''}
+      </span>
     </div>
   );
 }

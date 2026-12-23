@@ -149,7 +149,12 @@ export function FileTree({
           <span className="truncate">{title}</span>
         </figcaption>
       )}
-      <div className="overflow-x-auto px-3 py-2">
+      <div
+        className="agore-scroll-region overflow-x-auto px-3 py-2"
+        tabIndex={0}
+        role="group"
+        aria-label={typeof title === 'string' && title.length > 0 ? title : 'File tree'}
+      >
         <ul className="w-max min-w-full">{renderChildren(children, 0)}</ul>
       </div>
     </figure>
