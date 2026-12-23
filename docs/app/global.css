@@ -48,7 +48,7 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
 }
 
 @layer base {
-  * { @apply border-border outline-ring/50; }
+  * { @apply border-border; }
   body { @apply bg-background text-foreground; }
   html { @apply font-sans; }
   ::selection {
@@ -57,13 +57,37 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
   }
 }
 
-@layer components {
-  .gradient-text {
-    background: linear-gradient(100deg, var(--brand-mint) 0%, #b6f5de 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
+
+/* Fumadocs code blocks: reserve a thin toolbar strip so the copy control
+ * never covers the first line of code on narrow screens. */
+figure.shiki {
+  position: relative;
+  padding-top: 2rem;
+  border-radius: var(--radius);
+}
+figure.shiki::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2rem;
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
+  pointer-events: none;
+}
+figure.shiki > div.absolute {
+  top: 0;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  height: 2rem;
+  backdrop-filter: none;
+}
+
+/* CommandTabs: let long tab labels wrap instead of clipping on narrow screens. */
+[data-commandtabs] > [role="tablist"] {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow-x: visible;
 }
 
 /* Site accent: mint (agore-skill). Tokens come from agore-tokens.css. */
@@ -73,6 +97,9 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
   --ring: var(--brand-mint-ink);
   --accent: var(--brand-mint-soft);
   --accent-foreground: #06251a;
+  --sidebar: #f4faf8;
+  --sidebar-accent: var(--brand-mint-soft);
+  --sidebar-border: #dceae4;
   --sidebar-primary: var(--brand-mint-ink);
   --sidebar-ring: var(--brand-mint-ink);
 }
@@ -83,6 +110,152 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
   --ring: var(--brand-mint);
   --accent: #16342c;
   --accent-foreground: #d6fff0;
+  --sidebar: #0d151c;
+  --sidebar-accent: #16342c;
+  --sidebar-border: #1d2a3c;
   --sidebar-primary: var(--brand-mint);
   --sidebar-ring: var(--brand-mint);
+}
+
+/* Deep brand-night surfaces use light text and mint accents in both themes. */
+.surface-night {
+  --background: #0a0f17;
+  --foreground: #eef3fa;
+  --card: #111925;
+  --card-foreground: #eef3fa;
+  --popover: #111925;
+  --popover-foreground: #eef3fa;
+  --primary: var(--brand-mint);
+  --primary-foreground: #06251a;
+  --secondary: #1a2534;
+  --secondary-foreground: #eef3fa;
+  --muted: #151f2c;
+  --muted-foreground: #9cafc7;
+  --accent: #16342c;
+  --accent-foreground: #d6fff0;
+  --border: #223047;
+  --input: #2a3b55;
+  --ring: var(--brand-mint);
+  --surface-grid-line: #cbd5e1;
+}
+
+/* Opaque, high-contrast focus indicator on every interactive element. */
+:where(a, button, input, select, textarea, summary, [tabindex], [contenteditable='true']):focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+  --tw-ring-color: var(--ring) !important;
+}
+
+/* Scroll regions sit inside clipped panels; keep the ring visibly inset. */
+:where(.agore-scroll-region, .fd-scroll-container, [role='tabpanel']):focus-visible {
+  outline-offset: -2px !important;
+}
+
+/* Mobile home navigation uses a native modal dialog with a non-focusable backdrop. */
+.agore-mobile-menu {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  overflow: hidden;
+}
+.agore-mobile-menu:not([open]) {
+  display: none;
+}
+.agore-mobile-menu[open] {
+  display: flex;
+}
+.agore-mobile-menu::backdrop {
+  background: color-mix(in oklab, var(--foreground) 40%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+/* Shared docs foundations: brand surfaces, square controls, clear borders. */
+#nd-sidebar a[data-active='true'],
+#nd-sidebar-mobile a[data-active='true'] {
+  background: var(--brand-mint-soft);
+  color: var(--brand-mint-ink);
+  font-weight: 600;
+}
+.dark #nd-sidebar a[data-active='true'],
+.dark #nd-sidebar-mobile a[data-active='true'] {
+  background: #16342c;
+  color: var(--brand-mint);
+}
+#nd-sidebar-mobile[data-state='open'] {
+  border-left: 2px solid var(--border);
+  box-shadow: -5px 0 0 var(--brand-periwinkle);
+}
+[data-search-full] {
+  border-radius: var(--radius);
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+[data-search-full]:hover {
+  border-color: var(--primary);
+  background: var(--card);
+  color: var(--foreground);
+}
+[data-search-full] kbd {
+  border-radius: 2px;
+  border-color: var(--border);
+  background: var(--muted);
+}
+[data-theme-toggle] {
+  border-radius: var(--radius);
+  border-color: var(--border);
+  background: var(--card);
+}
+[data-theme-toggle] > * {
+  border-radius: calc(var(--radius) * 0.6);
+}
+figure.shiki {
+  border-color: var(--border);
+}
+figure.shiki::before {
+  background: color-mix(in oklab, var(--brand-mint-soft) 55%, var(--card));
+}
+.dark figure.shiki::before {
+  background: var(--muted);
+}
+/* GitHub's dark comment color (#6A737D) falls below 4.5:1 on the dark code surface. */
+.dark .shiki code span[style*='--shiki-dark:#6A737D'] {
+  --shiki-dark: #8b949e !important;
+}
+figure.shiki > div.absolute button {
+  border-radius: 0;
+}
+
+/* Brand popover and dialog surfaces: solid, square, and bordered. */
+.agore-popover {
+  border-radius: 0 !important;
+  border: 2px solid color-mix(in srgb, var(--foreground) 25%, transparent) !important;
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  backdrop-filter: none !important;
+  box-shadow: 4px 4px 0 var(--brand-periwinkle) !important;
+}
+
+figure.shiki > div.absolute button:focus-visible {
+  outline-offset: -2px !important;
+}
+[data-commandtabs] > [role='tabpanel'] {
+  border-radius: var(--radius);
+}
+
+@layer components {
+  .surface-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--surface-grid-line, var(--border)) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--surface-grid-line, var(--border)) 60%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
 }

@@ -31,3 +31,13 @@ Use these consistently in `content/docs/zh/**` (Simplified Chinese, 中文标点
 - 新内容避免使用分号「；」：拆成短句。存量页面中的分号可逐步清理。
 - 中文语境的规则标题、注解使用全角括号（），不用半角 ()。
 - 有顺序、有层次的内容用列表表达，不要写成一段到底的长段落。
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

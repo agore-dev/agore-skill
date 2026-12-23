@@ -1,6 +1,8 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { uiTranslations } from 'fumadocs-ui/i18n';
-import { AgoreIcon } from '@/components/agore/agore-mark';
+import { AgoreLogo } from '@/components/brand/logo';
+import { AgoreMark } from '@/components/agore/agore-mark';
+import { AgoreLanguageSelect, AgoreLanguageSelectText } from '@/components/docs/language-select';
 import { gitConfig } from './shared';
 import { i18n } from './i18n';
 
@@ -88,25 +90,26 @@ export const translations = i18n
  */
 function ecosystemItems(locale: string) {
   const zh = locale === 'zh';
+  const hubUrl = `https://agore.dev/${locale}`;
   const projects = [
     {
       text: 'agore.dev',
-      url: 'https://agore.dev',
+      url: hubUrl,
       description: zh ? 'Agore 官网与博客' : 'Agore home and blog',
     },
     {
       text: 'agore-skill',
-      url: 'https://skill.agore.dev',
+      url: `https://skill.agore.dev/${locale}`,
       description: zh ? 'Agent Skill 命令行工具' : 'Agent Skill lifecycle CLI',
     },
     {
       text: 'agore-eval',
-      url: 'https://eval.agore.dev',
+      url: `https://eval.agore.dev/${locale}`,
       description: zh ? '无侵入 Agent 评测框架' : 'Non-intrusive agent evaluation',
     },
   ];
   return projects.map((p) => ({
-    icon: <AgoreIcon className="size-5" />,
+    icon: <AgoreMark className="size-5" />,
     text: p.text,
     description: p.description,
     url: p.url,
@@ -115,23 +118,21 @@ function ecosystemItems(locale: string) {
 }
 
 export function baseOptions(locale: string): BaseLayoutProps {
+  const zh = locale === 'zh';
   return {
     nav: {
       title: (
-        <span className="inline-flex items-center gap-2">
-          <AgoreIcon className="size-5 translate-y-px" />
-          <span className="inline-flex items-baseline gap-2">
-            <span className="text-[15px] leading-none font-semibold tracking-tight">agore</span>
-            <span aria-hidden className="h-3 w-px self-center translate-y-px bg-foreground/25" />
-            <span className="text-[11px] leading-none font-bold tracking-[0.22em] text-primary">
-              SKILL
-            </span>
-          </span>
-        </span>
+        <AgoreLogo href={null} brandName="AGORE" brandProduct="SKILL" markClassName="size-5" />
       ),
       url: `/${locale}`,
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    slots: {
+      languageSelect: {
+        root: AgoreLanguageSelect,
+        text: AgoreLanguageSelectText,
+      },
+    },
     links: [
       {
         text: locale === 'zh' ? '快速开始' : 'Quickstart',
@@ -150,7 +151,7 @@ export function baseOptions(locale: string): BaseLayoutProps {
       },
       {
         type: 'menu',
-        text: locale === 'zh' ? '生态' : 'Ecosystem',
+        text: zh ? '生态' : 'Ecosystem',
         items: ecosystemItems(locale),
       },
     ],

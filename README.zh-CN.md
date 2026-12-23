@@ -80,6 +80,6 @@
 | [配置参考](https://skill.agore.dev/zh/docs/reference/config) | 完整的 `agore.yaml` 字段、预算阈值、过滤规则与发布器配置 |
 | [AI / Agent 文档（`llms.txt`）](https://skill.agore.dev/llms.txt) | 面向 AI Agent 的全站 Markdown 页面索引 |
 
-**社区交流**：[参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [问题反馈](https://github.com/agore-dev/agore-skill/issues) · [版本发布](https://github.com/agore-dev/agore-skill/releases) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev)
+**社区交流**：[参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [问题反馈](https://github.com/agore-dev/agore-skill/issues) · [版本发布](https://github.com/agore-dev/agore-skill/releases) · [X @yufeiminds](https://x.com/yufeiminds) · [agore.dev](https://agore.dev/zh)
 
 **许可证**：[Apache-2.0](LICENSE) © 2026 Agore。

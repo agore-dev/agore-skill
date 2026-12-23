@@ -3,8 +3,8 @@
   "version": "0.0.72",
   "private": true,
   "scripts": {
-    "build": "next build && node scripts/postbuild-export.mjs",
-    "dev": "next dev",
+    "build": "node scripts/write-demo-durations.mjs && next build && node scripts/postbuild-export.mjs",
+    "dev": "node scripts/write-demo-durations.mjs && next dev",
     "types:check": "next typegen && tsc --noEmit",
     "typecheck": "next typegen && tsc --noEmit",
     "verify": "node scripts/verify-site.mjs"

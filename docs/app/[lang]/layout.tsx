@@ -8,6 +8,7 @@ import '../global.css';
 import type { Metadata } from 'next';
 import { appName, siteUrl } from '@/lib/shared';
 import { translations } from '@/lib/layout.shared';
+import { AgoreSearchDialog } from '@/components/docs/search-dialog';
 
 export const metadata: Metadata = {
   // The assumed deployment origin for the docs site; overridable through
@@ -31,7 +32,7 @@ export default async function Layout({ params, children }: LayoutProps<'/[lang]'
       <body className="flex flex-col min-h-screen">
         <RootProvider
           i18n={i18nProvider(translations, lang)}
-          search={{ options: { type: 'static' } }}
+          search={{ SearchDialog: AgoreSearchDialog, options: { type: 'static' } }}
         >
           {children}
         </RootProvider>

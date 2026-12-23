@@ -1,16 +1,16 @@
 import * as React from 'react';
 import Link from 'next/link';
-import { AgoreIcon } from '@/components/agore/agore-mark';
+import { AgoreLogo } from '@/components/brand/logo';
 
 export interface AgoreFooterLink { label: string; href: string; external?: boolean }
 export interface AgoreFooterProps extends React.ComponentProps<'footer'> {
   productName?: string; productLabel?: string; tagline?: string; description?: string; note?: string;
-  homeHref?: string; columns?: { title: string; links: AgoreFooterLink[] }[];
+  homeHref?: string; homeLabel?: string; columns?: { title: string; links: AgoreFooterLink[] }[];
 }
 
 /** Shared Agore footer; colours come from host theme tokens. */
 export function AgoreFooter({
-  productName = 'Agore', productLabel, tagline, description, note, homeHref = '/', columns = [], className, ...props
+  productName = 'Agore', productLabel, tagline, description, note, homeHref = '/', homeLabel = 'Agore home', columns = [], className, ...props
 }: AgoreFooterProps) {
   const product =
     productLabel ??
@@ -23,17 +23,8 @@ export function AgoreFooter({
       <div className="container-page py-12 md:py-14">
         <div className="grid gap-10 lg:grid-cols-[1.1fr_2fr]">
           <div className="max-w-sm">
-            <Link href={homeHref} aria-label="Agore home" className="inline-flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80">
-              <AgoreIcon className="size-7" />
-              <span className="inline-flex items-center gap-2.5">
-                <span className="text-[1.25rem] leading-none font-semibold tracking-[-0.045em] -translate-y-[0.5px]">agore</span>
-                {product ? (
-                  <>
-                    <span aria-hidden className="h-3.5 w-px bg-foreground/20" />
-                    <span className="text-[0.72rem] leading-none font-bold tracking-[0.2em] translate-y-[0.5px] text-primary">{product}</span>
-                  </>
-                ) : null}
-              </span>
+            <Link href={homeHref} aria-label={homeLabel} className="inline-flex items-center rounded-none transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+              <AgoreLogo href={null} brandName={productName} brandProduct={product ?? undefined} markClassName="size-6" />
             </Link>
             {blurb ? <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{blurb}</p> : null}
           </div>
@@ -41,7 +32,7 @@ export function AgoreFooter({
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
               {columns.map((column) => (
                 <div key={column.title}>
-                  <h3 className="font-mono text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase">{column.title}</h3>
+                  <h3 className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase">{column.title}</h3>
                   <ul className="mt-4 space-y-2.5">
                     {column.links.map((link) => (
                       <li key={`${column.title}:${link.href}:${link.label}`}>
