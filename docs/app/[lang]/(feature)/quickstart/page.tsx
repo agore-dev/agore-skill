@@ -9,7 +9,6 @@ import { HighlightedCode } from '@/components/agore/highlighted-code';
 import { StepWalkthrough, type WalkthroughStep } from '@/components/agore/step-walkthrough';
 import { SiteFooter } from '@/components/agore/site-footer';
 import { HeroBadge } from '@/components/agore/hero-badge';
-import { cn } from '@/lib/utils';
 
 type Copy = {
   badge: string;
@@ -31,42 +30,45 @@ type Copy = {
   existingSteps: { title: string; text: string }[];
   existingWindowTitle: string;
   existingCommands: { cmd: string; out?: string }[];
-  nextEyebrow: string;
   nextHeading: string;
   evalTitle: string;
   evalText: string;
   evalCta: string;
   evalHref: string;
-  nextCards: { title: string; href: string }[];
+  nextCards: { title: string; desc: string; href: string }[];
 };
 
 const zh: Copy = {
-  badge: 'QUICKSTART',
-  heroTitle: '五分钟，给你的 Skill 仓库搭好工程流水线。',
-  heroText:
-    '单二进制离线运行，零运行时依赖。无论是从零建一个开箱过检的新 Skill，还是零改造接管团队现有的 Monorepo，都可以直接跑通检查与打包。',
-  installEyebrow: '第 1 步 · 安装',
-  installHeading: '一条命令装好，除了 Git 零依赖。',
+  badge: '快速开始',
+  heroTitle: (
+    <>
+      五分钟，
+      <span className="inline-block">跑通检查与打包。</span>
+    </>
+  ),
+  heroText: '单二进制离线运行，新建 Skill 或接管现有仓库均可直接开始。',
+  installEyebrow: '01 · 安装',
+  installHeading: '安装二进制',
   installTabs: ['Homebrew（推荐）', '源码构建'],
   verifyLine: 'agore-skill --version',
-  walkEyebrow: '第 2 步 · 上手流程',
-  walkHeading: '从空目录起步，或者直接接入已有仓库。',
-  walkText: '两条路径共用同一套命令，按你的场景选一个开始。',
+  walkEyebrow: '02 · 上手路径',
+  walkHeading: '新建或接入现有仓库',
+  walkText: '选择你的起点，点击步骤即可对照真实录屏。',
   tabNew: '从零新建 Skill',
   tabExisting: '接入已有仓库 / Monorepo',
-  templatesHeading: '三套开箱即用的模板',
+  templatesHeading: '三套模板',
   templates: [
-    { name: 'minimal', files: '仅 SKILL.md', usecase: '简短规则，一屏就能讲清楚时选它。' },
+    { name: 'minimal', files: '仅 SKILL.md', usecase: '单文件规则，一屏讲清。' },
     {
       name: 'progressive',
-      files: 'SKILL.md + references/guide.md',
-      usecase: '入口保持轻盈，把长篇说明放进参考文件按需加载。',
+      files: 'SKILL.md + references/',
+      usecase: '入口轻盈，长文按需加载。',
       recommended: true,
     },
     {
       name: 'scripted',
-      files: 'SKILL.md + references/ + scripts/run.sh',
-      usecase: '需要随 Skill 一起分发可执行脚本时选它，权限与 shebang 开箱合规。',
+      files: 'SKILL.md + references/ + scripts/',
+      usecase: '随包分发脚本，权限开箱合规。',
     },
   ],
   stepsHeading: '六步跑通完整流程',
@@ -94,47 +96,44 @@ const zh: Copy = {
     { cmd: 'agore-skill lint --strict --changed' },
     { cmd: 'agore-skill release --skill demo-skill --snapshot --clean' },
   ],
-  nextEyebrow: '继续探索',
-  nextHeading: '跑通本地闭环之后，还可以做什么？',
-  evalTitle: '给写好的 Skill 做效果评测 → Agore Eval',
-  evalText:
-    '想验证修改 Skill 之后，Agent 的任务成功率有没有真正提升？把写好的 Skill 交给同系列的 Agore Eval 做无侵入黑盒对比。',
+  nextHeading: '继续探索',
+  evalTitle: '想验证 Skill 是否真的提效？',
+  evalText: '交给 Agore Eval 做无侵入黑盒对照，量化通过率、成本与耗时变化。',
   evalCta: '前往 Agore Eval',
   evalHref: 'https://eval.agore.dev/zh',
   nextCards: [
-    { title: '深入 Lint 与 CI 门禁', href: '/lint' },
-    { title: '了解 Release 发版流程', href: '/release' },
-    { title: '查阅完整技术参考', href: '/docs' },
+    { title: 'Lint', desc: '三层预算、10 条规则与 CI 门禁。', href: '/lint' },
+    { title: 'Release', desc: '独立 Tag 打包与多平台上架。', href: '/release' },
+    { title: '参考文档', desc: 'CLI、配置、规则与发布格式。', href: '/docs' },
   ],
 };
 
 const en: Copy = {
   badge: 'QUICKSTART',
-  heroTitle: 'Set up a real Skill workflow in five minutes.',
-  heroText:
-    'One offline binary with zero runtime dependencies. Scaffold a lint-clean Skill from scratch or adopt an existing monorepo without rearranging a single folder.',
-  installEyebrow: 'STEP 1 · INSTALL',
-  installHeading: 'Install once—no runtime besides Git.',
+  heroTitle: 'Lint and package in five minutes.',
+  heroText: 'Offline single binary—start a fresh Skill or adopt an existing monorepo.',
+  installEyebrow: '01 · INSTALL',
+  installHeading: 'Install the binary',
   installTabs: ['Homebrew (recommended)', 'Build from source'],
   verifyLine: 'agore-skill --version',
-  walkEyebrow: 'STEP 2 · WALKTHROUGH',
-  walkHeading: 'Start fresh, or adopt an existing repository.',
-  walkText: 'Both paths share the same commands — pick the scenario that fits you.',
+  walkEyebrow: '02 · WORKFLOW',
+  walkHeading: 'Start fresh or adopt a repo',
+  walkText: 'Choose a path and step through the live terminal previews.',
   tabNew: 'From scratch',
   tabExisting: 'Existing repo / Monorepo',
-  templatesHeading: 'Three templates, ready out of the box',
+  templatesHeading: 'Three templates',
   templates: [
-    { name: 'minimal', files: 'SKILL.md only', usecase: 'Pick it for short rules that fit on one screen.' },
+    { name: 'minimal', files: 'SKILL.md only', usecase: 'Single-file ruleset.' },
     {
       name: 'progressive',
-      files: 'SKILL.md + references/guide.md',
-      usecase: 'Keep the entry lean and load long-form guides on demand.',
+      files: 'SKILL.md + references/',
+      usecase: 'Lean entry, on-demand guides.',
       recommended: true,
     },
     {
       name: 'scripted',
-      files: 'SKILL.md + references/ + scripts/run.sh',
-      usecase: 'Choose it to ship an executable script — permissions and shebang included.',
+      files: 'SKILL.md + references/ + scripts/',
+      usecase: 'Bundled scripts with valid modes.',
     },
   ],
   stepsHeading: 'Six steps to a full run',
@@ -162,17 +161,15 @@ const en: Copy = {
     { cmd: 'agore-skill lint --strict --changed' },
     { cmd: 'agore-skill release --skill demo-skill --snapshot --clean' },
   ],
-  nextEyebrow: 'NEXT STEPS',
-  nextHeading: 'Ready to go further?',
-  evalTitle: 'Evaluate your Skills with Agore Eval →',
-  evalText:
-    'Wondering whether your edit actually improved task success rates? Hand the Skill to Agore Eval, the sibling CLI that runs non-intrusive black-box comparisons.',
+  nextHeading: 'Next steps',
+  evalTitle: 'Want to measure Skill impact?',
+  evalText: 'Benchmark pass rate, cost, and latency changes with Agore Eval.',
   evalCta: 'Visit Agore Eval',
   evalHref: 'https://eval.agore.dev/en',
   nextCards: [
-    { title: 'Dig into Lint & CI gates', href: '/lint' },
-    { title: 'See how Release works', href: '/release' },
-    { title: 'Browse the full reference', href: '/docs' },
+    { title: 'Lint', desc: 'Budgets, 10 rules, and CI gate.', href: '/lint' },
+    { title: 'Release', desc: 'Scoped tags and multi-registry publishing.', href: '/release' },
+    { title: 'Reference', desc: 'CLI, config, rules, and release format.', href: '/docs' },
   ],
 };
 
@@ -193,10 +190,10 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   const { lang } = await props.params;
   const zhLang = lang === 'zh';
   return {
-    title: zhLang ? '快速开始 · 五分钟搭好 Skill 工程流水线' : 'Quickstart — a real Skill workflow in five minutes',
+    title: zhLang ? '快速开始 · 五分钟跑通检查与打包' : 'Quickstart — lint and package in five minutes',
     description: zhLang
-      ? '单二进制离线运行，零运行时依赖。无论是从零建一个开箱过检的新 Skill，还是零改造接管团队现有的 Monorepo，都可以直接跑通检查与打包。'
-      : 'One offline binary with zero runtime dependencies. Scaffold a lint-clean Skill from scratch or adopt an existing monorepo without rearranging a single folder.',
+      ? '单二进制离线运行，新建 Skill 或接管现有仓库均可直接开始。'
+      : 'Offline single binary—start a fresh Skill or adopt an existing monorepo.',
     alternates: {
       canonical: `/${lang}/quickstart`,
       languages: { en: '/en/quickstart', zh: '/zh/quickstart', 'x-default': '/en/quickstart' },
@@ -336,29 +333,26 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
               {
                 id: 'new',
                 label: t.tabNew,
-                hash: 'new-repo',
+                hash: 'new-skill',
                 content: (
                   <>
                     <h3 className="h3-display mb-6 mt-2">{t.templatesHeading}</h3>
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="brand-panel mb-12 divide-y divide-border">
                       {t.templates.map((template) => (
                         <div
                           key={template.name}
-                          className={cn(
-                            'brand-panel flex flex-col gap-3 p-6',
-                            template.recommended && 'border-l-2 border-l-brand-mint',
-                          )}
+                          className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-4"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-2">
                             <span className="font-mono text-[15px] font-semibold">{template.name}</span>
                             {template.recommended ? (
                               <span className="border border-[#0A6B4A]/30 bg-brand-mint-soft px-1.5 py-0.5 font-mono text-[13px] leading-none text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
-                                {zhLang ? '推荐' : 'recommended'}
+                                {zhLang ? '推荐' : 'Recommended'}
                               </span>
                             ) : null}
-                          </div>
-                          <p className="font-mono text-[13px] leading-relaxed text-muted-foreground">{template.files}</p>
-                          <p className="text-[15px] leading-relaxed text-muted-foreground">{template.usecase}</p>
+                          </span>
+                          <span className="font-mono text-[13px] text-muted-foreground">{template.files}</span>
+                          <span className="text-[15px] leading-relaxed text-muted-foreground">{template.usecase}</span>
                         </div>
                       ))}
                     </div>
@@ -420,10 +414,7 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
       {/* 03 · Next steps */}
       <section className="bg-background">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.nextEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.nextHeading}</h2>
-          </div>
+          <h2 className="h2-display mb-10">{t.nextHeading}</h2>
           <div className="brand-panel mb-6 flex flex-col gap-4 border-l-2 border-l-brand-mint p-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
               <FlaskConical className="mt-1 size-5 shrink-0 text-brand-mint-ink dark:text-brand-mint" aria-hidden="true" />
@@ -447,10 +438,13 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
               <Link
                 key={card.href}
                 href={`/${lang}${card.href}`}
-                className="brand-panel group flex items-center justify-between gap-2 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
+                className="brand-panel group flex flex-col gap-1.5 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
               >
-                <span className="text-[15px] font-semibold text-foreground/90">{card.title}</span>
-                <ArrowRight className="size-4 shrink-0 text-brand-mint-ink transition-transform duration-200 motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none dark:text-brand-mint" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-foreground/90">
+                  {card.title}
+                  <ArrowRight className="size-4 shrink-0 text-brand-mint-ink transition-transform duration-200 motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none dark:text-brand-mint" aria-hidden="true" />
+                </span>
+                <span className="text-[15px] leading-relaxed text-muted-foreground">{card.desc}</span>
               </Link>
             ))}
           </div>

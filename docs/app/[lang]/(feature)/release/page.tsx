@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, GitBranch, PackageCheck, UploadCloud } from 'lucide-react';
 import { VhsDemo } from '@/components/vhs-demo';
-import { TerminalLine } from '@/components/terminal';
 import { DarkWindow } from '@/components/agore/dark-window';
 import { HighlightedCode } from '@/components/agore/highlighted-code';
 import { SiteFooter } from '@/components/agore/site-footer';
@@ -14,68 +13,59 @@ type Copy = {
   heroText: string;
   primaryCta: string;
   secondaryCta: string;
-  promiseEyebrow: string;
-  promiseHeading: string;
-  promises: { title: string; text: string }[];
-  modesEyebrow: string;
-  modesHeading: string;
-  snapshot: { name: string; tag: string; text: string };
-  real: { name: string; tag: string; text: string };
-  flowEyebrow: string;
-  flowHeading: string;
-  steps: { title: string; text: string; command?: string }[];
+  pipeline: { cmd: string; desc: string }[];
+  highlightsEyebrow: string;
+  highlightsHeading: string;
+  highlights: { icon: 'upload' | 'branch' | 'snapshot'; title: string; text: string }[];
+  practiceEyebrow: string;
+  practiceHeading: string;
+  practiceLede: string;
+  stepStrip: string[];
   demoTabs: { artifacts: string; config: string; recording: string };
   artifacts: { file: string; desc: string }[];
-  guardrailEyebrow: string;
-  guardrailHeading: string;
-  guardrails: { title: string; text: string }[];
-  nextTitle: string;
-  nextSteps: { title: string; text: string; href: string }[];
+  nextCards: { eyebrow: string; title: string; text: string; href: string }[];
 };
 
 const zh: Copy = {
   badge: 'RELEASE',
-  heroTitle: '打一个 Tag，自动打包、验真并上架多平台。',
-  heroText:
-    '不用再手工压缩文件夹、手写变更日志、逐个平台上传。给目标 Skill 打上版本 Tag，自动跑完质量检查、产出标准归档与 SHA-256 校验和，并同步发布到 GitHub Releases 和 ClawHub。',
-  primaryCta: '先在本地试打一包',
-  secondaryCta: '查阅发布格式参考',
-  promiseEyebrow: '核心收益',
-  promiseHeading: '把重复劳动和发版事故，一起交出去。',
-  promises: [
+  heroTitle: (
+    <>
+      打一个 Tag，
+      <span className="inline-block">自动打包上架。</span>
+    </>
+  ),
+  heroText: '自动通过 Lint、生成可校验归档与 Changelog，同步推送多平台。',
+  primaryCta: '本地试打快照',
+  secondaryCta: '发布参考',
+  pipeline: [
+    { cmd: 'git tag demo-skill/v1.2.0', desc: '独立语义化版本' },
+    { cmd: 'agore-skill lint', desc: '自动门禁 · 0 errors' },
+    { cmd: '4 份确定性产物', desc: '.zip · .tar.gz · checksums · CHANGELOG' },
+    { cmd: 'GitHub Releases + ClawHub', desc: '多平台同步上架' },
+  ],
+  highlightsEyebrow: '核心特性',
+  highlightsHeading: '省去重复打包与版本冲突',
+  highlights: [
     {
-      title: '一处发版，多平台上架',
-      text: '一次执行自动产出 zip、tar.gz、SHA-256 校验和与按目录提取的 Changelog，直接推送到 GitHub Releases 与 ClawHub，不用各处复制粘贴。',
+      icon: 'upload',
+      title: '多平台同步上架',
+      text: '自动产出归档、SHA-256 与按目录提取的 Changelog，同步推 GitHub Releases 与 ClawHub。',
     },
     {
-      title: 'Monorepo 各发各的，互不捆绑',
-      text: '一个仓库维护十几个 Skill？用 demo-skill/v1.2.0 这样的独立 Tag 各自演进版本，改哪个发哪个，既不牵连别的 Skill，也不用修改 SKILL.md 制造脏提交。',
+      icon: 'branch',
+      title: 'Monorepo 独立发版',
+      text: '用 <skill>/vX.Y.Z 各自演进版本，不改 SKILL.md，互不牵连。',
     },
     {
-      title: '每次发出去的包，都经得起复核',
-      text: '发版前自动过 Lint 门禁、锁定精确提交；同一份源码在本地和 CI 产出字节级一致的归档与校验和，下载方随时可验真、可回滚。',
+      icon: 'snapshot',
+      title: '先快照，再上架',
+      text: '--snapshot 仅在本地 dist/ 预演清单与校验和，确认无误再打 Tag 发布。',
     },
   ],
-  modesEyebrow: '两种模式',
-  modesHeading: '正式上架前，先打一包本地快照看个明白。',
-  snapshot: {
-    name: '本地快照',
-    tag: '--snapshot',
-    text: '不用配 agore.yaml，也不用打 Tag，几秒钟在 dist/ 生成完整预览包，放心核对打包清单、排除规则和校验和，绝不会误传远端。',
-  },
-  real: {
-    name: '正式发布',
-    tag: '<skill>/vX.Y.Z',
-    text: '代码提交干净并打好语义化版本 Tag 后，自动通过 Lint 门禁并将产物同步推送至配置好的发布渠道。',
-  },
-  flowEyebrow: '发布流程',
-  flowHeading: '四步走完一次安心的发布。',
-  steps: [
-    { title: '本地快照演练', text: '先在 dist/ 生成预览包，检查文件清单与校验和。', command: 'agore-skill release --skill demo-skill --snapshot --clean' },
-    { title: '打独立版本 Tag', text: '为当前提交打上语义化 Tag 并推送到远端。', command: 'git tag demo-skill/v1.2.0 && git push origin demo-skill/v1.2.0' },
-    { title: '门禁与确定性打包', text: '自动校验 Lint，生成 zip、tar.gz、checksums 与 Changelog 四个产物。', command: 'agore-skill release' },
-    { title: '多上游同步发布', text: '按配置把同一套构建产物发布到 GitHub Releases 与 ClawHub。' },
-  ],
+  practiceEyebrow: '发布实景',
+  practiceHeading: '产物、配置与真实录屏',
+  practiceLede: '切页查看产物清单、发布配置与终端实录。',
+  stepStrip: ['--snapshot 预演', '推送版本 Tag', '门禁与确定性打包', '同步推送多平台'],
   demoTabs: { artifacts: '打包产物预览', config: '配置发布目标 (agore.yaml)', recording: '真实录屏' },
   artifacts: [
     { file: 'demo-skill_v0.0.0-snapshot.zip', desc: '顶层目录为 demo-skill/ 的 Zip 归档' },
@@ -83,63 +73,47 @@ const zh: Copy = {
     { file: 'demo-skill_v0.0.0-snapshot_checksums.txt', desc: '两个归档的 SHA-256 校验和，兼容 sha256sum -c' },
     { file: 'demo-skill_v0.0.0-snapshot_CHANGELOG.md', desc: '消费端安装命令与限定在该 Skill 目录下的提交列表' },
   ],
-  guardrailEyebrow: '安全护栏',
-  guardrailHeading: '宁可提前中止，也不发出去一份坏包。',
-  guardrails: [
-    { title: '工作区有未提交改动', text: '正式发版前检测到未提交文件会立刻停止，确保版本 Tag 与打包内容严格一致。' },
-    { title: 'Tag 不精确或格式不合规', text: '绝不猜测“历史上的最新 Tag”，只认精确指向当前提交且符合 SemVer 的版本 Tag。' },
-    { title: '发版前 Lint 门禁未通过', text: '任何 Error（开启 strict 后包括 Warning）都会在打包上传前直接拦截。' },
-  ],
-  nextTitle: '发布之后',
-  nextSteps: [
-    { title: '五分钟快速开始', text: '从安装 CLI 到打出第一个本地快照包。', href: '/quickstart' },
-    { title: '查阅发布产物格式', text: '查看 Tag 语法、文件过滤管道与校验和细则。', href: '/docs/reference/release-format' },
+  nextCards: [
+    { eyebrow: '下一步', title: '快速开始', text: '五分钟，跑通检查与打包。', href: '/quickstart' },
+    { eyebrow: '深入参考', title: '发布格式参考', text: '归档命名、校验和与 Changelog 规则。', href: '/docs/reference/release-format' },
   ],
 };
 
 const en: Copy = {
   badge: 'RELEASE',
-  heroTitle: 'Push one tag. Package, verify, and ship everywhere.',
-  heroText:
-    'Stop zipping folders, drafting changelogs, and uploading to registries by hand. Push a version tag to lint, build deterministic archives with SHA-256 checksums, and publish straight to GitHub Releases and ClawHub.',
-  primaryCta: 'Try a local snapshot',
-  secondaryCta: 'See the release format',
-  promiseEyebrow: 'WHY AUTOMATE RELEASES',
-  promiseHeading: 'Eliminate manual packaging and broken releases.',
-  promises: [
+  heroTitle: 'Tag once. Package, verify, and publish.',
+  heroText: 'Run lint, build verifiable archives and changelogs, and publish to multiple registries.',
+  primaryCta: 'Try local snapshot',
+  secondaryCta: 'Release Reference',
+  pipeline: [
+    { cmd: 'git tag demo-skill/v1.2.0', desc: 'Scoped semver tag' },
+    { cmd: 'agore-skill lint', desc: 'Lint gate · 0 errors' },
+    { cmd: '4 deterministic files', desc: '.zip · .tar.gz · checksums · CHANGELOG' },
+    { cmd: 'GitHub Releases + ClawHub', desc: 'Multi-registry publish' },
+  ],
+  highlightsEyebrow: 'HIGHLIGHTS',
+  highlightsHeading: 'No manual archives. No version coupling.',
+  highlights: [
     {
-      title: 'One release, every platform',
-      text: 'One run generates zip, tar.gz, SHA-256 checksums, and a scoped changelog, then publishes to GitHub Releases and ClawHub in sync.',
+      icon: 'upload',
+      title: 'Publish once, ship everywhere',
+      text: 'Generate archives, SHA-256 checksums, and scoped changelogs for GitHub Releases and ClawHub.',
     },
     {
-      title: 'Independent versions per Skill',
-      text: 'Maintaining a dozen Skills in one repo? Tag each Skill independently (like demo-skill/v1.2.0) without bumping unrelated Skills or dirtying SKILL.md with version commits.',
+      icon: 'branch',
+      title: 'Independent monorepo versioning',
+      text: 'Version each Skill via <skill>/vX.Y.Z tags without editing SKILL.md.',
     },
     {
-      title: 'Every artifact is verifiable',
-      text: 'Lint gates run automatically before upload, and bit-for-bit identical builds mean every archive can be verified locally, in CI, or rolled back with confidence.',
+      icon: 'snapshot',
+      title: 'Preview with local snapshots',
+      text: 'Run --snapshot to verify manifests and checksums in dist/ before tagging.',
     },
   ],
-  modesEyebrow: 'TWO MODES',
-  modesHeading: 'Inspect a local snapshot before anything goes public.',
-  snapshot: {
-    name: 'Local snapshot',
-    tag: '--snapshot',
-    text: 'No agore.yaml and no tag required — a full preview package lands in dist/ in seconds, so you can verify the file list, excludes, and checksums without ever touching a remote.',
-  },
-  real: {
-    name: 'Real release',
-    tag: '<skill>/vX.Y.Z',
-    text: 'With a clean workspace and a semantic version tag, the lint gate runs automatically and the artifacts publish to every configured channel.',
-  },
-  flowEyebrow: 'WORKFLOW',
-  flowHeading: 'Four steps to a confident release.',
-  steps: [
-    { title: 'Rehearse with a snapshot', text: 'Build a preview package into dist/ and check the file list and checksums.', command: 'agore-skill release --skill demo-skill --snapshot --clean' },
-    { title: 'Tag the exact version', text: 'Tag the current commit with a semantic version and push it.', command: 'git tag demo-skill/v1.2.0 && git push origin demo-skill/v1.2.0' },
-    { title: 'Gate and deterministic bundle', text: 'Lint runs automatically, then four artifacts are written: zip, tar.gz, checksums, and changelog.', command: 'agore-skill release' },
-    { title: 'Publish to every upstream', text: 'Ship the same build to GitHub Releases and ClawHub per configuration.' },
-  ],
+  practiceEyebrow: 'IN PRACTICE',
+  practiceHeading: 'Artifacts, config, and live recording',
+  practiceLede: 'Inspect build outputs, agore.yaml publishers, and the terminal demo.',
+  stepStrip: ['--snapshot dry run', 'Push version tag', 'Lint & pack', 'Publish upstream'],
   demoTabs: { artifacts: 'Artifact preview', config: 'Publish targets (agore.yaml)', recording: 'Real recording' },
   artifacts: [
     { file: 'demo-skill_v0.0.0-snapshot.zip', desc: 'Zip archive with demo-skill/ as the top-level directory' },
@@ -147,17 +121,9 @@ const en: Copy = {
     { file: 'demo-skill_v0.0.0-snapshot_checksums.txt', desc: 'SHA-256 checksums for both archives, sha256sum -c compatible' },
     { file: 'demo-skill_v0.0.0-snapshot_CHANGELOG.md', desc: 'Consumer install command plus commits scoped to the skill directory' },
   ],
-  guardrailEyebrow: 'SAFETY GUARDRAILS',
-  guardrailHeading: 'Abort early rather than ship a broken archive.',
-  guardrails: [
-    { title: 'Uncommitted changes in the workspace', text: 'A real release stops the moment uncommitted files are detected, so the version tag matches the packaged content exactly.' },
-    { title: 'Missing or malformed tag', text: 'The CLI never guesses the “latest tag”; only an exact SemVer tag pointing at the current commit is accepted.' },
-    { title: 'Lint gate failing before release', text: 'Any error — warnings too, with strict enabled — blocks packaging and uploading before anything ships.' },
-  ],
-  nextTitle: 'After the release',
-  nextSteps: [
-    { title: 'Five-minute quickstart', text: 'From installing the CLI to your first local snapshot.', href: '/quickstart' },
-    { title: 'Release format reference', text: 'Tag syntax, the file funnel, and checksum rules.', href: '/docs/reference/release-format' },
+  nextCards: [
+    { eyebrow: 'NEXT', title: 'Quickstart', text: 'Lint and package in five minutes.', href: '/quickstart' },
+    { eyebrow: 'REFERENCE', title: 'Release Format Reference', text: 'Archive naming, checksums, and changelog specs.', href: '/docs/reference/release-format' },
   ],
 };
 
@@ -169,6 +135,12 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+const highlightIcons = {
+  upload: UploadCloud,
+  branch: GitBranch,
+  snapshot: PackageCheck,
+};
 
 const brandButton =
   'inline-flex h-11 items-center gap-2 border border-[#0A6B4A]/20 bg-brand-mint px-6 text-[15px] font-semibold text-[#07241A] shadow-[0_1px_2px_rgba(17,19,24,0.08)] transition-colors hover:bg-[#57d6a8] motion-safe:active:translate-y-px';
@@ -183,10 +155,10 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   const { lang } = await props.params;
   const zhLang = lang === 'zh';
   return {
-    title: zhLang ? 'Release · 打一个 Tag 自动打包、验真并上架多平台' : 'Release — push one tag, ship everywhere',
+    title: zhLang ? 'Release · 打一个 Tag，自动打包上架' : 'Release — tag once, package, verify, and publish',
     description: zhLang
-      ? '不用再手工压缩文件夹、手写变更日志、逐个平台上传。给目标 Skill 打上版本 Tag，自动跑完质量检查、产出标准归档与 SHA-256 校验和，并同步发布到 GitHub Releases 和 ClawHub。'
-      : 'Stop zipping folders, drafting changelogs, and uploading to registries by hand. Push a version tag to lint, build deterministic archives with SHA-256 checksums, and publish straight to GitHub Releases and ClawHub.',
+      ? '自动通过 Lint、生成可校验归档与 Changelog，同步推送多平台。'
+      : 'Run lint, build verifiable archives and changelogs, and publish to multiple registries.',
     alternates: {
       canonical: `/${lang}/release`,
       languages: { en: '/en/release', zh: '/zh/release', 'x-default': '/en/release' },
@@ -228,16 +200,16 @@ export default async function ReleasePage(props: { params: Promise<{ lang: strin
 
   return (
     <main className="flex flex-1 flex-col">
-      {/* Hero */}
+      {/* Hero with pipeline */}
       <section>
         <div className="relative overflow-hidden border-b border-border">
           <div className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_92%)]" aria-hidden="true" />
           <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center md:pt-24">
             <HeroBadge>{t.badge}</HeroBadge>
-            <h1 className="display display-hero max-w-5xl">{t.heroTitle}</h1>
+            <h1 className="display display-hero max-w-4xl">{t.heroTitle}</h1>
             <p className="max-w-2xl text-[18px] leading-[1.75] text-muted-foreground">{t.heroText}</p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-              <a href="#workflow" className={brandButton}>
+              <a href="#artifacts" className={brandButton}>
                 {t.primaryCta}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
@@ -245,92 +217,80 @@ export default async function ReleasePage(props: { params: Promise<{ lang: strin
                 {t.secondaryCta}
               </Link>
             </div>
+            <div className="brand-panel mt-6 flex w-full max-w-4xl flex-col gap-3 p-5 text-start md:flex-row md:items-stretch md:gap-0 md:p-0">
+              {t.pipeline.map((node, index) => (
+                <div key={node.cmd} className="flex items-center gap-3 md:flex-1">
+                  <div
+                    className={
+                      index === t.pipeline.length - 1
+                        ? 'min-w-0 flex-1 border border-[#0A6B4A]/30 bg-brand-mint-soft p-4 dark:bg-brand-mint-soft/30'
+                        : 'min-w-0 flex-1 p-4'
+                    }
+                  >
+                    <p className="font-mono text-[13px] font-semibold break-words text-foreground">{node.cmd}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{node.desc}</p>
+                  </div>
+                  {index < t.pipeline.length - 1 ? (
+                    <>
+                      <ArrowRight className="hidden size-4 shrink-0 text-brand-mint-ink md:block dark:text-brand-mint" aria-hidden="true" />
+                      <ArrowDown className="mx-auto size-4 shrink-0 text-brand-mint-ink md:hidden dark:text-brand-mint" aria-hidden="true" />
+                    </>
+                  ) : null}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 01 · Core guarantees */}
+      {/* 01 · Highlights */}
       <section className="bg-background">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
           <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.promiseEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.promiseHeading}</h2>
+            <Eyebrow>{t.highlightsEyebrow}</Eyebrow>
+            <h2 className="h2-display">{t.highlightsHeading}</h2>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
-            {t.promises.map((promise) => (
-              <div
-                key={promise.title}
-                className="brand-panel flex flex-col gap-3 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
-              >
-                <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{promise.title}</h3>
-                <p className="text-[15px] leading-7 text-muted-foreground">{promise.text}</p>
-              </div>
-            ))}
+            {t.highlights.map((highlight) => {
+              const Icon = highlightIcons[highlight.icon];
+              return (
+                <div
+                  key={highlight.title}
+                  className="brand-panel flex flex-col gap-3 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
+                >
+                  <Icon className="size-5 text-brand-mint-ink dark:text-brand-mint" aria-hidden="true" />
+                  <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{highlight.title}</h3>
+                  <p className="text-[15px] leading-7 text-muted-foreground">{highlight.text}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* 02 · Release modes */}
+      {/* 02 · In practice */}
       <section className="border-y border-border bg-secondary/35">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.modesEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.modesHeading}</h2>
+          <div className="mb-6 flex flex-col gap-3">
+            <Eyebrow>{t.practiceEyebrow}</Eyebrow>
+            <h2 className="h2-display">{t.practiceHeading}</h2>
+            <p className="lede">{t.practiceLede}</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {[t.snapshot, t.real].map((mode, index) => (
-              <div
-                key={mode.tag}
-                className={
-                  index === 1
-                    ? 'brand-panel flex flex-col gap-4 border-l-2 border-l-brand-mint p-6'
-                    : 'brand-panel flex flex-col gap-4 p-6'
-                }
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{mode.name}</h3>
-                  <span
-                    className={
-                      index === 1
-                        ? 'border border-[#0A6B4A]/30 bg-brand-mint-soft px-1.5 py-0.5 font-mono text-[13px] leading-none text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]'
-                        : 'border border-border px-1.5 py-0.5 font-mono text-[13px] leading-none text-muted-foreground'
-                    }
-                  >
-                    {mode.tag}
-                  </span>
-                </div>
-                <p className="text-[15px] leading-7 text-foreground/90">{mode.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 03 · Workflow */}
-      <section id="workflow" className="bg-background scroll-mt-16">
-        <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.flowEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.flowHeading}</h2>
-          </div>
-          <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {t.steps.map((step, index) => (
-              <li key={step.title} className="brand-panel flex flex-col gap-3 p-6">
-                <span className="font-mono text-[13px] font-semibold tracking-[0.16em] text-brand-mint-ink uppercase dark:text-brand-mint">
-                  {String(index + 1).padStart(2, '0')}
+          <ol className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-2">
+            {t.stepStrip.map((step, index) => (
+              <li key={step} className="flex items-center gap-5">
+                <span className="font-mono text-[13px] font-medium text-muted-foreground">
+                  <span className="text-brand-mint-ink dark:text-brand-mint">{String(index + 1).padStart(2, '0')}</span>
+                  {' · '}
+                  {step}
                 </span>
-                <h3 className="text-[15px] font-semibold">{step.title}</h3>
-                <p className="text-[15px] leading-relaxed text-muted-foreground">{step.text}</p>
-                {step.command ? (
-                  <code className="mt-auto border border-border bg-muted/50 px-2 py-1.5 font-mono text-[13px] leading-relaxed text-foreground/85 [overflow-wrap:anywhere]">
-                    {step.command}
-                  </code>
+                {index < t.stepStrip.length - 1 ? (
+                  <span className="hidden size-1.5 bg-brand-mint sm:block" aria-hidden="true" />
                 ) : null}
               </li>
             ))}
           </ol>
           <DarkWindow
-            className="mt-10"
             label={zhLang ? '发布演示切换' : 'Release demo tabs'}
             tabs={[
               { id: 'artifacts', label: t.demoTabs.artifacts, hash: 'artifacts', content: artifactPreview },
@@ -364,46 +324,24 @@ export default async function ReleasePage(props: { params: Promise<{ lang: strin
         </div>
       </section>
 
-      {/* 04 · Guardrails */}
-      <section className="border-t border-border bg-secondary/35">
-        <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.guardrailEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.guardrailHeading}</h2>
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {t.guardrails.map((guardrail, index) => (
-              <div
-                key={guardrail.title}
-                className="brand-panel flex flex-col gap-3 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
-              >
-                <span className="font-mono text-[13px] font-semibold tracking-[0.16em] text-brand-mint-ink uppercase dark:text-brand-mint">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <h3 className="text-[15px] font-semibold">{guardrail.title}</h3>
-                <p className="text-[15px] leading-relaxed text-muted-foreground">{guardrail.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Next steps */}
-      <section className="border-t border-border bg-background">
+      <section className="bg-background">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <h2 className="h2-display mb-10">{t.nextTitle}</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {t.nextSteps.map((step) => (
+            {t.nextCards.map((card) => (
               <Link
-                key={step.href}
-                href={`/${lang}${step.href}`}
+                key={card.href}
+                href={`/${lang}${card.href}`}
                 className="brand-panel group flex flex-col gap-2 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
               >
-                <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-brand-mint-ink dark:text-brand-mint">
-                  {step.title}
-                  <ArrowRight className="size-4 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                <span className="font-mono text-[13px] font-medium tracking-[0.14em] text-brand-mint-ink uppercase dark:text-brand-mint">
+                  {card.eyebrow}
                 </span>
-                <span className="text-[15px] leading-relaxed text-muted-foreground">{step.text}</span>
+                <span className="inline-flex items-center gap-1 font-display text-[1.25rem] font-semibold tracking-[-0.015em]">
+                  {card.title}
+                  <ArrowRight className="size-4 text-brand-mint-ink transition-transform duration-200 motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none dark:text-brand-mint" aria-hidden="true" />
+                </span>
+                <span className="text-[15px] leading-relaxed text-muted-foreground">{card.text}</span>
               </Link>
             ))}
           </div>
