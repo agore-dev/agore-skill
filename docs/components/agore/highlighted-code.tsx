@@ -7,8 +7,7 @@ import { cn } from '@/lib/utils';
  * theme's own background is dropped so the surrounding #111318 window shows
  * through, and padding stays symmetric at px-6.
  */
-export async function HighlightedCode({
-  code,
+export async function HighlightedCode({  code,
   lang,
   className,
 }: {
@@ -18,7 +17,7 @@ export async function HighlightedCode({
 }) {
   const nodes = await highlight(code, {
     lang,
-    theme: 'vitesse-dark',
+    theme: 'github-dark-default',
     components: {
       pre: (props: React.ComponentProps<'pre'>) => {
         const { style: _style, className: preClassName, ...rest } = props;

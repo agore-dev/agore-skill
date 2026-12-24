@@ -10,7 +10,7 @@ import { HeroBadge } from '@/components/agore/hero-badge';
 type Copy = {
   badge: string;
   heroTitle: React.ReactNode;
-  heroText: string;
+  heroText: React.ReactNode;
   primaryCta: string;
   secondaryCta: string;
   budgetEyebrow: string;
@@ -47,7 +47,20 @@ const zh: Copy = {
       <span className="inline-block">提前拦住问题。</span>
     </>
   ),
-  heroText: '离线可视化三层 Token 预算，一条命令跑完 10 项静态检查。',
+  heroText: (
+    <>
+      遵循{' '}
+      <a
+        href="https://agentskills.io"
+        target="_blank"
+        rel="noreferrer"
+        className="text-brand-mint-ink underline decoration-brand-mint/70 underline-offset-4 hover:decoration-brand-mint dark:text-brand-mint"
+      >
+        Agent Skills
+      </a>{' '}
+      规范，离线可视化三层 Token 预算，一条命令跑完 10 项静态检查。
+    </>
+  ),
   primaryCta: '10 条规则参考',
   secondaryCta: '接入 CI',
   budgetEyebrow: '上下文预算',
@@ -83,7 +96,7 @@ const zh: Copy = {
   checksLede: '本地与 CI 结果一致，常见格式问题加 --fix 自动修复。',
   checksLink: '10 条规则详情',
   problems: [
-    { badge: 'SPEC-001–003', title: '元数据与格式', text: '校验 SKILL.md、字段拼写与目录名一致。' },
+    { badge: 'SPEC-001–003', title: '元数据与格式', text: '校验 Agent Skills 规范所需的 SKILL.md、字段拼写与目录名一致。' },
     { badge: 'LAYOUT-001', title: '目录层级', text: '拦截过深嵌套，确保下游工具可发现。' },
     { badge: 'TRIG-001', title: '触发描述', text: '检查触发条件是否清晰，避免从未命中。' },
     { badge: 'CTX-001–003', title: '体积与引用', text: '发现超预算长文、断链与孤立文件。' },
@@ -106,7 +119,20 @@ const zh: Copy = {
 const en: Copy = {
   badge: 'LINT',
   heroTitle: 'Keep context lean. Catch defects early.',
-  heroText: 'Inspect three-tier token budgets and run 10 deterministic checks offline.',
+  heroText: (
+    <>
+      Aligned with the{' '}
+      <a
+        href="https://agentskills.io"
+        target="_blank"
+        rel="noreferrer"
+        className="text-brand-mint-ink underline decoration-brand-mint/70 underline-offset-4 hover:decoration-brand-mint dark:text-brand-mint"
+      >
+        Agent Skills
+      </a>{' '}
+      spec—inspect three-tier token budgets and run 10 deterministic checks offline.
+    </>
+  ),
   primaryCta: '10-rule Reference',
   secondaryCta: 'CI Setup',
   budgetEyebrow: 'CONTEXT BUDGET',
@@ -142,7 +168,7 @@ const en: Copy = {
   checksLede: 'Identical results locally and in CI; pass --fix for safe auto-fixes.',
   checksLink: 'Rule reference',
   problems: [
-    { badge: 'SPEC-001–003', title: 'Metadata & format', text: 'Verify SKILL.md, frontmatter keys, and folder name.' },
+    { badge: 'SPEC-001–003', title: 'Metadata & format', text: 'Verify Agent Skills SKILL.md structure, frontmatter keys, and folder name.' },
     { badge: 'LAYOUT-001', title: 'Directory depth', text: 'Flag deep nesting so downstream tools find files.' },
     { badge: 'TRIG-001', title: 'Trigger clarity', text: 'Ensure clear trigger cues so agents invoke it.' },
     { badge: 'CTX-001–003', title: 'Budget & links', text: 'Catch over-budget docs, broken links, and orphans.' },
