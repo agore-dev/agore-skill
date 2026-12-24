@@ -22,7 +22,7 @@ export function AgoreLiveTerminal({ command, rows, summary, title, accent, accen
       ref={ref}
       data-play={inView ? 'true' : 'false'}
       style={{ '--lt-accent': accent, '--lt-accent-ink': accentInk, '--lt-accent-bright': accentBright } as React.CSSProperties}
-      className="lt overflow-hidden rounded-none border-2 border-[var(--lt-accent)] bg-[#0a0f17] text-left shadow-[8px_8px_0_var(--brand-periwinkle)] [--ring:var(--brand-mint)]">
+      className="lt overflow-hidden border border-[#2A2F3B] bg-[#111318] text-left text-[#F5F5F0] shadow-[0_22px_50px_-42px_rgba(17,19,24,0.65)] [--ring:var(--brand-mint)]">
       <style>{`
         .lt .lt-type {
           display: inline-block;
@@ -60,17 +60,17 @@ export function AgoreLiveTerminal({ command, rows, summary, title, accent, accen
           .lt .lt-exit { animation: none; }
         }
       `}</style>
-      <div className="flex items-center gap-2 border-b border-white/10 px-2.5 py-3 sm:px-4">
+      <div className="flex items-center gap-2 border-b border-white/10 bg-[#181B22] px-3 py-3 sm:px-4">
         <span className="size-2.5 shrink-0 bg-white/15" />
         <span className="size-2.5 shrink-0 bg-white/15" />
         <span className="size-2.5 shrink-0 bg-[var(--lt-accent)]" />
-        <span className="ml-3 min-w-0 flex-1 truncate font-mono text-[11px] text-white/55">{title}</span>
-        <span className="shrink-0 border border-[var(--lt-accent)] bg-[var(--lt-accent)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#111318]">REC</span>
+        <span className="ml-3 min-w-0 flex-1 truncate font-mono text-[13px] text-[#9BA3B0]">{title}</span>
+        <span className="shrink-0 border border-[var(--lt-accent)]/45 bg-[var(--lt-accent)]/10 px-2 py-0.5 font-mono text-[13px] font-semibold text-[var(--lt-accent)]">REC</span>
       </div>
-      <div className="px-2.5 py-3 font-mono text-[12px] leading-6 sm:p-5">
+      <div className="px-3 py-4 font-mono text-[15px] leading-7 sm:px-5">
         <div className="text-[var(--lt-accent)]">
           <span className="lt-type max-w-full align-bottom">
-            $ <span className="text-white/85">{command}</span><span className="lt-caret">▌</span>
+            <span className="mr-2.5 select-none text-[#9BA3B0]">$</span> <span className="text-[#F5F5F0]/90">{command}</span><span className="lt-caret">▌</span>
           </span>
         </div>
         <div className="mt-3 space-y-1.5">
@@ -80,7 +80,7 @@ export function AgoreLiveTerminal({ command, rows, summary, title, accent, accen
               className="lt-row flex items-baseline gap-2"
               style={{ '--lt-row-delay': `${1.15 + i * 0.28}s` } as React.CSSProperties}
             >
-              <span className="text-white/65">{row.label}</span>
+              <span className="text-[#9BA3B0]">{row.label}</span>
               <span className="flex-1 border-b border-dotted border-white/10" />
               <span className="text-[var(--lt-accent)]">{row.state}</span>
             </div>
@@ -89,8 +89,8 @@ export function AgoreLiveTerminal({ command, rows, summary, title, accent, accen
         <div className="mt-4 h-1 overflow-hidden bg-white/10">
           <div className="lt-fill h-full bg-[var(--lt-accent)]" />
         </div>
-        <div className="lt-exit mt-3 flex items-center justify-between gap-2 text-[11px]">
-          <span className="min-w-0 text-white/65">{summary}</span>
+        <div className="lt-exit mt-3 flex items-center justify-between gap-2 text-[13px]">
+          <span className="min-w-0 text-[#9BA3B0]">{summary}</span>
           <span className="shrink-0 whitespace-nowrap font-semibold text-[var(--lt-accent)]">exit 0</span>
         </div>
       </div>

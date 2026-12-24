@@ -17,8 +17,8 @@ export function AgoreLanguageSwitcher({ items, ariaLabel = 'Language', onSelect,
       {items.map((item) => (
         <a key={item.value} href={item.href} hrefLang={item.hrefLang ?? item.value} lang={item.value}
           aria-current={item.active ? 'true' : undefined} onClick={() => onSelect?.(item.value)}
-          className={['rounded-none px-1.5 py-1 text-[11px] leading-none font-medium whitespace-nowrap transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-            item.active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'].join(' ')}>
+          className={['rounded-none px-2 py-1 text-[13px] leading-none font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+            item.active ? 'bg-brand-mint font-semibold text-[#111318]' : 'text-muted-foreground hover:bg-muted hover:text-foreground'].join(' ')}>
           {item.label}
         </a>
       ))}

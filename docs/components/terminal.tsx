@@ -140,7 +140,7 @@ export function Terminal({
           <span className="size-2.5 rounded-full bg-emerald-400/90 dark:bg-emerald-500/70" />
         </span>
         {title !== undefined && (
-          <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-mono text-fd-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-[13px] font-mono text-fd-muted-foreground">
             <TerminalSquare className="size-3.5 shrink-0" />
             <span className="truncate">{title}</span>
           </span>

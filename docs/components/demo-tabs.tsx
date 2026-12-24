@@ -197,10 +197,10 @@ export function DemoTabs() {
                 onClick={() => select(index)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-none border px-4 py-1.5 font-mono text-sm transition-[color,background-color,border-color,transform,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-safe:active:translate-y-0',
+                  'inline-flex items-center gap-1.5 rounded-none border px-4 py-1.5 font-mono text-[15px] transition-[color,background-color,border-color,transform,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-safe:active:translate-y-0',
                   selected
-                    ? 'border-primary bg-primary text-primary-foreground shadow-[3px_3px_0_var(--brand-periwinkle)] motion-safe:hover:-translate-y-0.5'
-                    : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground motion-safe:hover:-translate-y-px',
+                    ? 'border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(17,19,24,0.08)] motion-safe:hover:-translate-y-0.5'
+                    : 'border-transparent text-muted-foreground hover:border-foreground/15 hover:text-foreground motion-safe:hover:-translate-y-px',
                 )}
               >
                 <item.Icon className="size-3.5" aria-hidden="true" />
@@ -227,7 +227,7 @@ export function DemoTabs() {
             type="button"
             onClick={() => setRotationEnabled(!autoRotate)}
             aria-label={rotationLabel}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-none border border-foreground/25 bg-card px-2.5 py-1 font-mono text-[11px] font-medium text-foreground/85 transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-none border border-foreground/25 bg-card px-2.5 py-1 font-mono text-[13px] font-medium text-foreground/85 transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
           >
             {autoRotate ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
             <span>{rotationLabel}</span>
@@ -256,7 +256,7 @@ export function DemoTabs() {
                 <h3 className="font-mono text-2xl font-semibold tracking-tight">
                   {item.id}
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                   {item.caption[zhIndex]}
                 </p>
               </div>
@@ -267,7 +267,7 @@ export function DemoTabs() {
                     name={item.name}
                     alt={item.alt[zhIndex]}
                     fill
-                    className="my-0 h-full shadow-[6px_6px_0_var(--brand-periwinkle)]"
+                    className="my-0 h-full border-[#2A2F3B] shadow-[0_22px_50px_-42px_rgba(17,19,24,0.55)]"
                   />
                 ) : null}
               </div>

@@ -87,8 +87,8 @@ export function AgoreHeader({
   const desktopCta = cta && React.isValidElement(cta) ? cta : cta ? (
     <Link href={(cta as AgoreHeaderCta).href}
       {...((cta as AgoreHeaderCta).external ? { target: '_blank', rel: 'noreferrer' } : {})}
-      className="hidden h-8 items-center justify-center gap-1.5 rounded-none border border-primary bg-primary px-4 text-[0.8125rem] font-medium whitespace-nowrap text-primary-foreground shadow-[3px_3px_0_var(--brand-periwinkle)] transition-[transform,box-shadow,background-color] motion-reduce:transition-none motion-safe:hover:-translate-y-px hover:bg-primary/90 motion-safe:hover:shadow-[4px_4px_0_var(--brand-periwinkle)] motion-safe:active:translate-y-0 motion-safe:active:shadow-[2px_2px_0_var(--brand-periwinkle)] sm:inline-flex">
-      {(cta as AgoreHeaderCta).label}<ArrowUpRight className="size-3.5" />
+      className="hidden h-9 items-center justify-center gap-1.5 rounded-none border border-foreground/15 bg-primary px-4 text-[15px] font-medium whitespace-nowrap text-primary-foreground shadow-[0_1px_2px_rgba(17,19,24,0.08)] transition-colors hover:bg-primary/90 active:translate-y-px sm:inline-flex">
+      {(cta as AgoreHeaderCta).label}<ArrowUpRight className="size-3.5" aria-hidden="true" />
     </Link>
   ) : null;
 
@@ -106,8 +106,8 @@ export function AgoreHeader({
               {navItems.map((item) => (
                 <Link key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined}
                   className={item.active
-                    ? 'rounded-none border border-primary bg-primary px-3 py-1.5 text-[0.8125rem] font-medium text-primary-foreground transition-colors'
-                    : 'rounded-none border border-transparent px-3 py-1.5 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted/60 hover:text-foreground'}>
+                    ? 'rounded-none border border-brand-mint bg-brand-mint px-3 py-1.5 text-[15px] font-semibold text-[#111318] transition-colors'
+                    : 'rounded-none border border-transparent px-3 py-1.5 text-[15px] font-medium text-muted-foreground transition-colors hover:border-foreground/15 hover:bg-muted/60 hover:text-foreground'}>
                   {item.label}
                 </Link>
               ))}
@@ -140,7 +140,7 @@ export function AgoreHeader({
           }}
           className="agore-mobile-menu"
         >
-          <div className="ml-auto flex h-full w-[86%] max-w-sm flex-col border-l-2 border-border bg-background shadow-[-5px_0_0_var(--brand-periwinkle)]">
+          <div className="ml-auto flex h-full w-[86%] max-w-sm flex-col border-l border-border bg-background shadow-[0_24px_56px_-32px_rgba(17,19,24,0.4)]">
             <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
               <Link href={homeHref} aria-label={brandLabel} onClick={() => setOpen(false)}>{brand}</Link>
               <button ref={closeButtonRef} type="button" onClick={() => setOpen(false)} aria-label={closeLabel}
@@ -155,8 +155,8 @@ export function AgoreHeader({
                     <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
                       aria-current={item.active ? 'page' : undefined}
                       className={item.active
-                        ? 'rounded-none border border-primary bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground transition-colors'
-                        : 'rounded-none border border-transparent px-3 py-2.5 text-sm font-medium text-foreground/85 transition-colors hover:border-border hover:bg-muted'}>
+                        ? 'rounded-none border border-brand-mint bg-brand-mint px-3 py-2.5 text-[15px] font-semibold text-[#111318] transition-colors'
+                        : 'rounded-none border border-transparent px-3 py-2.5 text-[15px] font-medium text-foreground/85 transition-colors hover:border-foreground/15 hover:bg-muted'}>
                       {item.label}
                     </Link>
                   ))}

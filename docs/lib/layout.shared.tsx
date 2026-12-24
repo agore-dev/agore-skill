@@ -93,17 +93,17 @@ function ecosystemItems(locale: string) {
   const hubUrl = `https://agore.dev/${locale}`;
   const projects = [
     {
-      text: 'agore.dev',
+      text: 'Agore',
       url: hubUrl,
       description: zh ? 'Agore 官网与博客' : 'Agore home and blog',
     },
     {
-      text: 'agore-skill',
+      text: 'Agore Skill',
       url: `https://skill.agore.dev/${locale}`,
       description: zh ? 'Agent Skill 命令行工具' : 'Agent Skill lifecycle CLI',
     },
     {
-      text: 'agore-eval',
+      text: 'Agore Eval',
       url: `https://eval.agore.dev/${locale}`,
       description: zh ? '无侵入 Agent 评测框架' : 'Non-intrusive agent evaluation',
     },

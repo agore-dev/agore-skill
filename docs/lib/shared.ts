@@ -1,7 +1,7 @@
 import { createGetUrl } from 'fumadocs-core/source';
 import { i18n } from './i18n';
 
-export const appName = 'agore-skill';
+export const appName = 'Agore Skill';
 export const appTagline = 'Ship Agent Skills like software';
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';

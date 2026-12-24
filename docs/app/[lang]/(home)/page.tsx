@@ -58,7 +58,7 @@ const en: Copy = {
     { value: 3, label: 'templates', hint: 'minimal · progressive · scripted' },
     { value: 2, label: 'bundle formats', hint: 'zip + tar.gz' },
   ],
-  principlesEyebrow: 'Design promises',
+  principlesEyebrow: 'Engineering promises',
   principlesHeading: 'Three hard problems, three promises',
   principles: [
     {
@@ -82,7 +82,7 @@ const en: Copy = {
   ],
   lifecycleEyebrow: 'Lifecycle',
   lifecycleHeading: 'From init to release in one pipeline',
-  lifecycleText: 'Five core commands move a Skill from setup to release; evaluation lives in the standalone agore-eval CLI.',
+  lifecycleText: 'Five core commands move a Skill from setup to release; evaluation lives in the standalone Agore Eval CLI.',
   seeItEyebrow: 'Demo',
   seeItHeading: 'One real recording per command',
   seeItText:
@@ -95,7 +95,7 @@ const en: Copy = {
   footerContributing: 'Contributing',
   footerGitHub: 'GitHub',
   footerHub: 'agore.dev',
-  footerEval: 'agore-eval',
+  footerEval: 'Agore Eval',
 };
 
 const zh: Copy = {
@@ -110,11 +110,11 @@ const zh: Copy = {
     { value: 3, label: '套模板', hint: 'minimal · progressive · scripted' },
     { value: 2, label: '种归档格式', hint: 'zip + tar.gz' },
   ],
-  principlesEyebrow: '设计承诺',
+  principlesEyebrow: '工程承诺',
   principlesHeading: (
     <>
       <span className="inline-block">三个根本问题，</span><wbr />
-      <span className="inline-block">三条设计承诺</span>
+      <span className="inline-block">三条工程承诺</span>
     </>
   ),
   principles: [
@@ -144,7 +144,7 @@ const zh: Copy = {
       <span className="inline-block">跑通初始化到发布</span>
     </>
   ),
-  lifecycleText: '五个核心命令把 Skill 从建仓送到发布；评测由独立的 agore-eval CLI 提供。',
+  lifecycleText: '五个核心命令把 Skill 从建仓送到发布；评测由独立的 Agore Eval CLI 提供。',
   seeItEyebrow: '演示',
   seeItHeading: (
     <>
@@ -166,18 +166,23 @@ const zh: Copy = {
   footerContributing: '参与贡献',
   footerGitHub: 'GitHub',
   footerHub: 'agore.dev',
-  footerEval: 'agore-eval',
+  footerEval: 'Agore Eval',
 };
 
 /** Hairline section label, in the project accent color. */
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-3 flex items-center gap-3 font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-primary">
-      <span className="h-1 w-8 bg-primary" />
+    <div className="eyebrow mb-4">
+      <span className="h-px w-8 bg-brand-mint" aria-hidden="true" />
       {children}
     </div>
   );
 }
+
+const brandButton =
+  'inline-flex h-11 items-center gap-2 border border-[#0A6B4A]/20 bg-brand-mint px-6 text-[15px] font-semibold text-[#07241A] shadow-[0_1px_2px_rgba(17,19,24,0.08)] transition-colors hover:bg-[#57d6a8] motion-safe:active:translate-y-px';
+const outlineButton =
+  'inline-flex h-11 items-center gap-2 border border-foreground/25 bg-card px-6 text-[15px] font-medium text-foreground transition-colors hover:border-foreground/45 hover:bg-muted/60 motion-safe:active:translate-y-px';
 
 export function generateStaticParams() {
   return [{ lang: 'en' }, { lang: 'zh' }];
@@ -189,8 +194,8 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   return {
     title:
       lang === 'zh'
-        ? 'agore-skill | 像发布软件一样发布 Agent Skills'
-        : 'agore-skill — Ship Agent Skills like software',
+        ? 'Agore Skill | 像发布软件一样发布 Agent Skills'
+        : 'Agore Skill — Ship Agent Skills like software',
     alternates: {
       canonical: `/${lang}`,
       languages: {
@@ -208,46 +213,39 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
 
   return (
     <main className="flex flex-1 flex-col">
-      {/* Hero: full-bleed brand-night, live-terminal theme */}
+      {/* Hero: warm paper ink, live terminal as the engineering evidence window */}
       <section>
-        <div className="surface-night relative overflow-hidden border-b-2 border-brand-mint bg-[#0a0f17] text-white">
-          <div className="surface-grid pointer-events-none absolute inset-0 opacity-10" aria-hidden />
-          <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 pt-20 pb-16 text-center md:pt-24">
-            <div className="group inline-flex max-w-full items-center border border-brand-mint bg-brand-mint px-3 py-1.5 font-mono text-[11px] font-semibold text-[#111318] shadow-[4px_4px_0_#8a8ff0] sm:px-4 sm:text-xs">
-              <span className="mr-1.5 inline-block size-2 shrink-0 bg-[#111318] sm:mr-2" />
-              <span>{t.badge}</span>
-              <ChevronRight className="ml-0.5 size-3 shrink-0 transition-transform duration-300 ease-in-out group-hover:translate-x-0.5 motion-reduce:transition-none sm:ml-1" />
+        <div className="relative overflow-hidden border-b border-border">
+          <div className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_92%)]" aria-hidden="true" />
+          <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center md:pt-24">
+            <div className="group inline-flex max-w-full items-center gap-2 border border-border bg-card py-1 pr-3 pl-1 text-[14px] text-muted-foreground shadow-[0_1px_2px_rgba(17,19,24,0.03)]">
+              <span className="bg-brand-mint-soft px-2 py-0.5 text-[13px] font-semibold tracking-wide text-brand-mint-ink uppercase">
+                {t.badge}
+              </span>
+              <ChevronRight className="size-3.5 shrink-0 transition-transform duration-300 ease-in-out group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
             </div>
-            <h1 className="text-4xl md:text-6xl">
+            <h1 className="display display-hero max-w-4xl">
               {t.heroTitle[0]}
               <br />
-              <span className="text-brand-mint">{t.heroTitle[1]}</span>
+              <span className="text-brand-mint-ink dark:text-brand-mint">{t.heroTitle[1]}</span>
             </h1>
-            <p className="max-w-xl text-balance text-lg text-white/60">
-              {t.heroText}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href={`/${lang}/docs/quickstart`}
-                className="inline-flex h-10 items-center rounded-none border border-brand-mint bg-brand-mint px-5 text-sm font-semibold text-[#111318] shadow-[4px_4px_0_#8a8ff0] transition-[transform,box-shadow] motion-reduce:transition-none motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[6px_6px_0_#8a8ff0] motion-safe:active:translate-y-0 motion-safe:active:shadow-[2px_2px_0_#8a8ff0]"
-              >
-                <BookOpen className="mr-2 size-4" /> {t.readTutorial}
+            <p className="lede text-balance">{t.heroText}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              <Link href={`/${lang}/docs/quickstart`} className={brandButton}>
+                <BookOpen className="size-4" aria-hidden="true" /> {t.readTutorial}
               </Link>
-              <Link
-                href={`/${lang}/docs`}
-                className="inline-flex h-10 items-center rounded-none border border-white/35 bg-[#0a0f17] px-5 text-sm font-medium text-white transition-[background-color,border-color,transform] hover:border-brand-mint hover:bg-white/[0.08] motion-reduce:transition-none motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
-              >
+              <Link href={`/${lang}/docs`} className={outlineButton}>
                 {t.browseDocs}
               </Link>
             </div>
 
             {/* Live terminal: one-shot lint sequence, real rule IDs and output shape */}
-            <div className="mt-12 w-full max-w-3xl pb-2 pr-2">
+            <div className="mt-10 w-full max-w-3xl pb-2">
               <AgoreLiveTerminal
                 command="agore-skill lint --strict"
                 title="skills/demo-skill — zsh"
                 accent="#68e0b4"
-                accentInk="#0b6b4b"
+                accentInk="#0a6b4a"
                 accentBright="#b6f5de"
                 rows={[
                   { label: 'SPEC-001 frontmatter', state: '✓ pass' },
@@ -264,53 +262,58 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
 
         {/* Stats row */}
         <div className="border-b border-border bg-background">
-          <div className="mx-auto grid max-w-6xl grid-cols-2 md:grid-cols-4">
-            {t.stats.map((stat, index) => (
-              <div
-                key={stat.label}
-                className={cn(
-                  'px-4 py-7 md:px-6',
-                  index % 2 === 1 && 'border-l border-border',
-                  index >= 2 && 'border-t border-border md:border-t-0',
-                  index >= 2 && 'md:border-l',
-                )}
-              >
-                <div className="flex items-baseline gap-0.5">
-                  <span className="font-display text-3xl font-bold tracking-[-0.04em] md:text-[2.1rem]">
-                    <NumberTicker value={stat.value} />
-                  </span>
+          <div className="container-page">
+            <div className="brand-panel my-10 grid grid-cols-2 md:my-12 md:grid-cols-4">
+              {t.stats.map((stat, index) => (
+                <div
+                  key={stat.label}
+                  className={cn(
+                    'px-5 py-6 md:px-6 md:py-7',
+                    index % 2 === 1 && 'border-l border-border',
+                    index >= 2 && 'border-t border-border md:border-t-0',
+                    index >= 2 && 'md:border-l',
+                  )}
+                >
+                  <div className="flex items-baseline gap-0.5">
+                    <span className="font-display text-4xl font-bold tracking-[-0.04em] text-foreground md:text-[2.6rem]">
+                      <NumberTicker value={stat.value} />
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[15px] font-medium text-foreground/85">{stat.label}</p>
+                  <p className="mt-1 font-mono text-[13px] leading-relaxed text-muted-foreground">{stat.hint}</p>
                 </div>
-                <p className="mt-1 text-[12.5px] font-medium text-foreground/80">{stat.label}</p>
-                <p className="mt-1 font-mono text-[11px] leading-relaxed text-muted-foreground">{stat.hint}</p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Design promises: what sets the tool apart */}
+      {/* Engineering promises: what sets the tool apart */}
       <section className="bg-background">
-        <div className="mx-auto w-full max-w-6xl px-6 py-16">
-          <div className="mb-8 flex flex-col gap-2">
+        <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
+          <div className="mb-10 flex flex-col gap-3">
             <Eyebrow>{t.principlesEyebrow}</Eyebrow>
-            <h2 className="text-3xl tracking-tight">{t.principlesHeading}</h2>
+            <h2 className="h2-display">{t.principlesHeading}</h2>
           </div>
-          <div className="grid gap-px border border-foreground/25 bg-border shadow-[6px_6px_0_var(--brand-periwinkle)] md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3">
             {t.principles.map((principle, index) => {
               const Icon = principleIcons[index];
               const headingId = `principle-title-${index}`;
               const linkTextId = `principle-link-${index}`;
               return (
-                <div key={principle.title} className="group flex flex-col gap-3 bg-card p-6 transition-colors duration-200 hover:bg-muted/30 motion-reduce:transition-none">
-                  <span className="flex size-9 items-center justify-center border border-primary bg-brand-mint-soft text-brand-mint-ink transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[3px_3px_0_var(--brand-periwinkle)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 motion-reduce:group-hover:shadow-none dark:bg-brand-mint dark:text-[#111318]">
+                <div
+                  key={principle.title}
+                  className="brand-panel group flex flex-col gap-4 p-6 transition-[transform,border-color,box-shadow] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
+                >
+                  <span className="flex size-10 items-center justify-center border border-[#0A6B4A]/20 bg-brand-mint-soft text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
                     <Icon className="size-4.5" aria-hidden="true" />
                   </span>
-                  <h3 id={headingId} className="font-medium">{principle.title}</h3>
-                  <p className="text-sm text-muted-foreground">{principle.text}</p>
+                  <h3 id={headingId} className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{principle.title}</h3>
+                  <p className="text-[15px] leading-7 text-muted-foreground">{principle.text}</p>
                   <Link
                     href={`/${lang}${principle.href}`}
                     aria-labelledby={`${headingId} ${linkTextId}`}
-                    className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="mt-auto inline-flex items-center gap-1 pt-1 text-[15px] font-medium text-brand-mint-ink underline-offset-4 hover:underline dark:text-brand-mint"
                   >
                     <span id={linkTextId}>{principle.linkLabel}</span>
                     <ChevronRight className="size-4 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
@@ -323,50 +326,42 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* Lifecycle: one animated flow instead of a card grid */}
-      <section className="surface-night border-t border-border bg-[#0a0f17] text-foreground">
-        <div className="mx-auto w-full max-w-6xl px-6 py-16">
-          <div className="mb-4 flex flex-col items-center gap-2 text-center">
+      <section className="border-y border-border bg-secondary/35">
+        <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
+          <div className="mb-4 flex flex-col items-center gap-3 text-center">
             <Eyebrow>{t.lifecycleEyebrow}</Eyebrow>
-            <h2 className="text-3xl tracking-tight">{t.lifecycleHeading}</h2>
-            <p className="max-w-2xl text-muted-foreground">{t.lifecycleText}</p>
+            <h2 className="h2-display">{t.lifecycleHeading}</h2>
+            <p className="lede mx-auto">{t.lifecycleText}</p>
           </div>
           <LifecycleFlow lang={lang} />
         </div>
       </section>
 
       {/* Demo: one tab per command, auto-rotating */}
-      <section className="border-t border-border bg-background">
-        <div className="mx-auto w-full max-w-6xl px-6 py-16">
-          <div className="mb-6 flex flex-col items-center gap-2 text-center">
+      <section className="bg-background">
+        <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
+          <div className="mb-6 flex flex-col items-center gap-3 text-center">
             <Eyebrow>{t.seeItEyebrow}</Eyebrow>
-            <h2 className="text-3xl tracking-tight">{t.seeItHeading}</h2>
-            <p className="max-w-2xl text-muted-foreground">{t.seeItText}</p>
+            <h2 className="h2-display">{t.seeItHeading}</h2>
+            <p className="lede mx-auto">{t.seeItText}</p>
           </div>
           <DemoTabs />
         </div>
       </section>
 
       {/* Bottom CTA: install command + entry points */}
-      <section>
-        <div className="surface-night relative overflow-hidden border-y-2 border-brand-mint bg-[#0a0f17] text-white">
-          <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center gap-6 px-6 py-20 text-center">
-            <h2 className="text-3xl tracking-tight">{t.ctaHeading}</h2>
-            <p className="text-white/60">{t.ctaText}</p>
-            <CopyCommand command={installCommand} dark className="w-full max-w-lg" />
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href={`/${lang}/docs/quickstart`}
-                className="inline-flex h-10 items-center rounded-none border border-brand-mint bg-brand-mint px-5 text-sm font-semibold text-[#111318] shadow-[4px_4px_0_#8a8ff0] transition-[transform,box-shadow] motion-reduce:transition-none motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[6px_6px_0_#8a8ff0] motion-safe:active:translate-y-0 motion-safe:active:shadow-[2px_2px_0_#8a8ff0]"
-              >
-                <BookOpen className="mr-2 size-4" /> {t.readTutorial}
-              </Link>
-              <Link
-                href={`/${lang}/docs`}
-                className="inline-flex h-10 items-center rounded-none border border-white/35 bg-[#0a0f17] px-5 text-sm font-medium text-white transition-[background-color,border-color,transform] hover:border-brand-mint hover:bg-white/[0.08] motion-reduce:transition-none motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
-              >
-                {t.browseDocs}
-              </Link>
-            </div>
+      <section className="border-t border-border bg-secondary/35">
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-6 py-20 text-center md:py-24">
+          <h2 className="h2-display">{t.ctaHeading}</h2>
+          <p className="lede mx-auto">{t.ctaText}</p>
+          <CopyCommand command={installCommand} dark className="w-full max-w-lg" />
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+            <Link href={`/${lang}/docs/quickstart`} className={brandButton}>
+              <BookOpen className="size-4" aria-hidden="true" /> {t.readTutorial}
+            </Link>
+            <Link href={`/${lang}/docs`} className={outlineButton}>
+              {t.browseDocs}
+            </Link>
           </div>
         </div>
       </section>
@@ -402,7 +397,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
                 external: true,
               },
               { label: t.footerHub, href: `https://agore.dev/${lang}`, external: true },
-              { label: t.footerEval, href: 'https://eval.agore.dev', external: true },
+              { label: t.footerEval, href: `https://eval.agore.dev/${lang}`, external: true },
             ],
           },
         ]}

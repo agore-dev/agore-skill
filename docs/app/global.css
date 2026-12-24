@@ -7,9 +7,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-html { scrollbar-gutter: stable; }
-html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-scroll-bar-size: 0px !important; }
-
 @theme inline {
   --font-heading: var(--brand-font-display); --font-display: var(--brand-font-display); --font-sans: var(--brand-font-sans);
   --font-mono: var(--brand-font-mono); --color-brand-ink: var(--brand-ink); --color-brand-sand: var(--brand-sand);
@@ -27,9 +24,9 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
   --color-muted: var(--muted); --color-secondary-foreground: var(--secondary-foreground); --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground); --color-primary: var(--primary); --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover); --color-card-foreground: var(--card-foreground); --color-card: var(--card);
-  --color-foreground: var(--foreground); --color-background: var(--background); --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8); --radius-3xl: calc(var(--radius) * 2.2); --radius-4xl: calc(var(--radius) * 2.6);
+  --color-foreground: var(--foreground); --color-background: var(--background); --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 12px);
   --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate; --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear; --animate-shiny-text: shiny-text 8s infinite;
 }
 
@@ -47,16 +44,146 @@ html > body[data-scroll-locked] { margin-right: 0px !important; --removed-body-s
   30%, 60% { background-position: calc(100% + var(--shiny-width, 100px)) 0; }
 }
 
+/* Self-hosted editorial and interface families keep the brand consistent
+ * across operating systems, including offline static exports. */
+:root {
+  --brand-font-display: 'Playfair Display', 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', 'STSong', Georgia, serif;
+  --brand-font-sans: 'Inter Variable', 'Inter', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --brand-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --focus-ring: #0a6b4a;
+}
+
+html[lang='zh'] {
+  --brand-font-display: 'Noto Serif SC', 'Playfair Display', 'Songti SC', 'Source Han Serif SC', 'STSong', Georgia, serif;
+}
+
+.dark {
+  --focus-ring: #68e0b4;
+}
+
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-background text-foreground; }
-  html { @apply font-sans; }
+  html { scrollbar-gutter: stable; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+  html > body[data-scroll-locked] { margin-right: 0 !important; --removed-body-scroll-bar-size: 0px !important; }
+  body {
+    overflow-x: clip;
+    @apply bg-background text-foreground;
+    font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'cv11' 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
   ::selection {
     background: color-mix(in oklab, var(--brand-mint) 45%, transparent);
     color: var(--brand-ink);
   }
+  .dark ::selection { background: color-mix(in oklab, var(--brand-mint) 40%, transparent); color: #fff; }
+  code, pre, kbd, samp { font-variant-ligatures: none; }
+  code, pre, kbd, samp, .font-mono { font-variant-numeric: tabular-nums; }
 }
 
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+main[tabindex='-1']:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500;
+    line-height: 1; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted-foreground);
+  }
+  .display {
+    font-family: var(--brand-font-display); font-size: clamp(2.6rem, 7.2vw, 5.9rem);
+    line-height: 1.06; font-weight: 700; letter-spacing: -0.028em;
+  }
+  .display-hero { font-size: clamp(2.35rem, 6.4vw, 4.75rem); }
+  @media (max-width: 480px) {
+    .display-hero { font-size: clamp(2.1rem, 9.2vw, 2.6rem); line-height: 1.08; }
+    html[lang='zh'] .display-hero { font-size: clamp(2.25rem, 9.2vw, 2.75rem); line-height: 1.26; }
+  }
+  html[lang='zh'] .display {
+    font-size: clamp(2.25rem, 5.2vw, 4.25rem);
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+  }
+  .h2-display {
+    font-family: var(--brand-font-display); font-size: clamp(2rem, 4.4vw, 3.5rem);
+    line-height: 1.12; font-weight: 700; letter-spacing: -0.02em;
+  }
+  .h3-display {
+    font-family: var(--brand-font-display); font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+    line-height: 1.16; font-weight: 600; letter-spacing: -0.015em;
+  }
+  html[lang='zh'] .h2-display { line-height: 1.18; letter-spacing: -0.018em; }
+  html[lang='zh'] .h3-display { line-height: 1.2; letter-spacing: -0.015em; }
+  .lede {
+    font-size: clamp(1.05rem, 1.55vw, 1.25rem); line-height: 1.7;
+    color: var(--muted-foreground); max-width: 42rem;
+  }
+  .surface-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--surface-grid-line, var(--border)) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--surface-grid-line, var(--border)) 60%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  /* Single-layer 1px hairline card with a soft ambient shadow. */
+  .brand-panel {
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(17 19 24 / 0.025), 0 24px 56px -48px rgb(17 19 24 / 0.32);
+  }
+  .font-display-sc {
+    font-family: 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', 'STSong', Georgia, serif;
+  }
+  .font-display-en {
+    font-family: 'Playfair Display', 'Noto Serif SC', Georgia, serif;
+  }
+
+  .skip-link {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .skip-link:focus {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 100;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0.65rem 1rem;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    border: 1px solid color-mix(in oklab, var(--foreground) 25%, transparent);
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 12px 32px -20px rgb(17 19 24 / 0.45);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+}
 
 /* Fumadocs code blocks: reserve a thin toolbar strip so the copy control
  * never covers the first line of code on narrow screens. */
@@ -90,58 +217,20 @@ figure.shiki > div.absolute {
   overflow-x: visible;
 }
 
-/* Site accent: mint (agore-skill). Tokens come from agore-tokens.css. */
+/* Site accent: mint is the only product signal on Agore Skill. */
 :root {
-  --primary: var(--brand-mint-ink);
-  --primary-foreground: #ffffff;
   --ring: var(--brand-mint-ink);
-  --accent: var(--brand-mint-soft);
-  --accent-foreground: #06251a;
-  --sidebar: #f4faf8;
-  --sidebar-accent: var(--brand-mint-soft);
-  --sidebar-border: #dceae4;
-  --sidebar-primary: var(--brand-mint-ink);
-  --sidebar-ring: var(--brand-mint-ink);
+  --focus-ring: var(--brand-mint-ink);
 }
 
 .dark {
-  --primary: var(--brand-mint);
-  --primary-foreground: #06251a;
   --ring: var(--brand-mint);
-  --accent: #16342c;
-  --accent-foreground: #d6fff0;
-  --sidebar: #0d151c;
-  --sidebar-accent: #16342c;
-  --sidebar-border: #1d2a3c;
-  --sidebar-primary: var(--brand-mint);
-  --sidebar-ring: var(--brand-mint);
-}
-
-/* Deep brand-night surfaces use light text and mint accents in both themes. */
-.surface-night {
-  --background: #0a0f17;
-  --foreground: #eef3fa;
-  --card: #111925;
-  --card-foreground: #eef3fa;
-  --popover: #111925;
-  --popover-foreground: #eef3fa;
-  --primary: var(--brand-mint);
-  --primary-foreground: #06251a;
-  --secondary: #1a2534;
-  --secondary-foreground: #eef3fa;
-  --muted: #151f2c;
-  --muted-foreground: #9cafc7;
-  --accent: #16342c;
-  --accent-foreground: #d6fff0;
-  --border: #223047;
-  --input: #2a3b55;
-  --ring: var(--brand-mint);
-  --surface-grid-line: #cbd5e1;
+  --focus-ring: var(--brand-mint);
 }
 
 /* Opaque, high-contrast focus indicator on every interactive element. */
 :where(a, button, input, select, textarea, summary, [tabindex], [contenteditable='true']):focus-visible {
-  outline: 2px solid var(--ring) !important;
+  outline: 2px solid var(--focus-ring) !important;
   outline-offset: 2px !important;
   --tw-ring-color: var(--ring) !important;
 }
@@ -186,12 +275,11 @@ figure.shiki > div.absolute {
 }
 .dark #nd-sidebar a[data-active='true'],
 .dark #nd-sidebar-mobile a[data-active='true'] {
-  background: #16342c;
-  color: var(--brand-mint);
+  background: #132e26;
+  color: #68e0b4;
 }
 #nd-sidebar-mobile[data-state='open'] {
   border-left: 2px solid var(--border);
-  box-shadow: -5px 0 0 var(--brand-periwinkle);
 }
 [data-search-full] {
   border-radius: var(--radius);
@@ -215,7 +303,7 @@ figure.shiki > div.absolute {
   background: var(--card);
 }
 [data-theme-toggle] > * {
-  border-radius: calc(var(--radius) * 0.6);
+  border-radius: calc(var(--radius) - 2px);
 }
 figure.shiki {
   border-color: var(--border);
@@ -234,14 +322,14 @@ figure.shiki > div.absolute button {
   border-radius: 0;
 }
 
-/* Brand popover and dialog surfaces: solid, square, and bordered. */
+/* Brand popover and dialog surfaces: solid, square, and softly lifted. */
 .agore-popover {
   border-radius: 0 !important;
-  border: 2px solid color-mix(in srgb, var(--foreground) 25%, transparent) !important;
+  border: 1px solid var(--border) !important;
   background: var(--popover) !important;
   color: var(--popover-foreground) !important;
   backdrop-filter: none !important;
-  box-shadow: 4px 4px 0 var(--brand-periwinkle) !important;
+  box-shadow: 0 16px 40px -24px rgb(17 19 24 / 0.35) !important;
 }
 
 figure.shiki > div.absolute button:focus-visible {
@@ -251,11 +339,26 @@ figure.shiki > div.absolute button:focus-visible {
   border-radius: var(--radius);
 }
 
-@layer components {
-  .surface-grid {
-    background-image:
-      linear-gradient(to right, color-mix(in oklab, var(--surface-grid-line, var(--border)) 60%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklab, var(--surface-grid-line, var(--border)) 60%, transparent) 1px, transparent 1px);
-    background-size: 56px 56px;
+/* Comfortable, readable docs body: 16px base with a 1.75 rhythm. */
+.prose {
+  --tw-prose-size: 1;
+  line-height: 1.75;
+}
+@media (min-width: 768px) {
+  .prose {
+    --tw-prose-size: 1.0625;
   }
+}
+.prose :where(a):not(:where([class~='not-prose'], [class~='not-prose'] *)) {
+  color: var(--brand-mint-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--brand-mint) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.dark .prose :where(a):not(:where([class~='not-prose'], [class~='not-prose'] *)) {
+  color: var(--brand-mint);
+}
+.prose :where(a):not(:where([class~='not-prose'], [class~='not-prose'] *)):hover {
+  text-decoration-color: var(--brand-mint);
 }
