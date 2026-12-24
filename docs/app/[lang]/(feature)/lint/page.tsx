@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { TerminalLine } from '@/components/terminal';
 import { DarkWindow } from '@/components/agore/dark-window';
+import { HighlightedCode } from '@/components/agore/highlighted-code';
 import { SiteFooter } from '@/components/agore/site-footer';
 import { HeroBadge } from '@/components/agore/hero-badge';
 
@@ -43,13 +44,13 @@ type Copy = {
 
 const zh: Copy = {
   badge: 'LINT',
-  heroTitle: '上线前，替你把好 Skill 的质量关。',
+  heroTitle: '少烧上下文，让 Agent 真正调得到你的 Skill。',
   heroText:
-    '写 Skill 时最容易忽略的，往往不是逻辑，而是越写越长的提示词、漏掉的触发说明，或者顺手写进文档的本机路径。一条离线命令，在提交之前把这些问题全部找出来。',
+    '写 Skill 最隐蔽的损耗，是冗长说明一直在白占上下文、触发词太模糊导致 Agent 从不调用，或者把本机路径和密钥误提交进仓库。一条离线命令，在提 PR 前全部替你兜住。',
   primaryCta: '查看全部 10 条规则',
   secondaryCta: '接入 CI 门禁',
   budgetEyebrow: '上下文预算',
-  budgetHeading: '好用的 Skill，懂得按需展开。',
+  budgetHeading: '把 Token 留给干活，而不是读说明书。',
   budgetLede:
     'Agent 并不会把仓库里的所有文件一股脑塞进对话，而是分三层读取。把每一层的体积控制住，模型才不会还没干活就先丢了注意力。',
   layers: [
@@ -80,7 +81,7 @@ const zh: Copy = {
   ],
   budgetNote: '超预算默认只是提醒，不会强行卡死你的本地草稿；合并到主干前，加上 --strict 即可升级为硬门禁。',
   checksEyebrow: '静态检查',
-  checksHeading: '不必靠肉眼逐行核对，常见问题自动拦下。',
+  checksHeading: '不必靠肉眼挑刺，五类高频坑自动拦截。',
   checksLede:
     'agore-skill lint 全部在本地离线运行，每次检查结果完全一致；对命名规范、脚本权限这类确定性小错，加个 --fix 就能安全自动修好。',
   checksLink: '查看 10 条规则与报错详情',
@@ -113,13 +114,13 @@ const zh: Copy = {
 
 const en: Copy = {
   badge: 'LINT',
-  heroTitle: 'Catch Skill issues before they reach your users.',
+  heroTitle: 'Spend fewer tokens—and make sure agents actually trigger your Skill.',
   heroText:
-    'The hardest Skill bugs to spot are bloated prompts, vague trigger descriptions, and stray local paths. Run one offline check to catch them before you merge.',
+    'The costliest Skill bugs stay silent: bloated metadata burns tokens on every turn, vague descriptions stop agents from triggering, and stray local paths leak into repos. One offline check catches all of them before merge.',
   primaryCta: 'See all 10 rules',
   secondaryCta: 'Wire up CI gates',
   budgetEyebrow: 'CONTEXT BUDGET',
-  budgetHeading: 'Great Skills load context only when needed.',
+  budgetHeading: 'Save the context window for real work.',
   budgetLede:
     "Agents don't read your entire Skill folder at once—they load it in three stages. Keeping each layer lean preserves attention for the actual task.",
   layers: [
@@ -150,7 +151,7 @@ const en: Copy = {
   ],
   budgetNote: 'Budget checks warn by default so drafts keep moving; add --strict in CI to turn warnings into hard gates.',
   checksEyebrow: 'STATIC CHECKS',
-  checksHeading: 'Stop reviewing boilerplate by eye.',
+  checksHeading: 'Catch five classes of Skill bugs automatically.',
   checksLede:
     'agore-skill lint runs completely offline with repeatable results. Safe mechanical fixes—like frontmatter key typos and script permissions—can be applied automatically with --fix.',
   checksLink: 'See all 10 rules and their messages',
@@ -203,10 +204,10 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   const { lang } = await props.params;
   const zhLang = lang === 'zh';
   return {
-    title: zhLang ? 'Lint · 上线前替你把好 Skill 的质量关' : 'Lint — catch Skill issues before they reach your users',
+    title: zhLang ? 'Lint · 少烧上下文，让 Agent 真正调得到你的 Skill' : 'Lint — spend fewer tokens and get your Skill triggered',
     description: zhLang
-      ? '写 Skill 时最容易忽略的，往往不是逻辑，而是越写越长的提示词、漏掉的触发说明，或者顺手写进文档的本机路径。一条离线命令，在提交之前把这些问题全部找出来。'
-      : 'The hardest Skill bugs to spot are bloated prompts, vague trigger descriptions, and stray local paths. Run one offline check to catch them before you merge.',
+      ? '写 Skill 最隐蔽的损耗，是冗长说明一直在白占上下文、触发词太模糊导致 Agent 从不调用，或者把本机路径和密钥误提交进仓库。一条离线命令，在提 PR 前全部替你兜住。'
+      : 'The costliest Skill bugs stay silent: bloated metadata burns tokens on every turn, vague descriptions stop agents from triggering, and stray local paths leak into repos. One offline check catches all of them before merge.',
     alternates: {
       canonical: `/${lang}/lint`,
       languages: { en: '/en/lint', zh: '/zh/lint', 'x-default': '/en/lint' },
@@ -284,11 +285,7 @@ export default async function LintPage(props: { params: Promise<{ lang: string }
     </div>
   );
 
-  const codePanel = (code: string) => (
-    <pre className="overflow-x-auto px-4 py-3 font-mono text-[0.8125rem] leading-relaxed whitespace-pre text-[#C9CFD9]">
-      {code}
-    </pre>
-  );
+  const codePanel = (code: string) => <HighlightedCode code={code} lang="yaml" />;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -404,12 +401,14 @@ export default async function LintPage(props: { params: Promise<{ lang: string }
               {
                 id: 'inspect',
                 label: 'agore-skill inspect',
+                hash: 'inspect',
                 code: 'agore-skill inspect',
                 content: inspectPanel,
               },
               {
                 id: 'lint',
                 label: 'agore-skill lint --strict',
+                hash: 'lint',
                 code: 'agore-skill lint --strict',
                 content: lintOutput,
               },
@@ -448,18 +447,21 @@ export default async function LintPage(props: { params: Promise<{ lang: string }
                 {
                   id: 'workflow',
                   label: zhLang ? '基础门禁 (.github/workflows)' : 'Basic gate (.github/workflows)',
+                  hash: 'ci-action',
                   code: ciWorkflowYaml,
                   content: codePanel(ciWorkflowYaml),
                 },
                 {
                   id: 'sarif',
                   label: zhLang ? 'SARIF 逐行标注' : 'SARIF annotations',
+                  hash: 'ci-sarif',
                   code: sarifYaml,
                   content: codePanel(sarifYaml),
                 },
                 {
                   id: 'ignore',
                   label: zhLang ? '按需忽略 (agore.yaml)' : 'Ignore rules (agore.yaml)',
+                  hash: 'ci-ignore',
                   code: ignoreYaml,
                   content: codePanel(ignoreYaml),
                 },

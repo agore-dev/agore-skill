@@ -21,12 +21,12 @@ export function SiteFooter({ lang }: { lang: string }) {
       note="Apache-2.0"
       columns={[
         {
-          title: zh ? '文档' : 'Docs',
+          title: zh ? '参考' : 'Reference',
           links: [
             { label: zh ? '快速开始' : 'Quickstart', href: `/${lang}/quickstart` },
             { label: 'Lint', href: `/${lang}/lint` },
             { label: 'Release', href: `/${lang}/release` },
-            { label: zh ? '技术参考' : 'Reference', href: `/${lang}/docs` },
+            { label: zh ? '参考' : 'Reference', href: `/${lang}/docs` },
           ],
         },
         {

@@ -150,7 +150,7 @@ export function baseOptions(locale: string): BaseLayoutProps {
         active: 'url',
       },
       {
-        text: locale === 'zh' ? '文档' : 'Docs',
+        text: locale === 'zh' ? '参考' : 'Reference',
         url: `/${locale}/docs`,
         active: 'url',
       },

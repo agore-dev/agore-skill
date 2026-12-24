@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+import { ArrowRight, ArrowUpRight, FlaskConical } from 'lucide-react';
 import { VhsDemo } from '@/components/vhs-demo';
 import { TerminalLine } from '@/components/terminal';
 import { DarkWindow } from '@/components/agore/dark-window';
+import { HashTabs } from '@/components/agore/hash-tabs';
+import { HighlightedCode } from '@/components/agore/highlighted-code';
 import { StepWalkthrough, type WalkthroughStep } from '@/components/agore/step-walkthrough';
 import { SiteFooter } from '@/components/agore/site-footer';
 import { HeroBadge } from '@/components/agore/hero-badge';
@@ -41,15 +42,9 @@ type Copy = {
 
 const zh: Copy = {
   badge: 'QUICKSTART',
-  heroTitle: (
-    <>
-      五分钟，从第一条命令
-      <br className="hidden md:block" />
-      到打好第一个包。
-    </>
-  ),
+  heroTitle: '五分钟，给你的 Skill 仓库搭好工程流水线。',
   heroText:
-    '单个静态二进制，装好就能离线运行。不管你打算新建一个 Skill 仓库，还是接管团队现有的 Monorepo，都可以直接上手。',
+    '单二进制离线运行，零运行时依赖。无论是从零建一个开箱过检的新 Skill，还是零改造接管团队现有的 Monorepo，都可以直接跑通检查与打包。',
   installEyebrow: '第 1 步 · 安装',
   installHeading: '一条命令装好，除了 Git 零依赖。',
   installTabs: ['Homebrew（推荐）', '源码构建'],
@@ -115,9 +110,9 @@ const zh: Copy = {
 
 const en: Copy = {
   badge: 'QUICKSTART',
-  heroTitle: 'From install to your first packaged Skill in five minutes.',
+  heroTitle: 'Set up a real Skill workflow in five minutes.',
   heroText:
-    'One static binary that works completely offline. Start a brand-new Skill repo or adopt an existing monorepo in minutes.',
+    'One offline binary with zero runtime dependencies. Scaffold a lint-clean Skill from scratch or adopt an existing monorepo without rearranging a single folder.',
   installEyebrow: 'STEP 1 · INSTALL',
   installHeading: 'Install once—no runtime besides Git.',
   installTabs: ['Homebrew (recommended)', 'Build from source'],
@@ -198,10 +193,10 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   const { lang } = await props.params;
   const zhLang = lang === 'zh';
   return {
-    title: zhLang ? '快速开始 · 五分钟从第一条命令到打好第一个包' : 'Quickstart — first packaged Skill in five minutes',
+    title: zhLang ? '快速开始 · 五分钟搭好 Skill 工程流水线' : 'Quickstart — a real Skill workflow in five minutes',
     description: zhLang
-      ? '单个静态二进制，装好就能离线运行。不管你打算新建一个 Skill 仓库，还是接管团队现有的 Monorepo，都可以直接上手。'
-      : 'One static binary that works completely offline. Start a brand-new Skill repo or adopt an existing monorepo in minutes.',
+      ? '单二进制离线运行，零运行时依赖。无论是从零建一个开箱过检的新 Skill，还是零改造接管团队现有的 Monorepo，都可以直接跑通检查与打包。'
+      : 'One offline binary with zero runtime dependencies. Scaffold a lint-clean Skill from scratch or adopt an existing monorepo without rearranging a single folder.',
     alternates: {
       canonical: `/${lang}/quickstart`,
       languages: { en: '/en/quickstart', zh: '/zh/quickstart', 'x-default': '/en/quickstart' },
@@ -247,15 +242,7 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
   const t = lang === 'zh' ? zh : en;
   const zhLang = lang === 'zh';
 
-  const installLines = (code: string) => (
-    <div className="px-3 py-2">
-      {code.split('\n').map((line) => (
-        <TerminalLine key={line} dark type="command">
-          {line}
-        </TerminalLine>
-      ))}
-    </div>
-  );
+  const installCode = (code: string) => <HighlightedCode code={code} lang="bash" />;
 
   const stepPreview = (step: Copy['steps'][number]): React.ReactNode => {
     if (step.id === 'repo') {
@@ -315,8 +302,20 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
             className="mx-auto max-w-3xl"
             label={zhLang ? '安装方式切换' : 'Install method tabs'}
             tabs={[
-              { id: 'homebrew', label: t.installTabs[0], code: homebrewCode, content: installLines(homebrewCode) },
-              { id: 'source', label: t.installTabs[1], code: sourceCode, content: installLines(sourceCode) },
+              {
+                id: 'homebrew',
+                label: t.installTabs[0],
+                hash: 'install-homebrew',
+                code: homebrewCode,
+                content: installCode(homebrewCode),
+              },
+              {
+                id: 'source',
+                label: t.installTabs[1],
+                hash: 'install-source',
+                code: sourceCode,
+                content: installCode(sourceCode),
+              },
             ]}
           />
         </div>
@@ -330,78 +329,91 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
             <h2 className="h2-display">{t.walkHeading}</h2>
             <p className="lede">{t.walkText}</p>
           </div>
-          <Tabs items={[t.tabNew, t.tabExisting]} className="my-0 rounded-lg border bg-card">
-            {/* Tab 1 · from scratch */}
-            <Tab>
-              <h3 className="h3-display mb-6 mt-2">{t.templatesHeading}</h3>
-              <div className="grid gap-4 md:grid-cols-3">
-                {t.templates.map((template) => (
-                  <div
-                    key={template.name}
-                    className={cn(
-                      'brand-panel flex flex-col gap-3 p-6',
-                      template.recommended && 'border-l-2 border-l-brand-mint',
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[15px] font-semibold">{template.name}</span>
-                      {template.recommended ? (
-                        <span className="border border-[#0A6B4A]/30 bg-brand-mint-soft px-1.5 py-0.5 font-mono text-[13px] leading-none text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
-                          {zhLang ? '推荐' : 'recommended'}
-                        </span>
-                      ) : null}
+          <HashTabs
+            className="my-0"
+            label={zhLang ? '上手路径切换' : 'Walkthrough scenarios'}
+            tabs={[
+              {
+                id: 'new',
+                label: t.tabNew,
+                hash: 'new-repo',
+                content: (
+                  <>
+                    <h3 className="h3-display mb-6 mt-2">{t.templatesHeading}</h3>
+                    <div className="grid gap-4 md:grid-cols-3">
+                      {t.templates.map((template) => (
+                        <div
+                          key={template.name}
+                          className={cn(
+                            'brand-panel flex flex-col gap-3 p-6',
+                            template.recommended && 'border-l-2 border-l-brand-mint',
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[15px] font-semibold">{template.name}</span>
+                            {template.recommended ? (
+                              <span className="border border-[#0A6B4A]/30 bg-brand-mint-soft px-1.5 py-0.5 font-mono text-[13px] leading-none text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
+                                {zhLang ? '推荐' : 'recommended'}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="font-mono text-[13px] leading-relaxed text-muted-foreground">{template.files}</p>
+                          <p className="text-[15px] leading-relaxed text-muted-foreground">{template.usecase}</p>
+                        </div>
+                      ))}
                     </div>
-                    <p className="font-mono text-[13px] leading-relaxed text-muted-foreground">{template.files}</p>
-                    <p className="text-[15px] leading-relaxed text-muted-foreground">{template.usecase}</p>
-                  </div>
-                ))}
-              </div>
-              <h3 className="h3-display mb-6 mt-12">{t.stepsHeading}</h3>
-              <StepWalkthrough
-                steps={walkthroughSteps}
-                label={zhLang ? '快速开始步骤' : 'Quickstart steps'}
-                defaultStep={3}
-              />
-            </Tab>
-
-            {/* Tab 2 · existing repo */}
-            <Tab>
-              <div className="grid gap-8 lg:grid-cols-2">
-                <ol className="flex flex-col gap-3">
-                  {t.existingSteps.map((step, index) => (
-                    <li key={step.title} className="brand-panel flex gap-4 p-5">
-                      <span className="flex size-8 shrink-0 items-center justify-center border border-[#0A6B4A]/20 bg-brand-mint-soft font-mono text-[13px] font-semibold text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <div>
-                        <h3 className="text-[15px] font-semibold">{step.title}</h3>
-                        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.text}</p>
+                    <h3 className="h3-display mb-6 mt-12">{t.stepsHeading}</h3>
+                    <StepWalkthrough
+                      steps={walkthroughSteps}
+                      label={zhLang ? '快速开始步骤' : 'Quickstart steps'}
+                      defaultStep={3}
+                    />
+                  </>
+                ),
+              },
+              {
+                id: 'existing',
+                label: t.tabExisting,
+                hash: 'existing-repo',
+                content: (
+                  <div className="grid gap-8 lg:grid-cols-2">
+                    <ol className="flex flex-col gap-3">
+                      {t.existingSteps.map((step, index) => (
+                        <li key={step.title} className="brand-panel flex gap-4 p-5">
+                          <span className="flex size-8 shrink-0 items-center justify-center border border-[#0A6B4A]/20 bg-brand-mint-soft font-mono text-[13px] font-semibold text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <div>
+                            <h3 className="text-[15px] font-semibold">{step.title}</h3>
+                            <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.text}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="overflow-hidden rounded-lg border border-[#2A2F3B] bg-[#111318] self-start shadow-[0_22px_50px_-42px_rgba(17,19,24,0.55)]">
+                      <div className="border-b border-[#2A2F3B] bg-[#181B22] px-3 py-2">
+                        <span className="font-mono text-[13px] text-[#9BA3B0]">{t.existingWindowTitle}</span>
                       </div>
-                    </li>
-                  ))}
-                </ol>
-                <div className="overflow-hidden rounded-lg border border-[#2A2F3B] bg-[#111318] self-start shadow-[0_22px_50px_-42px_rgba(17,19,24,0.55)]">
-                  <div className="border-b border-[#2A2F3B] bg-[#181B22] px-3 py-2">
-                    <span className="font-mono text-[13px] text-[#9BA3B0]">{t.existingWindowTitle}</span>
-                  </div>
-                  <div className="px-3 py-2">
-                    {t.existingCommands.map((line) => (
-                      <div key={line.cmd}>
-                        <TerminalLine dark type="command">
-                          {line.cmd}
-                        </TerminalLine>
-                        {line.out ? (
-                          <TerminalLine dark type="output" tone="success">
-                            {line.out}
-                          </TerminalLine>
-                        ) : null}
+                      <div className="px-3 py-2">
+                        {t.existingCommands.map((line) => (
+                          <div key={line.cmd}>
+                            <TerminalLine dark type="command">
+                              {line.cmd}
+                            </TerminalLine>
+                            {line.out ? (
+                              <TerminalLine dark type="output" tone="success">
+                                {line.out}
+                              </TerminalLine>
+                            ) : null}
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    </div>
                   </div>
-                </div>
-              </div>
-            </Tab>
-          </Tabs>
+                ),
+              },
+            ]}
+          />
         </div>
       </section>
 
@@ -413,9 +425,12 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
             <h2 className="h2-display">{t.nextHeading}</h2>
           </div>
           <div className="brand-panel mb-6 flex flex-col gap-4 border-l-2 border-l-brand-mint p-6 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{t.evalTitle}</h3>
-              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">{t.evalText}</p>
+            <div className="flex items-start gap-4">
+              <FlaskConical className="mt-1 size-5 shrink-0 text-brand-mint-ink dark:text-brand-mint" aria-hidden="true" />
+              <div>
+                <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{t.evalTitle}</h3>
+                <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">{t.evalText}</p>
+              </div>
             </div>
             <a
               href={t.evalHref}

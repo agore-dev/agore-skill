@@ -9,16 +9,37 @@ export interface DarkWindowTab {
   id: string;
   /** Tab label in the window's title bar. */
   label: string;
+  /** Stable URL hash for this tab (e.g. `ci-sarif`); two-way synced. */
+  hash?: string;
   /** Raw text copied by the window-level copy button (hidden when absent). */
   code?: string;
   content: ReactNode;
 }
 
+/** Activate the tab whose `hash` matches the location hash, if any. */
+export function useHashTab(
+  hashes: (string | undefined)[],
+  select: (index: number, options?: { scroll?: boolean }) => void,
+) {
+  useEffect(() => {
+    const apply = () => {
+      const hash = window.location.hash.replace(/^#/, '');
+      if (!hash) return;
+      const index = hashes.findIndex((h) => h === hash);
+      if (index >= 0) select(index, { scroll: true });
+    };
+    apply();
+    window.addEventListener('hashchange', apply);
+    return () => window.removeEventListener('hashchange', apply);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hashes.join('\n')]);
+}
+
 /**
  * DarkWindow is the single deep-charcoal (#111318) focus window a section
- * gets: a tab strip in the title bar switches the body content, and one
- * copy button mirrors the active tab's `code`. Sections must never stack
- * several of these — one window per section keeps the page breathable.
+ * gets: a tab strip in the title bar switches the body content, one copy
+ * button mirrors the active tab's `code`, and every tab may declare a
+ * stable URL hash so direct links and back/forward activate it.
  */
 export function DarkWindow({
   tabs,
@@ -44,6 +65,25 @@ export function DarkWindow({
     return () => clearTimeout(timer);
   }, [copied]);
 
+  const select = (index: number, options?: { scroll?: boolean }) => {
+    setActive(index);
+    const hash = tabs[index]?.hash;
+    if (hash) {
+      const url = `${window.location.pathname}${window.location.search}#${hash}`;
+      window.history.replaceState(null, '', url);
+    }
+    if (options?.scroll) {
+      requestAnimationFrame(() => {
+        document.getElementById(tabs[index]?.hash ?? '')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  };
+
+  useHashTab(
+    tabs.map((tab) => tab.hash),
+    select,
+  );
+
   return (
     <div
       className={cn(
@@ -60,10 +100,11 @@ export function DarkWindow({
           {tabs.map((tab, index) => (
             <button
               key={tab.id}
+              id={tab.hash}
               type="button"
               role="tab"
               aria-selected={index === active}
-              onClick={() => setActive(index)}
+              onClick={() => select(index)}
               className={cn(
                 'border px-3 py-1.5 font-mono text-[13px] transition-colors motion-reduce:transition-none',
                 index === active
