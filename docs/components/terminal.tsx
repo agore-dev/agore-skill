@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Check, Copy, TerminalSquare } from 'lucide-react';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,11 @@ import { cn } from '@/lib/utils';
  * - `tone` colors output lines: success / warning / error / muted.
  * - Output wraps by default (`whitespace-pre-wrap`); pass `noWrap` for
  *   aligned ASCII panels, which then scroll horizontally.
+ * - `dark` on the window makes every line render for the fixed deep-charcoal
+ *   surface; a line-level `dark` prop overrides the inherited value.
  */
+
+const TerminalDarkContext = createContext<boolean | undefined>(undefined);
 
 export type TerminalLineTone = 'default' | 'success' | 'warning' | 'error' | 'muted';
 
@@ -91,7 +95,7 @@ export function TerminalLine({
   type = 'output',
   tone = 'default',
   noWrap = false,
-  dark = false,
+  dark,
   prompt,
   children,
   className,
@@ -101,7 +105,8 @@ export function TerminalLine({
   tone?: TerminalLineTone;
   /** Disable wrapping — used for aligned ASCII panels; the box scrolls. */
   noWrap?: boolean;
-  /** Render on a fixed deep-charcoal surface regardless of the active theme. */
+  /** Render on a fixed deep-charcoal surface regardless of the active theme.
+   *  Omit to inherit the surrounding `Terminal` window's setting. */
   dark?: boolean;
   /** Override the prompt glyph; empty string hides it. */
   prompt?: string;
@@ -111,6 +116,8 @@ export function TerminalLine({
   const isCommand = type === 'command';
   const text = toPlainText(children);
   const promptGlyph = prompt ?? (isCommand ? '$' : undefined);
+  const inheritedDark = useContext(TerminalDarkContext);
+  const isDark = dark ?? inheritedDark ?? false;
 
   return (
     <div className="group/line relative flex">
@@ -119,23 +126,23 @@ export function TerminalLine({
           'min-w-0 flex-1 px-2 py-0.5 text-[0.8125rem] leading-relaxed',
           noWrap ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]',
           isCommand
-            ? dark
+            ? isDark
               ? 'font-semibold text-[#F5F5F0]'
               : 'font-semibold text-fd-foreground'
-            : dark
+            : isDark
               ? toneClassesDark[tone]
               : toneClasses[tone],
           className,
         )}
       >
         {promptGlyph !== undefined && promptGlyph.length > 0 && (
-          <span className={cn('me-2 select-none', dark ? 'text-[#9BA3B0]' : 'text-fd-muted-foreground')}>
+          <span className={cn('me-2 select-none', isDark ? 'text-[#9BA3B0]' : 'text-fd-muted-foreground')}>
             {promptGlyph}
           </span>
         )}
         {children}
       </pre>
-      {isCommand && text.length > 0 && <CopyLineButton text={text} dark={dark} />}
+      {isCommand && text.length > 0 && <CopyLineButton text={text} dark={isDark} />}
     </div>
   );
 }
@@ -156,15 +163,16 @@ export function Terminal({
   children: ReactNode;
 }) {
   return (
-    <figure
-      className={cn(
-        'not-prose my-6 overflow-hidden rounded-lg border',
-        dark ? 'border-[#2A2F3B] bg-[#111318]' : 'bg-fd-muted/30',
-        className,
-      )}
-      data-terminal=""
-      aria-label={title}
-    >
+    <TerminalDarkContext.Provider value={dark}>
+      <figure
+        className={cn(
+          'not-prose my-6 overflow-hidden rounded-lg border',
+          dark ? 'border-[#2A2F3B] bg-[#111318]' : 'bg-fd-muted/30',
+          className,
+        )}
+        data-terminal=""
+        aria-label={title}
+      >
       <figcaption
         className={cn(
           'flex items-center gap-2 border-b px-3 py-2',
@@ -196,6 +204,7 @@ export function Terminal({
       >
         {children}
       </div>
-    </figure>
+      </figure>
+    </TerminalDarkContext.Provider>
   );
 }

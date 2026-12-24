@@ -362,3 +362,13 @@ figure.shiki > div.absolute button:focus-visible {
 .prose :where(a):not(:where([class~='not-prose'], [class~='not-prose'] *)):hover {
   text-decoration-color: var(--brand-mint);
 }
+/* Card grids are whole-card link surfaces: never underline or recolour the
+ * body copy inside them (Fumadocs Card renders an <a data-card> with its own
+ * title/description colours). */
+.prose :where(a[data-card]):not(:where([class~='not-prose'], [class~='not-prose'] *)) {
+  color: inherit;
+  text-decoration: none;
+}
+.prose :where(a[data-card]):not(:where([class~='not-prose'], [class~='not-prose'] *)):hover {
+  text-decoration: none;
+}
