@@ -106,7 +106,7 @@ export function DarkWindow({
               aria-selected={index === active}
               onClick={() => select(index)}
               className={cn(
-                'border px-3 py-1.5 font-mono text-[13px] transition-colors motion-reduce:transition-none',
+                'border px-3 py-1.5 font-mono text-[13px] whitespace-nowrap transition-colors motion-reduce:transition-none',
                 index === active
                   ? 'border-brand-mint bg-brand-mint font-semibold text-[#07241A]'
                   : 'border-white/10 text-[#9BA3B0] hover:border-white/25 hover:text-[#F5F5F0]',

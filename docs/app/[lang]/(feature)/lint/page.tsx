@@ -430,21 +430,21 @@ export default async function LintPage(props: { params: Promise<{ lang: string }
               tabs={[
                 {
                   id: 'workflow',
-                  label: zhLang ? '基础门禁 (.github/workflows)' : 'Basic gate (.github/workflows)',
+                  label: zhLang ? '基础门禁' : 'Workflow',
                   hash: 'ci-workflow',
                   code: ciWorkflowYaml,
                   content: codePanel(ciWorkflowYaml),
                 },
                 {
                   id: 'sarif',
-                  label: zhLang ? 'SARIF 逐行标注' : 'SARIF annotations',
+                  label: 'SARIF',
                   hash: 'ci-sarif',
                   code: sarifYaml,
                   content: codePanel(sarifYaml),
                 },
                 {
                   id: 'ignore',
-                  label: zhLang ? '按需忽略 (agore.yaml)' : 'Ignore rules (agore.yaml)',
+                  label: zhLang ? '按需忽略' : 'Ignore',
                   hash: 'ci-ignore',
                   code: ignoreYaml,
                   content: codePanel(ignoreYaml),
