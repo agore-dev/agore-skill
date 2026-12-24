@@ -1,6 +1,5 @@
 /* Agore shared tokens: single source of truth for every Agore site.
- * Paper, ink and two measured product signals, in light and dark.
- * Agore Skill speaks mint only: components must never reach for periwinkle. */
+ * Paper, ink and two measured product signals, in light and dark. */
 
 :root {
   --brand-paper: #f7f7f2; --brand-ink: #111318; --brand-sand: #f7f7f2;
@@ -19,16 +18,21 @@
   --muted: #efefe8; --muted-foreground: #464c57;
   --accent: #e7fbf3; --accent-foreground: #0a6b4a;
   --destructive: #c43d4b; --destructive-foreground: #ffffff;
-  --border: #e2e1d8; --input: #d6d5cb; --ring: #68e0b4; --radius: 0.5rem;
+  --border: #e2e1d8; --input: #d6d5cb; --ring: #8a8ff0; --radius: 0.5rem;
   --chart-1: #68e0b4; --chart-2: #8a8ff0; --chart-3: #0a6b4a; --chart-4: #4c46b6; --chart-5: #a78b62;
   --sidebar: #efefe8; --sidebar-foreground: #111318;
   --sidebar-primary: #111318; --sidebar-primary-foreground: #f7f7f2;
   --sidebar-accent: #e7fbf3; --sidebar-accent-foreground: #0a6b4a;
-  --sidebar-border: #e2e1d8; --sidebar-ring: #68e0b4;
+  --sidebar-border: #e2e1d8; --sidebar-ring: #8a8ff0;
 
   --agore-mint: #68e0b4; --agore-mint-ink: #0a6b4a; --agore-mint-foreground: #07241a;
   --agore-periwinkle: #8a8ff0; --agore-periwinkle-ink: #4c46b6;
   --agore-ink: #111318; --agore-surface: #f7f7f2; --agore-primary-soft: #e7fbf3;
+
+  --agore-signal: var(--brand-mint);
+  --agore-signal-soft: var(--brand-mint-soft);
+  --agore-signal-ink: var(--brand-mint-ink);
+  --agore-signal-foreground: #111318;
 }
 
 .dark {
@@ -43,14 +47,15 @@
   --muted: #1f232c; --muted-foreground: #aab3c2;
   --accent: #132e26; --accent-foreground: #68e0b4;
   --destructive: #e45b69; --destructive-foreground: #1a0509;
-  --border: #2a2f3b; --input: #343a47; --ring: #68e0b4;
+  --border: #2a2f3b; --input: #343a47; --ring: #8a8ff0;
   --chart-1: #68e0b4; --chart-2: #8a8ff0; --chart-3: #a7abff; --chart-4: #8bcdb7; --chart-5: #c3a87d;
   --sidebar: #181b22; --sidebar-foreground: #f5f5f0;
   --sidebar-primary: #68e0b4; --sidebar-primary-foreground: #07241a;
   --sidebar-accent: #132e26; --sidebar-accent-foreground: #68e0b4;
-  --sidebar-border: #2a2f3b; --sidebar-ring: #68e0b4;
+  --sidebar-border: #2a2f3b; --sidebar-ring: #8a8ff0;
   --agore-mint-ink: #68e0b4; --agore-periwinkle-ink: #a7abff;
   --agore-surface: #111318; --agore-primary-soft: #132e26;
+  --agore-signal-ink: var(--brand-mint-ink); --agore-signal-soft: var(--brand-mint-soft);
 }
 
 h1, h2, h3, h4, h5, h6 {

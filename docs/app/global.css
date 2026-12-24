@@ -221,11 +221,13 @@ figure.shiki > div.absolute {
 :root {
   --ring: var(--brand-mint-ink);
   --focus-ring: var(--brand-mint-ink);
+  --sidebar-ring: var(--brand-mint);
 }
 
 .dark {
   --ring: var(--brand-mint);
   --focus-ring: var(--brand-mint);
+  --sidebar-ring: var(--brand-mint);
 }
 
 /* Opaque, high-contrast focus indicator on every interactive element. */

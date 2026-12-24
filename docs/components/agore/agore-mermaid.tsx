@@ -7,12 +7,12 @@ const keys = ['--background', '--foreground', '--secondary', '--secondary-foregr
 const fallbacks: Record<Mode, Record<string, string>> = {
   light: {
     '--background': '#f7f7f2', '--foreground': '#111318', '--secondary': '#efefe8',
-    '--secondary-foreground': '#111318', '--muted-foreground': '#464c57',
+    '--secondary-foreground': '#111318', '--muted-foreground': '#555b66',
     '--border': '#e2e1d8', '--accent': '#e7fbf3',
   },
   dark: {
     '--background': '#111318', '--foreground': '#f5f5f0', '--secondary': '#1f232c',
-    '--secondary-foreground': '#f5f5f0', '--muted-foreground': '#aab3c2',
+    '--secondary-foreground': '#f5f5f0', '--muted-foreground': '#9ba3b0',
     '--border': '#2a2f3b', '--accent': '#132e26',
   },
 };
@@ -32,7 +32,7 @@ function themeVariables(mode: Mode) {
   const node = c('--secondary');
   const nodeText = c('--secondary-foreground');
   return {
-    darkMode: mode === 'dark', background: 'transparent', fontFamily: 'var(--font-sans)', fontSize: '16px',
+    darkMode: mode === 'dark', background: 'transparent', fontFamily: 'var(--font-sans)', fontSize: '14px',
     primaryColor: node, primaryTextColor: nodeText, primaryBorderColor: muted,
     secondaryColor: c('--accent'), secondaryTextColor: nodeText, secondaryBorderColor: muted,
     tertiaryColor: node, tertiaryTextColor: nodeText, tertiaryBorderColor: muted, lineColor: muted,
@@ -86,22 +86,17 @@ export function AgoreMermaid({ chart, className, ariaLabel }: { chart: string; c
 
   const zh = typeof document !== 'undefined' && document.documentElement.lang.toLowerCase().startsWith('zh');
   return (
-    <figure
-      className={['agore-scroll-region not-prose my-6 overflow-x-auto rounded-lg border bg-fd-card px-4 py-4 text-center', className].filter(Boolean).join(' ')}
-      aria-label={ariaLabel ?? 'Diagram'}
-      tabIndex={0}
-      role="group"
-      data-mermaid=""
-    >
+    <figure className={['not-prose my-6 overflow-x-auto rounded-lg border bg-fd-card px-4 py-4 text-center', className].filter(Boolean).join(' ')}
+      aria-label={ariaLabel} data-mermaid="">
       {error !== null ? (
         <div className="text-start">
           <p className="mb-2 text-sm font-medium text-fd-warning">
             {zh ? `Mermaid 图表渲染失败${error ? `: ${error}` : ''}，已回退到源码。` : `Mermaid diagram failed to render${error ? `: ${error}` : ''}; showing the source.`}
           </p>
-          <pre className="overflow-x-auto rounded-md bg-fd-muted p-3 text-[13px] text-fd-muted-foreground">{chart}</pre>
+          <pre className="overflow-x-auto rounded-md bg-fd-muted text-[15px] text-fd-muted-foreground"><code className="inline-block min-w-full p-3">{chart}</code></pre>
         </div>
       ) : svg === null ? (
-        <div className="mx-auto h-24 w-full max-w-lg animate-pulse rounded-md bg-fd-muted motion-reduce:animate-none" aria-hidden />
+        <div className="mx-auto h-24 w-full max-w-lg animate-pulse rounded-md bg-fd-muted" aria-hidden />
       ) : (
         <div className="mx-auto [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
       )}
