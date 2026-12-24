@@ -10,6 +10,7 @@ import {
 import { NumberTicker } from '@/components/magicui/number-ticker';
 import { CopyCommand } from '@/components/copy-command';
 import { AgoreLiveTerminal } from '@/components/agore/agore-live-terminal';
+import { HeroBadge } from '@/components/agore/hero-badge';
 import { LifecycleFlow } from '@/components/lifecycle-flow';
 import { DemoTabs } from '@/components/demo-tabs';
 import { SiteFooter } from '@/components/agore/site-footer';
@@ -197,12 +198,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
         <div className="relative overflow-hidden border-b border-border">
           <div className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_92%)]" aria-hidden="true" />
           <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center md:pt-24">
-            <div className="group inline-flex max-w-full items-center gap-2 border border-border bg-card py-1 pr-3 pl-1 text-[14px] text-muted-foreground shadow-[0_1px_2px_rgba(17,19,24,0.03)]">
-              <span className="bg-brand-mint-soft px-2 py-0.5 text-[13px] font-semibold tracking-wide text-brand-mint-ink uppercase">
-                {t.badge}
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 transition-transform duration-300 ease-in-out group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
-            </div>
+            <HeroBadge>{t.badge}</HeroBadge>
             <h1 className="display display-hero max-w-4xl">
               {t.heroTitle[0]}
               <br />
