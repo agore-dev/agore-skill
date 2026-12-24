@@ -1,318 +1,184 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Braces,
-  FolderTree,
-  Gauge,
-  KeyRound,
-  Radar,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
-import { VhsDemo } from '@/components/vhs-demo';
-import { Terminal, TerminalLine } from '@/components/terminal';
-import { CodePanel } from '@/components/agore/code-panel';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { TerminalLine } from '@/components/terminal';
+import { DarkWindow } from '@/components/agore/dark-window';
 import { SiteFooter } from '@/components/agore/site-footer';
 import { HeroBadge } from '@/components/agore/hero-badge';
-import { cn } from '@/lib/utils';
 
 type Copy = {
   badge: string;
   heroTitle: React.ReactNode;
   heroText: string;
-  modelEyebrow: string;
-  modelHeading: React.ReactNode;
+  primaryCta: string;
+  secondaryCta: string;
+  budgetEyebrow: string;
+  budgetHeading: string;
+  budgetLede: string;
   layers: {
-    id: string;
+    tag: string;
     title: string;
-    scope: string;
     budget: string;
-    barLabel: string;
     barPct: number;
+    barLabel: string;
     text: string;
   }[];
-  modelNoteTitle: string;
-  modelNote: string;
-  rulesEyebrow: string;
-  rulesHeading: React.ReactNode;
-  rulesText: string;
-  rulesLink: string;
-  groups: { name: string; icon: 'spec' | 'layout' | 'trig' | 'ctx' | 'sec'; rules: Rule[] }[];
-  fixNoteTitle: string;
-  fixNote: string;
-  demoEyebrow: string;
-  demoHeading: React.ReactNode;
-  demoText: string;
-  demoCaptions: [string, string];
+  budgetNote: string;
+  checksEyebrow: string;
+  checksHeading: string;
+  checksLede: string;
+  checksLink: string;
+  problems: { badge: string; text: string }[];
+  actionEyebrow: string;
+  actionHeading: string;
+  actionLede: string;
+  actionCaption: string;
   ciEyebrow: string;
-  ciHeading: React.ReactNode;
-  ciText: string;
+  ciHeading: string;
+  ciLede: string;
   ciSteps: { title: string; text: string }[];
-  ignoreCaption: string;
-  nextEyebrow: string;
   nextTitle: string;
-  nextSteps: { title: string; text: string; href: string; external?: boolean }[];
-};
-
-type Rule = {
-  id: string;
-  level: 'Error' | 'Warning';
-  summary: string;
-  fix: string;
+  nextSteps: { title: string; text: string; href: string }[];
 };
 
 const zh: Copy = {
-  badge: 'Lint · 确定性质量门禁',
-  heroTitle: (
-    <>
-      把 Skill 质量与上下文预算，
-      <br />
-      写进<span className="text-brand-mint-ink dark:text-brand-mint">确定性门禁</span>。
-    </>
-  ),
+  badge: 'LINT',
+  heroTitle: '上线前，替你把好 Skill 的质量关。',
   heroText:
-    '静态检查、离线 Token 预算与 GitHub SARIF 集成。全流程离线确定性执行，不改动你的 SKILL.md 语义。',
-  modelEyebrow: '01 · 三层上下文模型',
-  modelHeading: 'L1 / L2 / L3，逐层管住上下文预算',
+    '写 Skill 时最容易忽略的，往往不是逻辑，而是越写越长的提示词、漏掉的触发说明，或者顺手写进文档的本机路径。一条离线命令，在提交之前把这些问题全部找出来。',
+  primaryCta: '查看全部 10 条规则',
+  secondaryCta: '接入 CI 门禁',
+  budgetEyebrow: '上下文预算',
+  budgetHeading: '好用的 Skill，懂得按需展开。',
+  budgetLede:
+    'Agent 并不会把仓库里的所有文件一股脑塞进对话，而是分三层读取。把每一层的体积控制住，模型才不会还没干活就先丢了注意力。',
   layers: [
     {
-      id: 'L1',
-      title: '元数据',
-      scope: 'frontmatter name + description',
-      budget: '120 tokens · 始终常驻',
-      barLabel: '21 / 120 tokens',
+      tag: 'L1 · 始终加载',
+      title: '名称与简介',
+      budget: '默认 ≤ 120 tokens',
       barPct: 18,
-      text: 'Agent 枚举可用 Skill 时，name 与 description 始终占用上下文，因此预算最严格。',
+      barLabel: '21 / 120 tokens',
+      text: '只要 Agent 扫过技能列表，这段 frontmatter 就会一直留在上下文里。写得越凝练，越不拖累日常对话。',
     },
     {
-      id: 'L2',
-      title: '正文',
-      scope: 'SKILL.md Markdown 主体',
-      budget: '2500 tokens / 300 行 · 触发时加载',
-      barLabel: '128 / 2500 tokens',
+      tag: 'L2 · 触发时加载',
+      title: 'SKILL.md 正文',
+      budget: '默认 ≤ 2500 tokens / 300 行',
       barPct: 5,
-      text: 'Skill 被触发时才加载正文，超限时提示拆分细节到 references/ 按需加载。',
+      barLabel: '128 / 2500 tokens',
+      text: '真正命中该 Skill 时才读入。正文只留核心流程与判断，长篇示例和手册顺手放进下一层。',
     },
     {
-      id: 'L3',
-      title: '按需扩展',
-      scope: 'references/ · scripts/ · assets/',
-      budget: '显式读取时消耗 · 不占入口预算',
-      barLabel: '108 tokens（guide.md）',
+      tag: 'L3 · 按需读取',
+      title: '参考资料与脚本',
+      budget: '按需消耗，不占入口预算',
       barPct: 34,
-      text: '详细文档、脚本与素材只在 Agent 显式读取时消耗上下文，不挤占入口预算。',
+      barLabel: '108 tokens',
+      text: '放在 references/、scripts/ 和 assets/ 里的细节资料，只有 Agent 真正翻到时才计入开销。',
     },
   ],
-  modelNoteTitle: '为什么默认是 Warning 而不是硬阻断',
-  modelNote:
-    '超预算意味着上下文偏贵，并不代表 Skill 逻辑损坏。团队可以在 agore.yaml 里调整阈值，并用 --strict 把它升级为 CI 门禁。',
-  rulesEyebrow: '02 · 十条确定性规则',
-  rulesHeading: '十条规则，五组职责，Error 与 Warning 分明',
-  rulesText:
-    'agore-skill lint 按固定顺序对每个 Skill 运行十条规则，全程离线、结果恒定。规则按职责分为五组。',
-  rulesLink: '查看完整规则表',
-  groups: [
-    {
-      name: 'SPEC',
-      icon: 'spec',
-      rules: [
-        { id: 'SPEC-001', level: 'Error', summary: '入口文件缺失、frontmatter 无效，或存在未知顶层字段', fix: '仅 allowed_tools → allowed-tools' },
-        { id: 'SPEC-002', level: 'Error', summary: 'name 格式非法或与目录名不一致', fix: '仅规范化并小写化后等于 NFKC 目录名时' },
-        { id: 'SPEC-003', level: 'Error', summary: 'description 为空 / 超长，或 compatibility 超长', fix: '—' },
-      ],
-    },
-    {
-      name: 'LAYOUT',
-      icon: 'layout',
-      rules: [
-        { id: 'LAYOUT-001', level: 'Error', summary: '目录嵌套超过两层，消费端无法自动发现', fix: '—' },
-      ],
-    },
-    {
-      name: 'TRIG',
-      icon: 'trig',
-      rules: [
-        { id: 'TRIG-001', level: 'Warning', summary: '描述不足 40 码点或缺少按词边界匹配的触发措辞', fix: '—' },
-      ],
-    },
-    {
-      name: 'CTX',
-      icon: 'ctx',
-      rules: [
-        { id: 'CTX-001', level: 'Warning', summary: 'L1 / L2 Token 或正文行数超出预算', fix: '—' },
-        { id: 'CTX-002', level: 'Error', summary: '直接或链式引用的 references/*.md 文件不存在', fix: '—' },
-        { id: 'CTX-003', level: 'Warning', summary: 'references/ 或 scripts/ 中存在不可达的孤立文件', fix: '—' },
-      ],
-    },
-    {
-      name: 'SEC',
-      icon: 'sec',
-      rules: [
-        { id: 'SEC-001', level: 'Error', summary: '文本文件中出现硬编码密钥或本机绝对路径', fix: '—' },
-        { id: 'SEC-002', level: 'Warning', summary: 'scripts/ 下脚本缺少 +x 权限或 #! shebang', fix: '仅对已有 shebang 的脚本补 +x' },
-      ],
-    },
+  budgetNote: '超预算默认只是提醒，不会强行卡死你的本地草稿；合并到主干前，加上 --strict 即可升级为硬门禁。',
+  checksEyebrow: '静态检查',
+  checksHeading: '不必靠肉眼逐行核对，常见问题自动拦下。',
+  checksLede:
+    'agore-skill lint 全部在本地离线运行，每次检查结果完全一致；对命名规范、脚本权限这类确定性小错，加个 --fix 就能安全自动修好。',
+  checksLink: '查看 10 条规则与报错详情',
+  problems: [
+    { badge: 'SPEC-001–003', text: '确保 SKILL.md 存在、frontmatter 字段拼写正确，并且名称与所在目录完全对得上。' },
+    { badge: 'LAYOUT-001', text: '避免把文件藏进过深的嵌套目录里，保证下游工具开箱就能发现完整结构。' },
+    { badge: 'TRIG-001', text: '提醒你把“什么时候该调用这个 Skill”说清楚，避免描述太短导致 Agent 从不触发。' },
+    { badge: 'CTX-001–003', text: '发现超预算的长文、指向不存在文件的断链，以及没人引用的孤立脚本或文档。' },
+    { badge: 'SEC-001–002', text: '拦住误提交的密钥和本机绝对路径，顺手检查可执行脚本是否带齐 shebang 与执行权限。' },
   ],
-  fixNoteTitle: '--fix 的边界',
-  fixNote:
-    '只有确定安全且不改变作者意图的修改才会自动应用：SPEC-001 的键名重命名、SPEC-002 的名称规范化、SEC-002 的补充执行位。其余问题必须人工处理。',
-  demoEyebrow: '03 · 真实终端演示',
-  demoHeading: '真实录屏，不造假',
-  demoText:
-    '所有录屏均由 VHS 基于真实 CLI 运行录制。inspect 输出 L1/L2/L3 预算面板，lint --strict 让任何 Warning 都以退出码 1 失败。',
-  demoCaptions: [
-    'inspect 的 L1/L2/L3 预算面板：进度条与渐进式披露树。',
-    'lint --strict 运行效果：十条规则全部通过，退出码为 0。',
-  ],
-  ciEyebrow: '04 · 接入 CI 与 GitHub 代码扫描',
-  ciHeading: '一条命令进 PR 门禁，SARIF 标注到行',
-  ciText:
-    '在 PR 流水线里用 --changed 只检查本次改动的 Skill，配合可复用的 GitHub Action 与 SARIF 上传，把告警精确标注到 PR diff。',
+  actionEyebrow: '实景预览',
+  actionHeading: '本地一眼看清开销与问题。',
+  actionLede: '切换下方标签，查看真实 CLI 录制效果。',
+  actionCaption: '输出取自真实 CLI 运行，未做任何模拟。',
+  ciEyebrow: 'CI 集成',
+  ciHeading: '只检查改动到的 Skill，把提示标在 PR 每一行。',
+  ciLede:
+    '不用自己拼装下载脚本。直接引用官方 GitHub Action，每次提 PR 自动按 --changed 增量校验，并可输出 SARIF 报告让 GitHub 代码扫描逐行标注。',
   ciSteps: [
-    { title: '检出完整历史', text: '--changed 需要 workspace.base 分支可计算差异，检出时带 fetch-depth: 0。' },
-    { title: '运行可复用 Action', text: 'agore-dev/agore-skill Action 自带 SHA-256 校验的发布包，args 直接传 lint --strict --changed。' },
-    { title: '上传 SARIF', text: '加 --sarif 输出 SARIF 2.1.0，配合 github/codeql-action/upload-sarif 标注到对应行；步骤需要 if: always()。' },
-    { title: '按需忽略规则', text: '非强制规则可在 agore.yaml 的 skill.lint.ignore 中跳过；CTX-002 与 SEC-001 不建议关闭。' },
+    { title: '拉取历史以便增量比对', text: '在 checkout 时加上 fetch-depth: 0，--changed 就能精准定位这次 PR 改了哪些 Skill。' },
+    { title: '运行官方 Action', text: '直接调用仓库提供的 GitHub Action，自动校验二进制校验和并执行严格检查。' },
+    { title: '上传 SARIF 或按需忽略', text: '加上 --sarif 让警告直接落在代码行上；遇到特例可在 agore.yaml 的 skill.lint.ignore 中单独放行。' },
   ],
-  ignoreCaption: 'skill.lint.ignore 按需忽略示例',
-  nextEyebrow: '下一步',
   nextTitle: '质量门禁之后',
   nextSteps: [
-    { title: 'Release', text: '不改一行正文，靠 Git Tag 实现可复现发布。', href: '/release' },
-    { title: 'CLI 参考', text: 'inspect 与 lint 的完整参数、默认值与退出码。', href: '/docs/reference/cli' },
+    { title: '下一步：Release', text: '不改 SKILL.md 正文，靠 Git Tag 完成可复现发布。', href: '/release' },
+    { title: '查阅 CLI 与规则参考', text: '查看完整命令行参数、退出码与 10 条规则细节。', href: '/docs/reference/lint-rules' },
   ],
 };
 
 const en: Copy = {
-  badge: 'Lint · Deterministic quality gates',
-  heroTitle: (
-    <>
-      Turn Skill quality and context budgets{' '}
-      <br className="hidden md:block" />
-      into <span className="text-brand-mint-ink dark:text-brand-mint">deterministic gates</span>.
-    </>
-  ),
+  badge: 'LINT',
+  heroTitle: 'Catch Skill issues before they reach your users.',
   heroText:
-    'Static checks, offline token budgets and GitHub SARIF integration. Fully offline and deterministic — never rewriting the semantics of your SKILL.md.',
-  modelEyebrow: '01 · Three-layer context model',
-  modelHeading: 'L1 / L2 / L3 — context budgeted layer by layer',
+    'The hardest Skill bugs to spot are bloated prompts, vague trigger descriptions, and stray local paths. Run one offline check to catch them before you merge.',
+  primaryCta: 'See all 10 rules',
+  secondaryCta: 'Wire up CI gates',
+  budgetEyebrow: 'CONTEXT BUDGET',
+  budgetHeading: 'Great Skills load context only when needed.',
+  budgetLede:
+    "Agents don't read your entire Skill folder at once—they load it in three stages. Keeping each layer lean preserves attention for the actual task.",
   layers: [
     {
-      id: 'L1',
-      title: 'Metadata',
-      scope: 'frontmatter name + description',
-      budget: '120 tokens · always resident',
-      barLabel: '21 / 120 tokens',
+      tag: 'L1 · ALWAYS LOADED',
+      title: 'Name & Description',
+      budget: 'Default ≤ 120 tokens',
       barPct: 18,
-      text: 'name and description stay in context whenever an agent lists available skills, so the budget is tightest here.',
+      barLabel: '21 / 120 tokens',
+      text: 'Stays in context whenever an agent lists available Skills. Keep it crisp so it never taxes every turn.',
     },
     {
-      id: 'L2',
-      title: 'Body',
-      scope: 'SKILL.md Markdown body',
-      budget: '2500 tokens / 300 lines · loaded on trigger',
-      barLabel: '128 / 2500 tokens',
+      tag: 'L2 · LOADED ON TRIGGER',
+      title: 'SKILL.md Body',
+      budget: 'Default ≤ 2,500 tokens / 300 lines',
       barPct: 5,
-      text: 'The body loads only when the skill triggers; overruns hint to move details into references/ for on-demand loading.',
+      barLabel: '128 / 2,500 tokens',
+      text: 'Loaded only when the Skill activates. Focus on workflow and decisions; move long manuals down a layer.',
     },
     {
-      id: 'L3',
-      title: 'On-demand extras',
-      scope: 'references/ · scripts/ · assets/',
-      budget: 'consumed on explicit read · never in entry budget',
-      barLabel: '108 tokens (guide.md)',
+      tag: 'L3 · ON DEMAND',
+      title: 'References & Scripts',
+      budget: 'Loaded only when referenced',
       barPct: 34,
-      text: 'Long-form docs, scripts and assets cost context only when an agent reads them explicitly, never squeezing the entry budget.',
+      barLabel: '108 tokens',
+      text: "Detailed guides, scripts, and assets under references/, scripts/, and assets/ cost nothing until explicitly opened.",
     },
   ],
-  modelNoteTitle: 'Why budgets are warnings, not hard errors',
-  modelNote:
-    'An overrun means context is getting expensive, not that the skill is broken. Tune thresholds in agore.yaml and promote them to a CI gate with --strict.',
-  rulesEyebrow: '02 · Ten deterministic rules',
-  rulesHeading: 'Ten rules, five groups, Error vs Warning at a glance',
-  rulesText:
-    'agore-skill lint runs ten rules in a fixed order against every skill, fully offline with stable results. Rules are grouped by responsibility.',
-  rulesLink: 'See the full rule table',
-  groups: [
-    {
-      name: 'SPEC',
-      icon: 'spec',
-      rules: [
-        { id: 'SPEC-001', level: 'Error', summary: 'Missing entry file, invalid frontmatter, or unknown top-level fields', fix: 'allowed_tools → allowed-tools only' },
-        { id: 'SPEC-002', level: 'Error', summary: 'Illegal name format or mismatch with the directory name', fix: 'only when normalized + lowercased equals the NFKC dir name' },
-        { id: 'SPEC-003', level: 'Error', summary: 'Empty / oversized description, or oversized compatibility', fix: '—' },
-      ],
-    },
-    {
-      name: 'LAYOUT',
-      icon: 'layout',
-      rules: [
-        { id: 'LAYOUT-001', level: 'Error', summary: 'Directory nested more than two levels, invisible to consumers', fix: '—' },
-      ],
-    },
-    {
-      name: 'TRIG',
-      icon: 'trig',
-      rules: [
-        { id: 'TRIG-001', level: 'Warning', summary: 'Description under 40 code points or missing a word-boundary trigger phrase', fix: '—' },
-      ],
-    },
-    {
-      name: 'CTX',
-      icon: 'ctx',
-      rules: [
-        { id: 'CTX-001', level: 'Warning', summary: 'L1 / L2 tokens or body line count over budget', fix: '—' },
-        { id: 'CTX-002', level: 'Error', summary: 'A referenced file (directly or via references/*.md chains) does not exist', fix: '—' },
-        { id: 'CTX-003', level: 'Warning', summary: 'Unreachable orphan files under references/ or scripts/', fix: '—' },
-      ],
-    },
-    {
-      name: 'SEC',
-      icon: 'sec',
-      rules: [
-        { id: 'SEC-001', level: 'Error', summary: 'Hardcoded secrets or local absolute paths in text files', fix: '—' },
-        { id: 'SEC-002', level: 'Warning', summary: 'Scripts under scripts/ missing the +x bit or a #! shebang', fix: '+x only for scripts that already have a shebang' },
-      ],
-    },
+  budgetNote: 'Budget checks warn by default so drafts keep moving; add --strict in CI to turn warnings into hard gates.',
+  checksEyebrow: 'STATIC CHECKS',
+  checksHeading: 'Stop reviewing boilerplate by eye.',
+  checksLede:
+    'agore-skill lint runs completely offline with repeatable results. Safe mechanical fixes—like frontmatter key typos and script permissions—can be applied automatically with --fix.',
+  checksLink: 'See all 10 rules and their messages',
+  problems: [
+    { badge: 'SPEC-001–003', text: 'Ensures SKILL.md exists, frontmatter fields are valid, and the Skill name matches its directory.' },
+    { badge: 'LAYOUT-001', text: 'Prevents overly deep folder nesting so downstream agents and installers discover files reliably.' },
+    { badge: 'TRIG-001', text: 'Flags descriptions that are too brief or lack clear trigger cues, so agents actually know when to invoke your Skill.' },
+    { badge: 'CTX-001–003', text: 'Catches oversized prompts, broken links to references/, and orphaned files nobody points to.' },
+    { badge: 'SEC-001–002', text: 'Blocks accidental secrets or hardcoded local paths, and checks that scripts carry a shebang and executable bit.' },
   ],
-  fixNoteTitle: 'The --fix boundary',
-  fixNote:
-    'Only provably safe repairs apply automatically: the SPEC-001 key rename, SPEC-002 name normalization, and SEC-002 executable-bit restoration. Everything else needs a human.',
-  demoEyebrow: '03 · Real terminal demos',
-  demoHeading: 'Real recordings, never mocked',
-  demoText:
-    'Every recording is rendered by VHS from a real CLI run. inspect prints the L1/L2/L3 budget panel; lint --strict fails with exit code 1 on any warning.',
-  demoCaptions: [
-    'The inspect L1/L2/L3 budget panel: progress bars and the progressive-disclosure tree.',
-    'lint --strict in action: all ten rules pass with exit code 0.',
-  ],
-  ciEyebrow: '04 · CI gates & GitHub code scanning',
-  ciHeading: 'One command in the PR gate, SARIF annotated to the line',
-  ciText:
-    'In a PR pipeline, --changed checks only the skills you touched. Pair the reusable GitHub Action with a SARIF upload to annotate alerts onto the PR diff.',
+  actionEyebrow: 'IN ACTION',
+  actionHeading: 'See context cost and diagnostics at a glance.',
+  actionLede: 'Switch tabs below to inspect real CLI recordings.',
+  actionCaption: 'Captured from real CLI runs — nothing mocked.',
+  ciEyebrow: 'CI INTEGRATION',
+  ciHeading: 'Check only changed Skills and annotate PR diffs inline.',
+  ciLede:
+    'Skip custom install scripts. Use the official GitHub Action to lint changed Skills on every PR and upload SARIF annotations straight to the diff.',
   ciSteps: [
-    { title: 'Check out full history', text: '--changed needs the workspace.base branch to compute diffs, so check out with fetch-depth: 0.' },
-    { title: 'Run the reusable Action', text: 'The agore-dev/agore-skill Action downloads a SHA-256-verified release package; pass args: lint --strict --changed.' },
-    { title: 'Upload SARIF', text: 'Add --sarif to emit SARIF 2.1.0 and upload it with github/codeql-action/upload-sarif; the step needs if: always().' },
-    { title: 'Ignore rules on demand', text: 'Non-mandatory rules can be skipped via skill.lint.ignore in agore.yaml; keep CTX-002 and SEC-001 on.' },
+    { title: 'Fetch history for incremental diffs', text: 'Check out with fetch-depth: 0 so --changed can pinpoint exactly which Skills this PR touches.' },
+    { title: 'Run the official Action', text: 'Call the GitHub Action from this repository; it verifies the binary checksum and runs the strict checks.' },
+    { title: 'Upload SARIF or ignore on demand', text: 'Add --sarif to land warnings on the changed lines; one-off cases can be allowed via skill.lint.ignore in agore.yaml.' },
   ],
-  ignoreCaption: 'Ignore selected rules via skill.lint.ignore',
-  nextEyebrow: 'Next steps',
-  nextTitle: 'After the quality gate',
+  nextTitle: 'After the gate',
   nextSteps: [
-    { title: 'Release', text: 'Ship reproducible releases from Git tags without touching SKILL.md.', href: '/release' },
-    { title: 'CLI reference', text: 'Full flags, defaults and exit codes for inspect and lint.', href: '/docs/reference/cli' },
+    { title: 'Next: Release', text: 'Reproducible releases from Git tags, without touching SKILL.md.', href: '/release' },
+    { title: 'CLI & rule reference', text: 'Full command-line flags, exit codes and the ten rules in detail.', href: '/docs/reference/lint-rules' },
   ],
-};
-
-const groupIcons = {
-  spec: Braces,
-  layout: FolderTree,
-  trig: Radar,
-  ctx: Gauge,
-  sec: KeyRound,
 };
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
@@ -324,12 +190,10 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   );
 }
 
-const levelBadge: Record<'Error' | 'Warning', string> = {
-  Error:
-    'border-[#C43D4B]/30 bg-[#C43D4B]/10 text-[#A03040] dark:border-[#E45B69]/40 dark:bg-[#E45B69]/10 dark:text-[#F08C98]',
-  Warning:
-    'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-300',
-};
+const brandButton =
+  'inline-flex h-11 items-center gap-2 border border-[#0A6B4A]/20 bg-brand-mint px-6 text-[15px] font-semibold text-[#07241A] shadow-[0_1px_2px_rgba(17,19,24,0.08)] transition-colors hover:bg-[#57d6a8] motion-safe:active:translate-y-px';
+const outlineButton =
+  'inline-flex h-11 items-center gap-2 border border-foreground/25 bg-card px-6 text-[15px] font-medium text-foreground transition-colors hover:border-foreground/45 hover:bg-muted/60 motion-safe:active:translate-y-px';
 
 export function generateStaticParams() {
   return [{ lang: 'en' }, { lang: 'zh' }];
@@ -339,10 +203,10 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   const { lang } = await props.params;
   const zhLang = lang === 'zh';
   return {
-    title: zhLang ? 'Lint · 确定性质量门禁' : 'Lint — deterministic quality gates',
+    title: zhLang ? 'Lint · 上线前替你把好 Skill 的质量关' : 'Lint — catch Skill issues before they reach your users',
     description: zhLang
-      ? '静态检查、离线 Token 预算与 GitHub SARIF 集成，全流程离线确定性执行。'
-      : 'Static checks, offline token budgets and GitHub SARIF integration, fully offline and deterministic.',
+      ? '写 Skill 时最容易忽略的，往往不是逻辑，而是越写越长的提示词、漏掉的触发说明，或者顺手写进文档的本机路径。一条离线命令，在提交之前把这些问题全部找出来。'
+      : 'The hardest Skill bugs to spot are bloated prompts, vague trigger descriptions, and stray local paths. Run one offline check to catch them before you merge.',
     alternates: {
       canonical: `/${lang}/lint`,
       languages: { en: '/en/lint', zh: '/zh/lint', 'x-default': '/en/lint' },
@@ -350,11 +214,29 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   };
 }
 
-export default async function LintPage(props: { params: Promise<{ lang: string }> }) {
-  const { lang } = await props.params;
-  const t = lang === 'zh' ? zh : en;
+const ciWorkflowYaml = `name: Validate Skills
 
-  const sarifWorkflow = `permissions:
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: agore-dev/agore-skill@v0.4.0
+        with:
+          args: lint --strict --changed`;
+
+const sarifYaml = `# .github/workflows/agore-skill.yml
+permissions:
   security-events: write
 
 steps:
@@ -366,12 +248,47 @@ steps:
     with:
       sarif_file: results.sarif`;
 
-  const ignoreYaml = `# agore.yaml
+const ignoreYaml = `# agore.yaml
 skill:
   lint:
     ignore:
       - TRIG-001
       - CTX-003`;
+
+export default async function LintPage(props: { params: Promise<{ lang: string }> }) {
+  const { lang } = await props.params;
+  const t = lang === 'zh' ? zh : en;
+  const zhLang = lang === 'zh';
+
+  const inspectPanel = (
+    <div className="overflow-x-auto px-3 py-2">
+      <TerminalLine dark type="output" noWrap>╭─────────────────────────────────────────────╮</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│ demo-skill  skills/demo-skill  [unreleased] │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│ L1 Metadata: 21 / 120 tokens                │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│   ████░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│ L2 Body: 128 / 2500 tokens (20 / 300 lines) │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│   █░░░░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│                                             │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│ L3 Progressive Disclosure  108 tokens       │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│ SKILL.md                                    │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│ ╰──references/                              │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>│    ╰──guide.md (108 tokens)                 │</TerminalLine>
+      <TerminalLine dark type="output" noWrap>╰─────────────────────────────────────────────╯</TerminalLine>
+    </div>
+  );
+
+  const lintOutput = (
+    <div className="px-3 py-2">
+      <TerminalLine dark type="command">agore-skill lint --strict</TerminalLine>
+      <TerminalLine dark type="output" tone="success">✓ No lint issues found.</TerminalLine>
+    </div>
+  );
+
+  const codePanel = (code: string) => (
+    <pre className="overflow-x-auto px-4 py-3 font-mono text-[0.8125rem] leading-relaxed whitespace-pre text-[#C9CFD9]">
+      {code}
+    </pre>
+  );
 
   return (
     <main className="flex flex-1 flex-col">
@@ -382,231 +299,171 @@ skill:
           <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center md:pt-24">
             <HeroBadge>{t.badge}</HeroBadge>
             <h1 className="display display-hero max-w-4xl">{t.heroTitle}</h1>
-            <p className="lede text-balance">{t.heroText}</p>
+            <p className="max-w-2xl text-[18px] leading-[1.75] text-muted-foreground">{t.heroText}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              <Link href={`/${lang}/docs/reference/lint-rules`} className={brandButton}>
+                {t.primaryCta}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+              <a href="#ci" className={outlineButton}>
+                {t.secondaryCta}
+              </a>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 01 · L1/L2/L3 context model */}
+      {/* 01 · Context budget */}
       <section className="bg-background">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
           <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.modelEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.modelHeading}</h2>
+            <Eyebrow>{t.budgetEyebrow}</Eyebrow>
+            <h2 className="h2-display">{t.budgetHeading}</h2>
+            <p className="lede">{t.budgetLede}</p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             {t.layers.map((layer) => (
               <div
-                key={layer.id}
+                key={layer.tag}
                 className="brand-panel flex flex-col gap-4 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">
-                    <span className="text-brand-mint-ink dark:text-brand-mint">{layer.id}</span>
-                    <span className="mx-2 text-muted-foreground">·</span>
-                    {layer.title}
-                  </h3>
-                </div>
-                <p className="font-mono text-[13px] leading-relaxed text-muted-foreground">{layer.scope}</p>
                 <div>
-                  <div className="flex items-center justify-between gap-2 font-mono text-[13px] text-muted-foreground">
-                    <span>{layer.barLabel}</span>
-                  </div>
+                  <p className="font-mono text-[13px] font-medium tracking-[0.14em] text-brand-mint-ink uppercase dark:text-brand-mint">
+                    {layer.tag}
+                  </p>
+                  <h3 className="mt-2 font-display text-[1.25rem] font-semibold tracking-[-0.015em]">{layer.title}</h3>
+                </div>
+                <div>
                   <div
-                    className="mt-2 h-2 w-full overflow-hidden bg-muted"
+                    className="h-1.5 w-full overflow-hidden bg-muted"
                     role="img"
-                    aria-label={`${layer.id} ${layer.barLabel}`}
+                    aria-label={`${layer.tag} ${layer.barLabel}`}
                   >
                     <div className="h-full bg-brand-mint" style={{ width: `${layer.barPct}%` }} />
                   </div>
-                  <p className="mt-2 font-mono text-[13px] font-medium text-brand-mint-ink dark:text-brand-mint">
-                    {layer.budget}
-                  </p>
+                  <p className="mt-2 font-mono text-[13px] font-medium text-muted-foreground">{layer.budget}</p>
                 </div>
                 <p className="text-[15px] leading-7 text-muted-foreground">{layer.text}</p>
               </div>
             ))}
           </div>
-          <div className="brand-panel mt-4 flex flex-col gap-2 border-l-2 border-l-brand-mint p-6">
-            <p className="flex items-center gap-2 text-[15px] font-semibold">
-              <ShieldCheck className="size-4 text-brand-mint-ink dark:text-brand-mint" aria-hidden="true" />
-              {t.modelNoteTitle}
-            </p>
-            <p className="text-[15px] leading-7 text-muted-foreground">{t.modelNote}</p>
-          </div>
+          <p className="mt-4 border-l-2 border-l-brand-mint bg-brand-mint-soft/60 px-4 py-3 text-[15px] leading-relaxed text-foreground/90 dark:bg-brand-mint-soft/20">
+            {t.budgetNote}
+          </p>
         </div>
       </section>
 
-      {/* 02 · Ten rules */}
+      {/* 02 · Static checks */}
       <section className="border-y border-border bg-secondary/35">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <div className="mb-4 flex flex-col gap-3">
-            <Eyebrow>{t.rulesEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.rulesHeading}</h2>
-            <p className="lede">{t.rulesText}</p>
-          </div>
-          <div className="mb-8 flex justify-end">
+          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <Eyebrow>{t.checksEyebrow}</Eyebrow>
+              <h2 className="h2-display">{t.checksHeading}</h2>
+              <p className="lede mt-3">{t.checksLede}</p>
+            </div>
             <Link
               href={`/${lang}/docs/reference/lint-rules`}
-              className="inline-flex items-center gap-1 text-[15px] font-medium text-brand-mint-ink underline-offset-4 hover:underline dark:text-brand-mint"
+              className="inline-flex shrink-0 items-center gap-1 text-[15px] font-medium whitespace-nowrap text-brand-mint-ink underline-offset-4 hover:underline dark:text-brand-mint"
             >
-              {t.rulesLink}
+              {t.checksLink}
               <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {t.groups.map((group) => {
-              const Icon = groupIcons[group.icon];
-              return (
-                <div key={group.name} className="brand-panel flex flex-col p-6">
-                  <div className="mb-4 flex items-center gap-2 border-b border-border pb-3">
-                    <span className="flex size-8 items-center justify-center border border-[#0A6B4A]/20 bg-brand-mint-soft text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
-                      <Icon className="size-4" aria-hidden="true" />
-                    </span>
-                    <h3 className="font-mono text-[15px] font-semibold tracking-wide">{group.name}</h3>
-                  </div>
-                  <ul className="flex flex-col gap-3">
-                    {group.rules.map((rule) => (
-                      <li key={rule.id} className="flex flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[13px] font-semibold">{rule.id}</span>
-                          <span
-                            className={cn(
-                              'border px-1.5 py-0.5 font-mono text-[13px] leading-none font-medium',
-                              levelBadge[rule.level],
-                            )}
-                          >
-                            {rule.level}
-                          </span>
-                        </div>
-                        <p className="text-[15px] leading-relaxed text-muted-foreground">{rule.summary}</p>
-                        <p className="font-mono text-[13px] text-muted-foreground">
-                          --fix: {rule.fix}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {t.problems.map((problem) => (
+              <div
+                key={problem.badge}
+                className="brand-panel flex flex-col gap-3 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
+              >
+                <div className="flex justify-end">
+                  <span className="border border-border px-1.5 py-0.5 font-mono text-[13px] leading-none text-muted-foreground">
+                    {problem.badge}
+                  </span>
                 </div>
-              );
-            })}
-            <div className="brand-panel flex flex-col justify-center gap-2 border-l-2 border-l-brand-mint p-6 md:col-span-2 xl:col-span-1">
-              <p className="flex items-center gap-2 text-[15px] font-semibold">
-                <ShieldAlert className="size-4 text-brand-mint-ink dark:text-brand-mint" aria-hidden="true" />
-                {t.fixNoteTitle}
-              </p>
-              <p className="text-[15px] leading-7 text-muted-foreground">{t.fixNote}</p>
-            </div>
+                <p className="text-[15px] leading-7 text-foreground/90">{problem.text}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 03 · Real terminal & VHS demos */}
+      {/* 03 · In action: single tabbed demo window */}
       <section className="bg-background">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <div className="mb-10 flex flex-col gap-3">
-            <Eyebrow>{t.demoEyebrow}</Eyebrow>
-            <h2 className="h2-display">{t.demoHeading}</h2>
-            <p className="lede">{t.demoText}</p>
+          <div className="mb-10 flex flex-col items-center gap-3 text-center">
+            <Eyebrow>{t.actionEyebrow}</Eyebrow>
+            <h2 className="h2-display">{t.actionHeading}</h2>
+            <p className="lede mx-auto">{t.actionLede}</p>
           </div>
-          <div className="grid gap-8 lg:grid-cols-2">
-            <figure className="not-prose my-0">
-              <Terminal
-                dark
-                title="agore-skill inspect"
-                className="my-0 shadow-[0_22px_50px_-42px_rgba(17,19,24,0.55)]"
-              >
-                <TerminalLine type="output" noWrap>╭─────────────────────────────────────────────╮</TerminalLine>
-                <TerminalLine type="output" noWrap>│ demo-skill  skills/demo-skill  [unreleased] │</TerminalLine>
-                <TerminalLine type="output" noWrap>│ L1 Metadata: 21 / 120 tokens                │</TerminalLine>
-                <TerminalLine type="output" noWrap>│   ████░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
-                <TerminalLine type="output" noWrap>│ L2 Body: 128 / 2500 tokens (20 / 300 lines) │</TerminalLine>
-                <TerminalLine type="output" noWrap>│   █░░░░░░░░░░░░░░░░░░░░░░░                  │</TerminalLine>
-                <TerminalLine type="output" noWrap>│                                             │</TerminalLine>
-                <TerminalLine type="output" noWrap>│ L3 Progressive Disclosure  108 tokens       │</TerminalLine>
-                <TerminalLine type="output" noWrap>│ SKILL.md                                    │</TerminalLine>
-                <TerminalLine type="output" noWrap>│ ╰──references/                              │</TerminalLine>
-                <TerminalLine type="output" noWrap>│    ╰──guide.md (108 tokens)                 │</TerminalLine>
-                <TerminalLine type="output" noWrap>╰─────────────────────────────────────────────╯</TerminalLine>
-              </Terminal>
-              <figcaption className="mt-2 text-sm text-muted-foreground">{t.demoCaptions[0]}</figcaption>
-            </figure>
-            <figure className="not-prose my-0">
-              <Terminal
-                dark
-                title="agore-skill lint --strict"
-                className="my-0 shadow-[0_22px_50px_-42px_rgba(17,19,24,0.55)]"
-              >
-                <TerminalLine type="command">agore-skill lint --strict</TerminalLine>
-                <TerminalLine type="output" tone="success">✓ No lint issues found.</TerminalLine>
-              </Terminal>
-              <VhsDemo
-                name="workflow-lint"
-                caption={t.demoCaptions[1]}
-                alt={t.demoCaptions[1]}
-                className="mb-0 shadow-[0_22px_50px_-42px_rgba(17,19,24,0.55)]"
-              />
-            </figure>
-          </div>
+          <DarkWindow
+            className="mx-auto max-w-4xl"
+            label={zhLang ? '终端演示切换' : 'Terminal demo tabs'}
+            tabs={[
+              {
+                id: 'inspect',
+                label: 'agore-skill inspect',
+                code: 'agore-skill inspect',
+                content: inspectPanel,
+              },
+              {
+                id: 'lint',
+                label: 'agore-skill lint --strict',
+                code: 'agore-skill lint --strict',
+                content: lintOutput,
+              },
+            ]}
+          />
+          <p className="mt-3 text-center text-[15px] text-muted-foreground">{t.actionCaption}</p>
         </div>
       </section>
 
-      {/* 04 · CI & SARIF */}
-      <section className="border-t border-border bg-secondary/35">
+      {/* 04 · CI integration */}
+      <section id="ci" className="border-t border-border bg-secondary/35 scroll-mt-16">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
           <div className="mb-10 flex flex-col gap-3">
             <Eyebrow>{t.ciEyebrow}</Eyebrow>
             <h2 className="h2-display">{t.ciHeading}</h2>
-            <p className="lede">{t.ciText}</p>
+            <p className="lede">{t.ciLede}</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="brand-panel flex flex-col gap-4 p-6">
-              <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em]">
-                GitHub Actions
-              </h3>
-              <CodePanel
-                title=".github/workflows/agore-skill.yml"
-                code={`- uses: agore-dev/agore-skill@v0.4.0
-  with:
-    args: lint --strict --changed`}
-              >
-                <pre className="font-mono text-[0.8125rem] leading-relaxed text-[#C9CFD9]">
-                  <code>
-                    <span className="text-[#9BA3B0]">- uses: </span>
-                    agore-dev/agore-skill@v0.4.0
-                    {'\n'}
-                    <span className="text-[#9BA3B0]">  with:</span>
-                    {'\n'}
-                    <span className="text-[#9BA3B0]">    args: </span>
-                    lint --strict --changed
-                  </code>
-                </pre>
-              </CodePanel>
-              <CodePanel title="SARIF upload" code={sarifWorkflow}>
-                <pre className="font-mono text-[0.8125rem] leading-relaxed whitespace-pre text-[#C9CFD9]">
-                  {sarifWorkflow}
-                </pre>
-              </CodePanel>
-            </div>
-            <div className="flex flex-col gap-4">
-              <ol className="flex flex-col gap-3">
-                {t.ciSteps.map((step, index) => (
-                  <li key={step.title} className="brand-panel flex gap-4 p-5">
-                    <span className="flex size-8 shrink-0 items-center justify-center border border-[#0A6B4A]/20 bg-brand-mint-soft font-mono text-[13px] font-semibold text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <div>
-                      <h3 className="text-[15px] font-semibold">{step.title}</h3>
-                      <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <CodePanel title={t.ignoreCaption} code={ignoreYaml}>
-                <pre className="font-mono text-[0.8125rem] leading-relaxed whitespace-pre text-[#C9CFD9]">
-                  {ignoreYaml}
-                </pre>
-              </CodePanel>
-            </div>
+          <div className="grid gap-8 lg:grid-cols-2">
+            <ol className="flex flex-col gap-3">
+              {t.ciSteps.map((step, index) => (
+                <li key={step.title} className="brand-panel flex gap-4 p-5">
+                  <span className="flex size-8 shrink-0 items-center justify-center border border-[#0A6B4A]/20 bg-brand-mint-soft font-mono text-[13px] font-semibold text-brand-mint-ink dark:border-transparent dark:bg-brand-mint dark:text-[#07241A]">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className="text-[15px] font-semibold">{step.title}</h3>
+                    <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <DarkWindow
+              className="self-start"
+              label={zhLang ? 'CI 配置切换' : 'CI config tabs'}
+              tabs={[
+                {
+                  id: 'workflow',
+                  label: zhLang ? '基础门禁 (.github/workflows)' : 'Basic gate (.github/workflows)',
+                  code: ciWorkflowYaml,
+                  content: codePanel(ciWorkflowYaml),
+                },
+                {
+                  id: 'sarif',
+                  label: zhLang ? 'SARIF 逐行标注' : 'SARIF annotations',
+                  code: sarifYaml,
+                  content: codePanel(sarifYaml),
+                },
+                {
+                  id: 'ignore',
+                  label: zhLang ? '按需忽略 (agore.yaml)' : 'Ignore rules (agore.yaml)',
+                  code: ignoreYaml,
+                  content: codePanel(ignoreYaml),
+                },
+              ]}
+            />
           </div>
         </div>
       </section>
@@ -614,7 +471,6 @@ skill:
       {/* Next steps */}
       <section className="border-t border-border bg-background">
         <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
-          <Eyebrow>{t.nextEyebrow}</Eyebrow>
           <h2 className="h2-display mb-10">{t.nextTitle}</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {t.nextSteps.map((step) => (
