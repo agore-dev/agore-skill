@@ -102,7 +102,7 @@ export function LifecycleFlow({ lang }: { lang: string }) {
             </svg>
             {!reduceMotion ? (
               <motion.span
-                className="lifecycle-packet absolute -top-[3px] left-0 size-1.5 -translate-x-1/2 bg-primary shadow-[2px_2px_0_var(--brand-periwinkle)]"
+                className="lifecycle-packet absolute -top-[3px] left-0 size-1.5 -translate-x-1/2 bg-brand-mint"
                 initial={{ opacity: 0 }}
                 animate={inView ? { left: ['0%', '100%'], opacity: [0, 1, 1, 0] } : { opacity: 0 }}
                 transition={{ duration: 1.4, ease: 'linear', delay: 0.2 }}
@@ -132,13 +132,13 @@ export function LifecycleFlow({ lang }: { lang: string }) {
                   animate={inView && !reduceMotion ? { scale: [1, 1.07, 1] } : { scale: 1 }}
                   transition={{ duration: 0.42, ease: 'easeOut', delay: delayFor(index) }}
                 >
-                  <span className="flex size-11 items-center justify-center rounded-none border border-foreground/25 bg-card shadow-[3px_3px_0_var(--brand-periwinkle)] transition-[transform,border-color,color,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:border-primary group-hover:text-primary group-hover:shadow-[5px_5px_0_var(--brand-periwinkle)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 motion-reduce:group-hover:shadow-[3px_3px_0_var(--brand-periwinkle)]">
-                    <stage.Icon className="size-4.5" />
+                  <span className="flex size-11 items-center justify-center border border-border bg-card text-foreground/80 shadow-[0_1px_2px_rgba(17,19,24,0.04)] transition-[transform,border-color,color,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:border-brand-mint-ink group-hover:text-brand-mint-ink group-hover:shadow-[0_10px_24px_-16px_rgba(17,19,24,0.35)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 dark:group-hover:border-brand-mint dark:group-hover:text-brand-mint">
+                    <stage.Icon className="size-4.5" aria-hidden="true" />
                   </span>
                 </motion.span>
                 <span className="flex min-w-0 flex-col md:items-center">
-                  <span className="font-mono text-sm font-medium">{stage.name}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="font-mono text-[15px] font-medium">{stage.name}</span>
+                  <span className="text-[13px] text-muted-foreground">
                     {stage.caption[zh]}
                   </span>
                 </span>

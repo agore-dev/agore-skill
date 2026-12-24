@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Check, Copy, TerminalSquare } from 'lucide-react';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,11 @@ import { cn } from '@/lib/utils';
  * - `tone` colors output lines: success / warning / error / muted.
  * - Output wraps by default (`whitespace-pre-wrap`); pass `noWrap` for
  *   aligned ASCII panels, which then scroll horizontally.
+ * - `dark` on the window makes every line render for the fixed deep-charcoal
+ *   surface; a line-level `dark` prop overrides the inherited value.
  */
+
+const TerminalDarkContext = createContext<boolean | undefined>(undefined);
 
 export type TerminalLineTone = 'default' | 'success' | 'warning' | 'error' | 'muted';
 
@@ -42,7 +46,16 @@ const toneClasses: Record<TerminalLineTone, string> = {
   muted: 'text-fd-muted-foreground',
 };
 
-function CopyLineButton({ text }: { text: string }) {
+/* Fixed deep-charcoal (#111318) surfaces render dark tones in both themes. */
+const toneClassesDark: Record<TerminalLineTone, string> = {
+  default: 'text-[#C9CFD9]',
+  success: 'text-emerald-400',
+  warning: 'text-amber-400',
+  error: 'text-red-400',
+  muted: 'text-[#9BA3B0]',
+};
+
+function CopyLineButton({ text, dark = false }: { text: string; dark?: boolean }) {
   const [copied, setCopied] = useState(false);
   const { locale } = useI18n();
   const copyLabel = locale === 'zh' ? '复制命令' : 'Copy command';
@@ -59,7 +72,12 @@ function CopyLineButton({ text }: { text: string }) {
       <button
         type="button"
         aria-label={copyLabel}
-        className="absolute inset-y-0 end-0 my-auto hidden size-7 items-center justify-center rounded-none text-fd-muted-foreground opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-fd-foreground focus-visible:opacity-100 md:flex"
+        className={cn(
+          'absolute inset-y-0 end-0 my-auto hidden size-7 items-center justify-center rounded-none opacity-0 transition-opacity group-hover/line:opacity-100 focus-visible:opacity-100 md:flex',
+          dark
+            ? 'text-[#9BA3B0] hover:text-[#F5F5F0] focus-visible:outline-brand-mint'
+            : 'text-fd-muted-foreground hover:text-fd-foreground',
+        )}
         onClick={() => {
           void navigator.clipboard.writeText(text).then(() => setCopied(true));
         }}
@@ -77,6 +95,7 @@ export function TerminalLine({
   type = 'output',
   tone = 'default',
   noWrap = false,
+  dark,
   prompt,
   children,
   className,
@@ -86,6 +105,9 @@ export function TerminalLine({
   tone?: TerminalLineTone;
   /** Disable wrapping — used for aligned ASCII panels; the box scrolls. */
   noWrap?: boolean;
+  /** Render on a fixed deep-charcoal surface regardless of the active theme.
+   *  Omit to inherit the surrounding `Terminal` window's setting. */
+  dark?: boolean;
   /** Override the prompt glyph; empty string hides it. */
   prompt?: string;
   children: ReactNode;
@@ -94,6 +116,8 @@ export function TerminalLine({
   const isCommand = type === 'command';
   const text = toPlainText(children);
   const promptGlyph = prompt ?? (isCommand ? '$' : undefined);
+  const inheritedDark = useContext(TerminalDarkContext);
+  const isDark = dark ?? inheritedDark ?? false;
 
   return (
     <div className="group/line relative flex">
@@ -101,16 +125,24 @@ export function TerminalLine({
         className={cn(
           'min-w-0 flex-1 px-2 py-0.5 text-[0.8125rem] leading-relaxed',
           noWrap ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]',
-          isCommand ? 'font-semibold text-fd-foreground' : toneClasses[tone],
+          isCommand
+            ? isDark
+              ? 'font-semibold text-[#F5F5F0]'
+              : 'font-semibold text-fd-foreground'
+            : isDark
+              ? toneClassesDark[tone]
+              : toneClasses[tone],
           className,
         )}
       >
         {promptGlyph !== undefined && promptGlyph.length > 0 && (
-          <span className="me-2 select-none text-fd-muted-foreground">{promptGlyph}</span>
+          <span className={cn('me-2 select-none', isDark ? 'text-[#9BA3B0]' : 'text-fd-muted-foreground')}>
+            {promptGlyph}
+          </span>
         )}
         {children}
       </pre>
-      {isCommand && text.length > 0 && <CopyLineButton text={text} />}
+      {isCommand && text.length > 0 && <CopyLineButton text={text} dark={isDark} />}
     </div>
   );
 }
@@ -118,6 +150,7 @@ export function TerminalLine({
 export function Terminal({
   title,
   tone = 'default',
+  dark = false,
   className,
   children,
 }: {
@@ -125,22 +158,39 @@ export function Terminal({
   title?: string;
   className?: string;
   tone?: TerminalLineTone;
+  /** Render as a fixed deep-charcoal (#111318) window in both themes. */
+  dark?: boolean;
   children: ReactNode;
 }) {
   return (
-    <figure
-      className={cn('not-prose my-6 overflow-hidden rounded-lg border bg-fd-muted/30', className)}
-      data-terminal=""
-      aria-label={title}
-    >
-      <figcaption className="flex items-center gap-2 border-b bg-fd-muted/60 px-3 py-2">
+    <TerminalDarkContext.Provider value={dark}>
+      <figure
+        className={cn(
+          'not-prose my-6 overflow-hidden rounded-lg border',
+          dark ? 'border-[#2A2F3B] bg-[#111318]' : 'bg-fd-muted/30',
+          className,
+        )}
+        data-terminal=""
+        aria-label={title}
+      >
+      <figcaption
+        className={cn(
+          'flex items-center gap-2 border-b px-3 py-2',
+          dark ? 'border-[#2A2F3B] bg-[#181B22]' : 'bg-fd-muted/60',
+        )}
+      >
         <span className="flex gap-1.5" aria-hidden>
           <span className="size-2.5 rounded-full bg-red-400/90 dark:bg-red-500/70" />
           <span className="size-2.5 rounded-full bg-amber-400/90 dark:bg-amber-500/70" />
           <span className="size-2.5 rounded-full bg-emerald-400/90 dark:bg-emerald-500/70" />
         </span>
         {title !== undefined && (
-          <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-mono text-fd-muted-foreground">
+          <span
+            className={cn(
+              'flex min-w-0 items-center gap-1.5 truncate text-[13px] font-mono',
+              dark ? 'text-[#9BA3B0]' : 'text-fd-muted-foreground',
+            )}
+          >
             <TerminalSquare className="size-3.5 shrink-0" />
             <span className="truncate">{title}</span>
           </span>
@@ -154,6 +204,7 @@ export function Terminal({
       >
         {children}
       </div>
-    </figure>
+      </figure>
+    </TerminalDarkContext.Provider>
   );
 }

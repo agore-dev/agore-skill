@@ -37,7 +37,7 @@ export function AgoreLanguageSelect({ className, variant = 'ghost', children, ..
         aria-label={chooseLanguage}
         className="agore-popover flex flex-col gap-0.5 p-1"
       >
-        <p className="p-2 font-sans text-xs font-medium text-muted-foreground" aria-hidden="true">
+        <p className="p-2 font-sans text-[13px] font-medium text-muted-foreground" aria-hidden="true">
           {chooseLanguage}
         </p>
         {locales.map((item) => {
@@ -50,7 +50,7 @@ export function AgoreLanguageSelect({ className, variant = 'ghost', children, ..
               hrefLang={item.locale}
               aria-current={active ? 'true' : undefined}
               className={cn(
-                'rounded-none border px-2 py-1.5 text-start text-sm transition-colors',
+                'rounded-none border px-2 py-1.5 text-start text-[15px] transition-colors',
                 active
                   ? 'border-primary bg-brand-mint-soft font-medium text-brand-mint-ink dark:bg-primary dark:text-primary-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground',

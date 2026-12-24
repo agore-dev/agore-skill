@@ -4,8 +4,10 @@
 
 ## 从这里开始
 
-- [快速开始](https://skill.agore.dev/zh/docs/quickstart.md)：安装 CLI，五分钟内跑通 `init` 到快照发布。
-- [文档总览](https://skill.agore.dev/zh/docs.md)：核心指南、命令与配置参考、设计原理与参与贡献。
+- [快速开始](https://skill.agore.dev/zh/quickstart.md)：安装 CLI，五分钟内跑通 `init` 到快照发布。
+- [Lint](https://skill.agore.dev/zh/lint.md)：上下文预算、十条确定性规则与 GitHub SARIF 集成。
+- [Release](https://skill.agore.dev/zh/release.md)：独立 Git Tag 驱动的可复现发布。
+- [文档总览](https://skill.agore.dev/zh/docs.md)：五篇技术参考文档。
 - [CLI 命令参考](https://skill.agore.dev/zh/docs/reference/cli.md)：全部五个命令、参数选项与退出码。
 - [English](https://skill.agore.dev/en.md)
 

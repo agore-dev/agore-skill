@@ -30,21 +30,23 @@ export function CopyCommand({
   return (
     <div
       className={cn(
-        'group flex items-center justify-between gap-3 rounded-none border px-4 py-3 font-mono text-sm',
-        dark ? 'border-brand-mint bg-white/[0.045] shadow-[5px_5px_0_var(--brand-periwinkle)] [--ring:var(--brand-mint)]' : 'bg-muted/40',
+        'group flex items-center justify-between gap-3 rounded-none border px-4 py-3.5 font-mono text-[15px]',
+        dark
+          ? 'border-[#2A2F3B] bg-[#111318] text-[#F5F5F0] shadow-[0_22px_50px_-42px_rgba(17,19,24,0.65)] [--ring:var(--brand-mint)]'
+          : 'bg-muted/40',
         className,
       )}
     >
       <code
         className={cn(
           'min-w-0 flex-1 overflow-hidden [overflow-wrap:anywhere] whitespace-normal',
-          dark ? 'text-white/90' : 'text-foreground/90',
+          dark ? 'text-[#F5F5F0]/90' : 'text-foreground/90',
         )}
       >
         <span
           className={cn(
-            'mr-2 select-none',
-            dark ? 'text-white/60' : 'text-muted-foreground',
+            'mr-2.5 select-none',
+            dark ? 'text-[#9BA3B0]' : 'text-muted-foreground',
           )}
         >
           $
@@ -58,7 +60,7 @@ export function CopyCommand({
         className={cn(
           'shrink-0 rounded-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:ring-0 motion-reduce:transition-none',
           dark
-            ? 'text-white/60 hover:text-white focus-visible:outline-brand-mint'
+            ? 'text-[#9BA3B0] hover:bg-white/[0.06] hover:text-[#F5F5F0] focus-visible:outline-brand-mint'
             : 'text-muted-foreground hover:text-foreground focus-visible:outline-ring',
         )}
         onClick={() => {

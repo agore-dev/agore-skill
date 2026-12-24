@@ -1,68 +1,58 @@
 ---
 title: Overview
-description: agore-skill is the production-side CLI for Agent Skills — initialize, scaffold, inspect, lint, auto-fix, and release with independent git tags.
+description: Agore Skill docs and reference overview — three feature pages (Lint, Release, Quickstart) plus five technical references.
 ---
 
-`agore-skill` is the **production-side lifecycle CLI** for Agent Skills. It helps you author, check, bundle, and ship skills like software, while staying strictly orthogonal to consumption tools such as `npx skills add` (skills.sh).
+New to Agore Skill? Start with the three feature guides above. Come here whenever you need exact CLI flags, config fields, lint rules, or output schemas.
 
-## Two invariants
-
-1. **Git tags are the single source of truth for versions**: Every skill is versioned by an independent `<skill>/vX.Y.Z` tag (single-skill repos also accept plain `vX.Y.Z`). `release` never modifies `SKILL.md` and never creates bump commits; `lint --fix` is a first-class atomic SDLC auto-fix tool for safe frontmatter and script-permission repairs.
-2. **What you inspect is what you publish, offline and deterministic**: `inspect`, `lint`, and `release` share the exact same file funnel (hidden paths, `dist/`, `agore.yaml`, `.gitignore` matches, and `skill.exclude`). Offline token estimation, deterministic ordering, and pinned archive timestamps guarantee that the same source produces identical check results and byte-identical artifacts on any machine.
-
-## Five commands at a glance
-
-| Command | What it does |
-| --- | --- |
-| `agore-skill init` | Write `agore.yaml`, `.gitignore`, and the `.github/workflows/agore-skill.yml` CI workflow |
-| `agore-skill create [name]` | Scaffold a new skill from an embedded template (`minimal`, `progressive`, `scripted`) |
-| `agore-skill inspect [target...]` | Quantify L1 / L2 / L3 context costs and locate dead references and orphan files |
-| `agore-skill lint [target...]` | Run ten deterministic rules with `--strict`, `--fix`, `--json`, and `--sarif` |
-| `agore-skill release` | Gate on lint, build `zip` / `tar.gz` / checksums / changelog, and publish to GitHub or ClawHub |
-
-<Mermaid
-  ariaLabel="The five core commands of agore-skill and their lifecycle"
-  chart={`
-flowchart LR
-    I["init: writes agore.yaml and CI"] --> C["create: scaffold a skill"]
-    C --> INS["inspect: context budget stats"]
-    C --> L["lint: ten deterministic rules"]
-    INS --> REL["release: tag + lint gate + bundle + publish"]
-    L --> REL
-`}
-/>
-
-## Next steps
+## Feature pages
 
 <Cards>
   <Card
-    title="Quickstart"
-    description="Install the CLI and take an empty directory to a snapshot release in five minutes."
-    href="./quickstart.mdx"
+    title="Lint"
+    description="The L1/L2/L3 context budgets, ten deterministic rules, the --fix boundary and GitHub SARIF integration."
+    href="/en/lint"
   />
   <Card
+    title="Release"
+    description="Two core invariants, snapshot vs real releases, the four-step pipeline and safety guardrails."
+    href="/en/release"
+  />
+  <Card
+    title="Quickstart"
+    description="Install the CLI, start from scratch or adopt an existing repo, and reach a snapshot release in five minutes."
+    href="/en/quickstart"
+  />
+</Cards>
+
+## Technical reference
+
+<Cards>
+  <Card
     title="CLI Reference"
-    description="All five commands, flags, defaults, and exit codes."
+    description="Full flags, defaults and exit codes for init, create, inspect, lint and release."
     href="./reference/cli.mdx"
   />
   <Card
-    title="Checks & CI gates"
-    description="Read the L1/L2/L3 panels, wire up PR gates, and connect GitHub code scanning via SARIF."
-    href="./guides/lint-and-budgets.mdx"
-  />
-  <Card
-    title="Bundle & release"
-    description="Package reproducible archives with independent git tags and publish to GitHub Releases or ClawHub."
-    href="./guides/release.mdx"
-  />
-  <Card
     title="agore.yaml Reference"
-    description="Every config field, type, default value, and loader tolerance rule."
+    description="Every config field, its type, default value and loader tolerance rules."
     href="./reference/config.mdx"
   />
   <Card
-    title="Contributing"
-    description="Set up the local dev environment, run coverage and E2E tests, or extend the CLI and lint rules."
-    href="./contributing/dev-setup.mdx"
+    title="Lint Rules"
+    description="Severity, precise triggers, message templates and auto-fix boundaries for all ten rules."
+    href="./reference/lint-rules.mdx"
+  />
+  <Card
+    title="JSON & SARIF Schemas"
+    description="Field definitions and examples for inspect --json and lint --sarif output."
+    href="./reference/json-schemas.mdx"
+  />
+  <Card
+    title="Release Format"
+    description="Tag syntax, the file funnel, archive layout and changelog conventions."
+    href="./reference/release-format.mdx"
   />
 </Cards>
+
+To develop, extend the CLI or maintain releases, read [CONTRIBUTING.md](https://github.com/agore-dev/agore-skill/blob/main/CONTRIBUTING.md) and the developer docs under `docs/dev/` in the repository.

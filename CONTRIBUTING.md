@@ -1,6 +1,11 @@
 # Contributing to agore-skill
 
-Thanks for your interest in contributing. This document covers the local setup, the quality gates a pull request must pass, and the conventions the project uses. The deeper context lives in the [contributing docs](docs/content/docs/en/contributing/dev-setup.mdx) ([中文](docs/content/docs/zh/contributing/dev-setup.mdx)).
+Thanks for your interest in contributing. This document covers the local setup, the quality gates a pull request must pass, and the conventions the project uses. The deeper engineering context lives in the developer docs under [`docs/dev/`](docs/dev/):
+
+- [Architecture](docs/dev/architecture.md) — repository structure, the ten internal packages, `App` dependency injection, and the deterministic offline-first design.
+- [Dev setup](docs/dev/dev-setup.md) — the pinned mise toolchain, test layers, the 90% coverage gate, and running CI locally with `act`.
+- [Extending commands & rules](docs/dev/extending.md) — how to add a Cobra command or a lint rule with a safe auto-fix.
+- [Maintenance & releases](docs/dev/maintainers.md) — the mise task catalog, CI workflows, docs site & VHS demo upkeep, dual-track releases, and the OpenSSF security baseline.
 
 By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -53,7 +58,7 @@ mise run build
 mise run docs:vhs       # requires ttyd and ffmpeg on PATH
 ```
 
-Conventions for new or edited pages: one page, one Diátaxis type; the audience decides the section; cross-page links use relative file paths; `zh/` mirrors `en/` paths exactly. See [docs site & VHS demo upkeep](docs/content/docs/en/contributing/maintainers.mdx#docs-site--vhs-demos) ([中文](docs/content/docs/zh/contributing/maintainers.mdx)) for maintaining pages and re-recording terminal demos.
+Conventions for new or edited pages: one page, one Diátaxis type; the audience decides the section; cross-page links use relative file paths; `zh/` mirrors `en/` paths exactly. See [docs site & VHS demo upkeep](docs/dev/maintainers.md#docs-site--vhs-demos) for maintaining pages and re-recording terminal demos.
 
 ## Local CI and release dry-run with act
 

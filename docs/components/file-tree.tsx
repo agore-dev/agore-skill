@@ -48,7 +48,7 @@ function iconForName(name: string) {
 
 function Note({ children }: { children: ReactNode }) {
   return (
-    <span className="ms-1 inline-flex shrink-0 items-center rounded-md bg-fd-muted px-1.5 py-0.5 text-[11px] leading-none text-fd-muted-foreground">
+    <span className="ms-1 inline-flex shrink-0 items-center rounded-md bg-fd-muted px-1.5 py-0.5 text-[13px] leading-none text-fd-muted-foreground">
       {children}
     </span>
   );

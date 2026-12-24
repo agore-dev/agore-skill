@@ -1,68 +1,58 @@
 ---
 title: 概览
-description: agore-skill 是 Agent Skill 的生产端命令行工具，覆盖初始化、脚手架生成、上下文检查、Lint 门禁、自动修复与基于独立 Git Tag 的打包发布。
+description: agore-skill 文档与参考总览：三个功能单页（Lint、Release、快速开始）加五篇技术参考。
 ---
 
-`agore-skill` 是面向 Agent Skill 生产阶段的命令行工具（CLI），帮你像管理软件一样开发、检查并发布 Skill。它只负责生产端工作流，与消费端的安装工具（例如 `npx skills add`）严格正交。
+想快速了解用法，推荐先看上面三个功能页；写配置、查命令行参数或核对规则细节时，直接翻下面的五份技术参考。
 
-## 两条核心不变式
-
-1. **版本只存在于独立 Git Tag**：每个 Skill 使用 `<skill>/vX.Y.Z` 格式的 Git Tag 管理版本（单 Skill 仓库也兼容 `vX.Y.Z`）。`release` 绝不修改 `SKILL.md`，也不产生版本提交。`lint --fix` 是一等公民的原子 SDLC 自动修复工具，用于安全修复 frontmatter 与脚本权限问题。
-2. **检查即发布，离线确定性**：`inspect`、`lint` 与 `release` 共用同一套文件过滤管道（自动跳过隐藏路径、`dist/`、`agore.yaml`、`.gitignore` 匹配项和 `skill.exclude`）。离线 Token 估算、确定性排序与固定归档时间戳保证了同一份源码在任何机器上都能得出一致的检查结果与字节级一致的产物。
-
-## 5 个命令速览
-
-| 命令 | 用途 |
-| --- | --- |
-| `agore-skill init` | 生成 `agore.yaml`、`.gitignore` 以及 `.github/workflows/agore-skill.yml` CI 工作流 |
-| `agore-skill create [name]` | 基于内置模板（`minimal` / `progressive` / `scripted`）生成 Skill 目录 |
-| `agore-skill inspect [target...]` | 量化 L1 / L2 / L3 上下文开销，定位失效引用与孤立文件 |
-| `agore-skill lint [target...]` | 运行 10 条确定性静态规则，支持 `--strict`、`--fix`、`--json` 与 `--sarif` |
-| `agore-skill release` | 运行 Lint 门禁、生成 `zip` / `tar.gz` / 校验和 / Changelog，并发布到 GitHub 或 ClawHub |
-
-<Mermaid
-  ariaLabel="agore-skill 的五个核心命令与生命周期"
-  chart={`
-flowchart LR
-    I["init：写入 agore.yaml 与 CI"] --> C["create：生成 Skill 骨架"]
-    C --> INS["inspect：统计上下文预算"]
-    C --> L["lint：10 条静态规则检查"]
-    INS --> REL["release：Tag + Lint 门禁 + 打包发布"]
-    L --> REL
-`}
-/>
-
-## 下一步
+## 功能单页
 
 <Cards>
   <Card
-    title="快速开始"
-    description="安装 CLI，5 分钟内从空目录走到快照发布。"
-    href="./quickstart.mdx"
+    title="Lint"
+    description="L1/L2/L3 上下文预算、十条确定性规则、--fix 边界与 GitHub SARIF 集成。"
+    href="/zh/lint"
   />
   <Card
+    title="Release"
+    description="两条核心不变式、快照与正式两种模式、四步发布流水线与安全中止护栏。"
+    href="/zh/release"
+  />
+  <Card
+    title="快速开始"
+    description="安装 CLI，从零新建或接入已有仓库，五分钟跑通检查与快照发布。"
+    href="/zh/quickstart"
+  />
+</Cards>
+
+## 技术参考
+
+<Cards>
+  <Card
     title="CLI 命令参考"
-    description="查阅全部 5 个命令的完整参数、默认值与退出码。"
+    description="init、create、inspect、lint、release 五个命令的完整参数、默认值与退出码。"
     href="./reference/cli.mdx"
   />
   <Card
-    title="上下文预算、Lint 与 CI 门禁"
-    description="读懂 L1/L2/L3 面板，接入 PR 门禁与 GitHub SARIF 代码扫描。"
-    href="./guides/lint-and-budgets.mdx"
-  />
-  <Card
-    title="打包与发布"
-    description="用独立 Git Tag 打包归档，并发布到 GitHub Releases 或 ClawHub。"
-    href="./guides/release.mdx"
-  />
-  <Card
     title="agore.yaml 配置参考"
-    description="查看每个配置字段的类型、默认值与容错规则。"
+    description="每个配置字段的类型、默认值与容错规则。"
     href="./reference/config.mdx"
   />
   <Card
-    title="参与贡献"
-    description="搭建本地开发环境、运行覆盖率与 E2E 测试，或扩展 CLI 与 Lint 规则。"
-    href="./contributing/dev-setup.mdx"
+    title="Lint 规则"
+    description="十条规则的严重级别、精确触发条件、报错模板与自动修复边界。"
+    href="./reference/lint-rules.mdx"
+  />
+  <Card
+    title="JSON 与 SARIF 输出格式"
+    description="inspect --json 与 lint --sarif 的字段定义和结构示例。"
+    href="./reference/json-schemas.mdx"
+  />
+  <Card
+    title="发布产物格式"
+    description="Tag 语法、文件过滤管道、归档结构与 Changelog 规范。"
+    href="./reference/release-format.mdx"
   />
 </Cards>
+
+参与开发、扩展 CLI 或维护发版流程，请阅读 GitHub 仓库中的 [CONTRIBUTING.md](https://github.com/agore-dev/agore-skill/blob/main/CONTRIBUTING.md) 与 `docs/dev/` 下的开发文档。

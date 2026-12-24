@@ -14,9 +14,10 @@ export function HomeHeader({ lang }: { lang: string }) {
   const pathname = usePathname() ?? '';
   const zh = lang === 'zh';
   const navItems = [
-    { label: zh ? '快速开始' : 'Quickstart', href: `/${lang}/docs/quickstart` },
-    { label: zh ? '文档' : 'Docs', href: `/${lang}/docs` },
-    { label: zh ? 'CLI 参考' : 'CLI Reference', href: `/${lang}/docs/reference/cli` },
+    { label: 'Lint', href: `/${lang}/lint` },
+    { label: 'Release', href: `/${lang}/release` },
+    { label: zh ? '快速开始' : 'Quickstart', href: `/${lang}/quickstart` },
+    { label: zh ? '参考' : 'Reference', href: `/${lang}/docs` },
   ].map((item) => ({ ...item, active: pathname === item.href || pathname.startsWith(`${item.href}/`) }));
   return (
     <AgoreHeader homeHref={`/${lang}`} product={{ label: 'SKILL', className: 'text-primary' }}

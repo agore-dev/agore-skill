@@ -93,17 +93,17 @@ function ecosystemItems(locale: string) {
   const hubUrl = `https://agore.dev/${locale}`;
   const projects = [
     {
-      text: 'agore.dev',
+      text: 'Agore',
       url: hubUrl,
       description: zh ? 'Agore 官网与博客' : 'Agore home and blog',
     },
     {
-      text: 'agore-skill',
+      text: 'Agore Skill',
       url: `https://skill.agore.dev/${locale}`,
       description: zh ? 'Agent Skill 命令行工具' : 'Agent Skill lifecycle CLI',
     },
     {
-      text: 'agore-eval',
+      text: 'Agore Eval',
       url: `https://eval.agore.dev/${locale}`,
       description: zh ? '无侵入 Agent 评测框架' : 'Non-intrusive agent evaluation',
     },
@@ -135,19 +135,24 @@ export function baseOptions(locale: string): BaseLayoutProps {
     },
     links: [
       {
-        text: locale === 'zh' ? '快速开始' : 'Quickstart',
-        url: `/${locale}/docs/quickstart`,
-        active: 'nested-url',
-      },
-      {
-        text: locale === 'zh' ? '文档' : 'Docs',
-        url: `/${locale}/docs`,
+        text: 'Lint',
+        url: `/${locale}/lint`,
         active: 'url',
       },
       {
-        text: locale === 'zh' ? 'CLI 参考' : 'CLI Reference',
-        url: `/${locale}/docs/reference/cli`,
-        active: 'nested-url',
+        text: 'Release',
+        url: `/${locale}/release`,
+        active: 'url',
+      },
+      {
+        text: locale === 'zh' ? '快速开始' : 'Quickstart',
+        url: `/${locale}/quickstart`,
+        active: 'url',
+      },
+      {
+        text: locale === 'zh' ? '参考' : 'Reference',
+        url: `/${locale}/docs`,
+        active: 'url',
       },
       {
         type: 'menu',

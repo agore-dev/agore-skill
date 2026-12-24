@@ -2,9 +2,10 @@
  * Postbuild step for the static export:
  * 1. publish landing-page Markdown twins from content/site-pages/;
  * 2. copy out/llms.mdx/<lang>/** to out/<lang>/** so {page-url}.md resolves;
- * 3. fail (or warn) on Git LFS pointer files and on _redirects shadowing assets.
+ * 3. publish feature-page twins (site-pages/<lang>-<page>.md -> out/<lang>/<page>.md);
+ * 4. fail (or warn) on Git LFS pointer files and on _redirects shadowing assets.
  */
-import { cp, open, readdir, readFile, stat } from 'node:fs/promises';
+import { cp, open, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -21,6 +22,15 @@ for (const lang of ['en', 'zh']) {
     recursive: true,
     force: true,
   });
+}
+
+// Feature pages are TSX routes outside the MDX source tree; their Markdown
+// twins follow the {page-url}.md contract through <lang>-<page>.md files.
+for (const file of await readdir(sitePagesDir)) {
+  const match = /^(en|zh)-([a-z-]+)\.md$/.exec(file);
+  if (!match) continue;
+  const [, lang, page] = match;
+  await cp(path.join(sitePagesDir, file), path.join(outDir, lang, `${page}.md`), { force: true });
 }
 
 async function walk(dir) {

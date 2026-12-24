@@ -40,9 +40,9 @@ function RecordingToggle({
       onClick={onToggle}
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-none border px-2.5 py-1 text-[11px] font-medium transition-colors motion-reduce:transition-none',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-none border px-2.5 py-1 text-[13px] font-medium transition-colors motion-reduce:transition-none',
         dark
-          ? 'border-brand-mint/70 bg-[#0a0f17]/95 text-white hover:border-brand-mint hover:bg-[#0a0f17] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-mint'
+          ? 'border-white/15 bg-[#111318]/95 text-[#F5F5F0] hover:border-brand-mint/60 hover:bg-[#111318] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-mint'
           : 'border-foreground/25 bg-card text-foreground/80 hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
     >
@@ -103,7 +103,7 @@ export function VhsDemo({
     <figure className={cn('not-prose my-6', fill && 'relative flex h-full flex-col', className)}>
       <div
         className={cn(
-          'relative overflow-hidden rounded-none border border-foreground/25 bg-[#1e1e2e] [--ring:var(--brand-mint)]',
+          'relative overflow-hidden border border-[#2A2F3B] bg-[#111318] [--ring:var(--brand-mint)]',
           fill && 'flex min-h-0 flex-1 items-center justify-center',
         )}
       >
