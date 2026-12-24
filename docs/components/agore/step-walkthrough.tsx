@@ -21,14 +21,17 @@ export interface WalkthroughStep {
 export function StepWalkthrough({
   steps,
   label,
+  defaultStep = 0,
   className,
 }: {
   steps: WalkthroughStep[];
   /** Accessible name for the step list. */
   label?: string;
+  /** Initially highlighted step (0-based). Defaults to the first step. */
+  defaultStep?: number;
   className?: string;
 }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(defaultStep);
   const current = steps[active];
 
   return (
@@ -72,7 +75,9 @@ export function StepWalkthrough({
           );
         })}
       </ol>
-      <div className="min-w-0 self-start lg:sticky lg:top-20">{current ? current.preview : null}</div>
+      <div className="min-h-[19rem] min-w-0 self-start lg:sticky lg:top-20">
+        {current ? current.preview : null}
+      </div>
     </div>
   );
 }

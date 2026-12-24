@@ -41,7 +41,13 @@ type Copy = {
 
 const zh: Copy = {
   badge: 'QUICKSTART',
-  heroTitle: '五分钟，从第一条命令到打好第一个包。',
+  heroTitle: (
+    <>
+      五分钟，从第一条命令
+      <br className="hidden md:block" />
+      到打好第一个包。
+    </>
+  ),
   heroText:
     '单个静态二进制，装好就能离线运行。不管你打算新建一个 Skill 仓库，还是接管团队现有的 Monorepo，都可以直接上手。',
   installEyebrow: '第 1 步 · 安装',
@@ -98,7 +104,7 @@ const zh: Copy = {
   evalTitle: '给写好的 Skill 做效果评测 → Agore Eval',
   evalText:
     '想验证修改 Skill 之后，Agent 的任务成功率有没有真正提升？把写好的 Skill 交给同系列的 Agore Eval 做无侵入黑盒对比。',
-  evalCta: '前往 Agore Eval ↗',
+  evalCta: '前往 Agore Eval',
   evalHref: 'https://eval.agore.dev/zh',
   nextCards: [
     { title: '深入 Lint 与 CI 门禁', href: '/lint' },
@@ -166,7 +172,7 @@ const en: Copy = {
   evalTitle: 'Evaluate your Skills with Agore Eval →',
   evalText:
     'Wondering whether your edit actually improved task success rates? Hand the Skill to Agore Eval, the sibling CLI that runs non-intrusive black-box comparisons.',
-  evalCta: 'Visit Agore Eval ↗',
+  evalCta: 'Visit Agore Eval',
   evalHref: 'https://eval.agore.dev/en',
   nextCards: [
     { title: 'Dig into Lint & CI gates', href: '/lint' },
@@ -258,6 +264,9 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
           <div className="px-3 py-2">
             <TerminalLine dark type="command">
               {step.command}
+            </TerminalLine>
+            <TerminalLine dark type="output" tone="muted">
+              Initialized empty Git repository in /path/to/demo-repo/.git/
             </TerminalLine>
           </div>
         </div>
@@ -351,6 +360,7 @@ export default async function QuickstartPage(props: { params: Promise<{ lang: st
               <StepWalkthrough
                 steps={walkthroughSteps}
                 label={zhLang ? '快速开始步骤' : 'Quickstart steps'}
+                defaultStep={3}
               />
             </Tab>
 

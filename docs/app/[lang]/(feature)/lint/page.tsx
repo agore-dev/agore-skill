@@ -28,7 +28,7 @@ type Copy = {
   checksHeading: string;
   checksLede: string;
   checksLink: string;
-  problems: { badge: string; text: string }[];
+  problems: { badge: string; title: string; text: string }[];
   actionEyebrow: string;
   actionHeading: string;
   actionLede: string;
@@ -85,11 +85,11 @@ const zh: Copy = {
     'agore-skill lint 全部在本地离线运行，每次检查结果完全一致；对命名规范、脚本权限这类确定性小错，加个 --fix 就能安全自动修好。',
   checksLink: '查看 10 条规则与报错详情',
   problems: [
-    { badge: 'SPEC-001–003', text: '确保 SKILL.md 存在、frontmatter 字段拼写正确，并且名称与所在目录完全对得上。' },
-    { badge: 'LAYOUT-001', text: '避免把文件藏进过深的嵌套目录里，保证下游工具开箱就能发现完整结构。' },
-    { badge: 'TRIG-001', text: '提醒你把“什么时候该调用这个 Skill”说清楚，避免描述太短导致 Agent 从不触发。' },
-    { badge: 'CTX-001–003', text: '发现超预算的长文、指向不存在文件的断链，以及没人引用的孤立脚本或文档。' },
-    { badge: 'SEC-001–002', text: '拦住误提交的密钥和本机绝对路径，顺手检查可执行脚本是否带齐 shebang 与执行权限。' },
+    { badge: 'SPEC-001–003', title: '元数据与格式', text: '确保 SKILL.md 存在、frontmatter 字段拼写正确，并且名称与所在目录完全对得上。' },
+    { badge: 'LAYOUT-001', title: '目录层级', text: '避免把文件藏进过深的嵌套目录里，保证下游工具开箱就能发现完整结构。' },
+    { badge: 'TRIG-001', title: '触发词清晰度', text: '提醒你把“什么时候该调用这个 Skill”说清楚，避免描述太短导致 Agent 从不触发。' },
+    { badge: 'CTX-001–003', title: '上下文体积与悬空引用', text: '发现超预算的长文、指向不存在文件的断链，以及没人引用的孤立脚本或文档。' },
+    { badge: 'SEC-001–002', title: '敏感信息与脚本安全', text: '拦住误提交的密钥和本机绝对路径，顺手检查可执行脚本是否带齐 shebang 与执行权限。' },
   ],
   actionEyebrow: '实景预览',
   actionHeading: '本地一眼看清开销与问题。',
@@ -155,11 +155,11 @@ const en: Copy = {
     'agore-skill lint runs completely offline with repeatable results. Safe mechanical fixes—like frontmatter key typos and script permissions—can be applied automatically with --fix.',
   checksLink: 'See all 10 rules and their messages',
   problems: [
-    { badge: 'SPEC-001–003', text: 'Ensures SKILL.md exists, frontmatter fields are valid, and the Skill name matches its directory.' },
-    { badge: 'LAYOUT-001', text: 'Prevents overly deep folder nesting so downstream agents and installers discover files reliably.' },
-    { badge: 'TRIG-001', text: 'Flags descriptions that are too brief or lack clear trigger cues, so agents actually know when to invoke your Skill.' },
-    { badge: 'CTX-001–003', text: 'Catches oversized prompts, broken links to references/, and orphaned files nobody points to.' },
-    { badge: 'SEC-001–002', text: 'Blocks accidental secrets or hardcoded local paths, and checks that scripts carry a shebang and executable bit.' },
+    { badge: 'SPEC-001–003', title: 'Metadata & formatting', text: 'Ensures SKILL.md exists, frontmatter fields are valid, and the Skill name matches its directory.' },
+    { badge: 'LAYOUT-001', title: 'Directory layout', text: 'Prevents overly deep folder nesting so downstream agents and installers discover files reliably.' },
+    { badge: 'TRIG-001', title: 'Trigger clarity', text: 'Flags descriptions that are too brief or lack clear trigger cues, so agents actually know when to invoke your Skill.' },
+    { badge: 'CTX-001–003', title: 'Context size & dangling references', text: 'Catches oversized prompts, broken links to references/, and orphaned files nobody points to.' },
+    { badge: 'SEC-001–002', title: 'Secrets & script safety', text: 'Blocks accidental secrets or hardcoded local paths, and checks that scripts carry a shebang and executable bit.' },
   ],
   actionEyebrow: 'IN ACTION',
   actionHeading: 'See context cost and diagnostics at a glance.',
@@ -376,8 +376,9 @@ export default async function LintPage(props: { params: Promise<{ lang: string }
                 key={problem.badge}
                 className="brand-panel flex flex-col gap-3 p-6 transition-[transform,border-color] duration-200 motion-reduce:transition-none hover:-translate-y-1 hover:border-foreground/25 motion-reduce:hover:translate-y-0"
               >
-                <div className="flex justify-end">
-                  <span className="border border-border px-1.5 py-0.5 font-mono text-[13px] leading-none text-muted-foreground">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-[15px] font-semibold">{problem.title}</h3>
+                  <span className="shrink-0 border border-border px-1.5 py-0.5 font-mono text-[13px] leading-none text-muted-foreground">
                     {problem.badge}
                   </span>
                 </div>

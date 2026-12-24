@@ -37,8 +37,8 @@ const zh: Copy = {
   heroTitle: (
     <>
       像发版软件一样打 Tag，
-      <br />
-      你的 SKILL.md 一行不用改。
+      <br className="hidden md:block" />
+      SKILL.md 一行不用改。
     </>
   ),
   heroText:
@@ -253,7 +253,7 @@ export default async function ReleasePage(props: { params: Promise<{ lang: strin
           <div className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_92%)]" aria-hidden="true" />
           <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center md:pt-24">
             <HeroBadge>{t.badge}</HeroBadge>
-            <h1 className="display display-hero max-w-4xl">{t.heroTitle}</h1>
+            <h1 className="display display-hero max-w-5xl">{t.heroTitle}</h1>
             <p className="max-w-2xl text-[18px] leading-[1.75] text-muted-foreground">{t.heroText}</p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
               <a href="#workflow" className={brandButton}>
