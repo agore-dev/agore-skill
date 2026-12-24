@@ -135,19 +135,24 @@ export function baseOptions(locale: string): BaseLayoutProps {
     },
     links: [
       {
+        text: 'Lint',
+        url: `/${locale}/lint`,
+        active: 'url',
+      },
+      {
+        text: 'Release',
+        url: `/${locale}/release`,
+        active: 'url',
+      },
+      {
         text: locale === 'zh' ? '快速开始' : 'Quickstart',
-        url: `/${locale}/docs/quickstart`,
-        active: 'nested-url',
+        url: `/${locale}/quickstart`,
+        active: 'url',
       },
       {
         text: locale === 'zh' ? '文档' : 'Docs',
         url: `/${locale}/docs`,
         active: 'url',
-      },
-      {
-        text: locale === 'zh' ? 'CLI 参考' : 'CLI Reference',
-        url: `/${locale}/docs/reference/cli`,
-        active: 'nested-url',
       },
       {
         type: 'menu',

@@ -1,7 +1,6 @@
----
-title: Extending commands & rules
-description: Add a Cobra command following the App dependency-injection pattern, or implement deterministic lint rules with safe auto-fixes in internal/lint.
----
+# Extending commands & rules
+
+Add a Cobra command following the App dependency-injection pattern, or implement deterministic lint rules with safe auto-fixes in `internal/lint`.
 
 `agore-skill` keeps a deliberately tight surface of five core commands and ten lint rules. Adding either is a product decision first; once agreed, follow these implementation steps.
 
@@ -59,8 +58,8 @@ mise run cover
 
 ### 5. Sync the docs
 
-- Add the trigger logic, template, and auto-fix boundary to [Lint rules](../reference/lint-rules.mdx) (both Chinese and English);
-- Add the corresponding fix advice to [Checks & CI gates](../guides/lint-and-budgets.mdx);
+- Add the trigger logic, template, and auto-fix boundary to the Lint rules reference on the website (<https://skill.agore.dev/en/docs/reference/lint-rules>, both Chinese and English);
+- Add the corresponding fix advice to the Lint feature page (<https://skill.agore.dev/en/lint>);
 - Finish with `mise run check` to confirm everything is green.
 
 ---
@@ -85,6 +84,6 @@ In `internal/cli/cli_test.go`, cover the following with an injected fake `App`:
 
 ### 3. Sync the docs and the website
 
-- Update [CLI Reference](../reference/cli.mdx) (both Chinese and English) plus the command descriptions and statistics in `docs/app/[lang]/(home)/page.tsx`;
-- If the change affects the `root.go` help banner or command output, re-record the affected VHS demos (see [Maintenance & releases](./maintainers.mdx#docs-site--vhs-demos));
+- Update the CLI reference on the website (<https://skill.agore.dev/en/docs/reference/cli>, both Chinese and English) plus the command descriptions and statistics in `docs/app/[lang]/(home)/page.tsx`;
+- If the change affects the `root.go` help banner or command output, re-record the affected VHS demos (see [Maintenance & releases](./maintainers.md#docs-site--vhs-demos));
 - Run `mise run check` to verify every gate passes.

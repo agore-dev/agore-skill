@@ -1,35 +1,33 @@
----
-title: Architecture
-description: Repository structure, the ten internal packages, App dependency injection, pure Charm v2 UI, lazy lint fixers, and why agore-skill is offline-first and deterministic.
----
+# Architecture
+
+Repository structure, the ten internal packages, `App` dependency injection, pure Charm v2 UI, lazy lint fixers, and why agore-skill is offline-first and deterministic.
 
 `agore-skill` has one entry point (`cmd/agore-skill/main.go`) and ten strictly layered `internal/` packages. All side effects sit behind `cli.App`, keeping domain packages pure, offline-first, and reproducible. The UI is built on pure Charm v2 (`charm.land/lipgloss/v2`, `bubbles/v2`, `huh/v2`, `bubbletea/v2`) with no Charm v1 surfaces.
 
 ## Repository & package layout
 
-<FileTree title="agore-skill">
-  <FileTree.Folder name="cmd/agore-skill" note="entry point: fang.Execute over the command tree">
-    <FileTree.File name="main.go" />
-    <FileTree.File name="main_test.go" />
-  </FileTree.Folder>
-  <FileTree.Folder name="internal" note="ten packages of the CLI">
-    <FileTree.Folder name="cli" note="five cobra commands + App dependency surface" />
-    <FileTree.Folder name="config" note="agore.yaml model, defaults, loader, validation" />
-    <FileTree.Folder name="workspace" note="skill discovery and changed-file filtering" />
-    <FileTree.Folder name="git" note="git CLI adapter: diff, tags, clean tree, remote" />
-    <FileTree.Folder name="skill" note="SKILL.md/skill.md parser + embedded scaffold templates" />
-    <FileTree.Folder name="filefilter" note="shared file funnel: dotfiles, dist/, .gitignore, skill.exclude" />
-    <FileTree.Folder name="inspect" note="token estimation, L1/L2/L3 analysis, reachability, version badge" />
-    <FileTree.Folder name="lint" note="ten deterministic rules, Diagnostic, lazy fix.go auto-fix" />
-    <FileTree.Folder name="release" note="tag parsing, bundling, changelog, GitHub & ClawHub publishers" />
-    <FileTree.Folder name="ui" note="pure Charm v2 lipgloss theme and terminal renderers" />
-  </FileTree.Folder>
-  <FileTree.Folder name="docs" note="Fumadocs + native shadcn (@agore registry) documentation site" />
-  <FileTree.Folder name="scripts" note="coverage, e2e and act helper scripts" />
-  <FileTree.Folder name=".github" note="workflows, act environment, dependabot, templates" />
-  <FileTree.File name="mise.toml" note="pinned toolchain and task definitions" />
-  <FileTree.File name=".goreleaser.yaml" note="CLI binary release config" />
-</FileTree>
+```text
+agore-skill
+├── cmd/agore-skill            # entry point: fang.Execute over the command tree
+│   ├── main.go
+│   └── main_test.go
+├── internal                   # ten packages of the CLI
+│   ├── cli                    # five cobra commands + App dependency surface
+│   ├── config                 # agore.yaml model, defaults, loader, validation
+│   ├── workspace              # skill discovery and changed-file filtering
+│   ├── git                    # git CLI adapter: diff, tags, clean tree, remote
+│   ├── skill                  # SKILL.md/skill.md parser + embedded scaffold templates
+│   ├── filefilter             # shared file funnel: dotfiles, dist/, .gitignore, skill.exclude
+│   ├── inspect                # token estimation, L1/L2/L3 analysis, reachability, version badge
+│   ├── lint                   # ten deterministic rules, Diagnostic, lazy fix.go auto-fix
+│   ├── release                # tag parsing, bundling, changelog, GitHub & ClawHub publishers
+│   └── ui                     # pure Charm v2 lipgloss theme and terminal renderers
+├── docs                       # Fumadocs + native shadcn documentation site
+├── scripts                    # coverage, e2e and act helper scripts
+├── .github                    # workflows, act environment, dependabot, templates
+├── mise.toml                  # pinned toolchain and task definitions
+└── .goreleaser.yaml           # CLI binary release config
+```
 
 The docs site is a native shadcn setup (`docs/components.json` with the `base-nova` style) layered on Fumadocs, consuming the shared `docs/styles/agore-tokens.css` and Agore components from the `@agore` registry (`docs/components/agore/*`).
 
@@ -37,33 +35,16 @@ The docs site is a native shadcn setup (`docs/components.json` with the `base-no
 
 Dependencies flow strictly one way: `cli` orchestrates the domain packages and `ui`; no domain package imports `cli` or `ui`. `filefilter` is a leaf imported by both `inspect` and `release`, guaranteeing that what you inspect is what you publish. `internal/git` is the single adapter over the `git` binary, consumed by `workspace`, `inspect`, `release`, and `cli`.
 
-<Mermaid
-  ariaLabel="Package dependency graph"
-  chart={`
-flowchart TD
-    MAIN["cmd/agore-skill"] --> CLI["cli"]
-    CLI --> CONFIG["config"]
-    CLI --> WORKSPACE["workspace"]
-    CLI --> SKILL["skill"]
-    CLI --> INSPECT["inspect"]
-    CLI --> LINT["lint"]
-    CLI --> RELEASE["release"]
-    CLI --> UI["ui"]
-    CLI --> GIT["git"]
-    WORKSPACE --> SKILL
-    WORKSPACE --> GIT
-    RELEASE --> SKILL
-    RELEASE --> LINT
-    RELEASE --> FILEFILTER["filefilter"]
-    RELEASE --> GIT
-    INSPECT --> SKILL
-    INSPECT --> FILEFILTER
-    INSPECT --> GIT
-    LINT --> SKILL
-    NOTE["dependency direction is one-way: domain packages never import cli or ui"] -.-> CLI
-    NOTE -.-> UI
-`}
-/>
+```text
+cmd/agore-skill
+  └── cli  ── config / workspace / skill / inspect / lint / release / ui / git
+       workspace ── skill / git
+       release   ── skill / lint / filefilter / git
+       inspect   ── skill / filefilter / git
+       lint      ── skill
+
+dependency direction is one-way: domain packages never import cli or ui
+```
 
 Tracing `agore-skill inspect --changed`:
 
@@ -117,5 +98,5 @@ Every check and bundling output is a statement about the content itself — it s
 
 ## Related
 
-- How to extend commands and rules: [Extending commands & rules](./extending.mdx)
-- Local testing and the coverage gate: [Dev setup](./dev-setup.mdx)
+- How to extend commands and rules: [Extending commands & rules](./extending.md)
+- Local testing and the coverage gate: [Dev setup](./dev-setup.md)

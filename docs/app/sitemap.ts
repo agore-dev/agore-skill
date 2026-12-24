@@ -18,6 +18,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   for (const lang of i18n.languages) {
     urls.add(`${siteUrl}/${lang}`);
+    // Feature pages live outside the MDX source tree; keep them indexable.
+    urls.add(`${siteUrl}/${lang}/lint`);
+    urls.add(`${siteUrl}/${lang}/release`);
+    urls.add(`${siteUrl}/${lang}/quickstart`);
 
     for (const page of source.getPages(lang)) {
       urls.add(new URL(page.url, siteUrl).toString());

@@ -1,7 +1,6 @@
----
-title: Dev setup
-description: Install the pinned mise toolchain, run unit/race/coverage/e2e tests and local act CI, and open your first pull request.
----
+# Dev setup
+
+Install the pinned mise toolchain, run unit/race/coverage/e2e tests and local act CI, and open your first pull request.
 
 Set up a complete local development environment using the pinned `mise.toml` toolchain, run the full offline quality gate, and land your first pull request.
 
@@ -78,19 +77,7 @@ ACT_INCLUDE_DOCS=1 mise run ci:act     # also run the docs job
 mise run release:act-dry-run           # release workflow as a GoReleaser snapshot
 ```
 
-<Mermaid
-  ariaLabel="The local act flow"
-  chart={`
-flowchart TB
-    IMG["scripts/act-image.sh builds agore-skill/act-runner:local from .github/act/Dockerfile — node 24 + build-essential, native arch, never pushed"] --> RUN["act reads .actrc: ubuntu-latest maps to the local image, pull disabled, rm always"]
-    RUN --> PAYLOAD{"which workflow?"}
-    PAYLOAD -- "ci.json (workflow_dispatch)" --> CI["Go job reduced to the ubuntu leg, then quality, lint, security"]
-    PAYLOAD -- "release-dry-run.json (dry_run true)" --> REL["GoReleaser snapshot: no release, no publish, no cosign, no OIDC"]
-    CI --> OPTIN["docs job runs only with ACT_INCLUDE_DOCS=1"]
-    CI --> ART["coverage upload skipped when env.ACT is set"]
-    REL --> CONT["artifacts stay inside the container, listed in the job log"]
-`}
-/>
+The local `act` flow: `scripts/act-image.sh` builds `agore-skill/act-runner:local` from `.github/act/Dockerfile` (node 24 + build-essential, native arch, never pushed); `act` reads `.actrc` (ubuntu-latest maps to the local image, pull disabled, rm always) and picks the payload — `ci.json` (`workflow_dispatch`) runs the Go job reduced to the ubuntu leg plus quality, lint and security, while `release-dry-run.json` (`dry_run true`) runs a GoReleaser snapshot with no release, no publish, no cosign and no OIDC. The docs job runs only with `ACT_INCLUDE_DOCS=1`, and the coverage upload is skipped when `env.ACT` is set.
 
 Relevant files for the local `act` environment are `.actrc`, `.github/act/Dockerfile`, `.github/act/ci.json`, `.github/act/release-dry-run.json`, and `scripts/act-*.sh`. Three known differences to keep in mind:
 
@@ -100,46 +87,37 @@ Relevant files for the local `act` environment are `.actrc`, `.github/act/Docker
 
 ## Land your first pull request
 
-<Callout>
-Never commit directly to `main`; branch protection requires a pull request. Do not create release tags (`vX.Y.Z` or `<skill>/vX.Y.Z`) during feature development.
-</Callout>
+> Never commit directly to `main`; branch protection requires a pull request. Do not create release tags (`vX.Y.Z` or `<skill>/vX.Y.Z`) during feature development.
 
-<Steps>
-  <Step>
-    ### Create a feature branch
+1. **Create a feature branch**
 
-    ```bash
-    git checkout -b fix/your-change
-    ```
-  </Step>
-  <Step>
-    ### Implement and add table-driven tests
+   ```bash
+   git checkout -b fix/your-change
+   ```
 
-    Keep one concern per package (see [Architecture](./architecture.mdx)); domain packages must never import `internal/cli`. Add happy-path and boundary cases to the matching `*_test.go`, keeping statement coverage at or above 90.0%.
-  </Step>
-  <Step>
-    ### Pass the full local gate
+2. **Implement and add table-driven tests**
 
-    ```bash
-    mise run check
-    ```
-  </Step>
-  <Step>
-    ### Commit with conventional prefixes and open a PR
+   Keep one concern per package (see [Architecture](./architecture.md)); domain packages must never import `internal/cli`. Add happy-path and boundary cases to the matching `*_test.go`, keeping statement coverage at or above 90.0%.
 
-    Commit prefixes line up with the GoReleaser changelog groups: `feat:`, `fix:`, `docs:`, `test:`, `chore:` (`docs:`, `test:`, and `chore:` are filtered out of the CLI binary changelog). For example:
+3. **Pass the full local gate**
 
-    ```bash
-    git commit -m "test(release): cover negated character classes in MatchExclude"
-    git push -u origin fix/your-change
-    ```
+   ```bash
+   mise run check
+   ```
 
-    Open a PR against `main` and fill in `.github/PULL_REQUEST_TEMPLATE.md`. CI automatically runs the cross-platform Go matrix, the coverage gate, lint, `govulncheck`, the docs build, CodeQL, dependency review, and OpenSSF Scorecard.
-  </Step>
-</Steps>
+4. **Commit with conventional prefixes and open a PR**
+
+   Commit prefixes line up with the GoReleaser changelog groups: `feat:`, `fix:`, `docs:`, `test:`, `chore:` (`docs:`, `test:`, and `chore:` are filtered out of the CLI binary changelog). For example:
+
+   ```bash
+   git commit -m "test(release): cover negated character classes in MatchExclude"
+   git push -u origin fix/your-change
+   ```
+
+   Open a PR against `main` and fill in `.github/PULL_REQUEST_TEMPLATE.md`. CI automatically runs the cross-platform Go matrix, the coverage gate, lint, `govulncheck`, the docs build, CodeQL, dependency review, and OpenSSF Scorecard.
 
 ## Related
 
-- Code layering and package responsibilities: [Architecture](./architecture.mdx)
-- Adding commands or lint rules: [Extending commands & rules](./extending.mdx)
-- All `mise` tasks, docs upkeep, and the release process: [Maintenance & releases](./maintainers.mdx)
+- Code layering and package responsibilities: [Architecture](./architecture.md)
+- Adding commands or lint rules: [Extending commands & rules](./extending.md)
+- All `mise` tasks, docs upkeep, and the release process: [Maintenance & releases](./maintainers.md)

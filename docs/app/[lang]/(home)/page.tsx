@@ -12,7 +12,7 @@ import { CopyCommand } from '@/components/copy-command';
 import { AgoreLiveTerminal } from '@/components/agore/agore-live-terminal';
 import { LifecycleFlow } from '@/components/lifecycle-flow';
 import { DemoTabs } from '@/components/demo-tabs';
-import { AgoreFooter } from '@/components/agore/agore-footer';
+import { SiteFooter } from '@/components/agore/site-footer';
 import { installCommand } from '@/lib/shared';
 import { cn } from '@/lib/utils';
 
@@ -34,13 +34,6 @@ type Copy = {
   seeItText: string;
   ctaHeading: React.ReactNode;
   ctaText: string;
-  footerQuickstart: string;
-  footerDocs: string;
-  footerCli: string;
-  footerContributing: string;
-  footerGitHub: string;
-  footerHub: string;
-  footerEval: string;
 };
 
 const principleIcons = [FileCheck, Gauge, Unplug];
@@ -64,19 +57,19 @@ const en: Copy = {
     {
       title: 'Make quality measurable',
       text: 'Codify common mistakes as lint rules, catch them before release, with first-class GitHub SARIF integration.',
-      href: '/docs/concepts/context-and-discovery',
+      href: '/lint',
       linkLabel: 'Why',
     },
     {
       title: 'Make builds reproducible',
       text: 'Codify the whole Skill development lifecycle, so your workflow stays consistent at every moment.',
-      href: '/docs/concepts/git-tag-versioning',
+      href: '/release',
       linkLabel: 'Why',
     },
     {
       title: 'Build once, publish anywhere',
       text: 'Author a Skill once and publish it to multiple upstreams with a single command, putting your work in front of more developers.',
-      href: '/docs/concepts/boundary',
+      href: '/release',
       linkLabel: 'Why',
     },
   ],
@@ -89,13 +82,6 @@ const en: Copy = {
     'Every recording is rendered by VHS from a tape script, never mocked.',
   ctaHeading: 'Ship your first Skill today.',
   ctaText: 'One command to install, one quickstart to walk the full path, and your repository earns its first release tag.',
-  footerQuickstart: 'Quickstart',
-  footerDocs: 'Docs',
-  footerCli: 'CLI Reference',
-  footerContributing: 'Contributing',
-  footerGitHub: 'GitHub',
-  footerHub: 'agore.dev',
-  footerEval: 'Agore Eval',
 };
 
 const zh: Copy = {
@@ -121,19 +107,19 @@ const zh: Copy = {
     {
       title: '让质量可以被度量',
       text: '将常犯的错误固化为 Lint 规则，在发布前发现问题，原生支持 GitHub SARIF 集成。',
-      href: '/docs/concepts/context-and-discovery',
+      href: '/lint',
       linkLabel: '了解原理',
     },
     {
       title: '让构建可以被复现',
       text: '将 Skill 开发生命周期代码化，让你的工作流在任何时刻都保持一致。',
-      href: '/docs/concepts/git-tag-versioning',
+      href: '/release',
       linkLabel: '了解原理',
     },
     {
       title: '一次构建，处处发布',
       text: '只需编写一次 Skill，一键即可发布到多个上游，让更多开发者看见你的贡献。',
-      href: '/docs/concepts/boundary',
+      href: '/release',
       linkLabel: '了解原理',
     },
   ],
@@ -160,13 +146,6 @@ const zh: Copy = {
     </>
   ),
   ctaText: '一条命令安装 CLI，五分钟走通完整流程，给你的仓库打上第一个 Skill 版本 Tag。',
-  footerQuickstart: '快速开始',
-  footerDocs: '文档',
-  footerCli: 'CLI 参考',
-  footerContributing: '参与贡献',
-  footerGitHub: 'GitHub',
-  footerHub: 'agore.dev',
-  footerEval: 'Agore Eval',
 };
 
 /** Hairline section label, in the project accent color. */
@@ -231,7 +210,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
             </h1>
             <p className="lede text-balance">{t.heroText}</p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-              <Link href={`/${lang}/docs/quickstart`} className={brandButton}>
+              <Link href={`/${lang}/quickstart`} className={brandButton}>
                 <BookOpen className="size-4" aria-hidden="true" /> {t.readTutorial}
               </Link>
               <Link href={`/${lang}/docs`} className={outlineButton}>
@@ -356,7 +335,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
           <p className="lede mx-auto">{t.ctaText}</p>
           <CopyCommand command={installCommand} dark className="w-full max-w-lg" />
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-            <Link href={`/${lang}/docs/quickstart`} className={brandButton}>
+            <Link href={`/${lang}/quickstart`} className={brandButton}>
               <BookOpen className="size-4" aria-hidden="true" /> {t.readTutorial}
             </Link>
             <Link href={`/${lang}/docs`} className={outlineButton}>
@@ -367,41 +346,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
       </section>
 
       {/* Shared registry footer; every colour comes from this site's tokens. */}
-      <AgoreFooter
-        productName="agore-skill"
-        productLabel="SKILL"
-        homeHref={`/${lang}`}
-        homeLabel={lang === "zh" ? "Agore 首页" : "Agore home"}
-        tagline={
-          lang === 'zh'
-            ? '像发布软件一样发布 Agent Skills'
-            : 'Ship Agent Skills like software'
-        }
-        note="Apache-2.0"
-        columns={[
-          {
-            title: lang === 'zh' ? '文档' : 'Docs',
-            links: [
-              { label: t.footerQuickstart, href: `/${lang}/docs/quickstart` },
-              { label: t.footerDocs, href: `/${lang}/docs` },
-              { label: t.footerCli, href: `/${lang}/docs/reference/cli` },
-              { label: t.footerContributing, href: `/${lang}/docs/contributing/dev-setup` },
-            ],
-          },
-          {
-            title: lang === 'zh' ? '生态' : 'Ecosystem',
-            links: [
-              {
-                label: t.footerGitHub,
-                href: 'https://github.com/agore-dev/agore-skill',
-                external: true,
-              },
-              { label: t.footerHub, href: `https://agore.dev/${lang}`, external: true },
-              { label: t.footerEval, href: `https://eval.agore.dev/${lang}`, external: true },
-            ],
-          },
-        ]}
-      />
+      <SiteFooter lang={lang} />
     </main>
   );
 }

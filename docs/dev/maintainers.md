@@ -1,7 +1,6 @@
----
-title: Maintenance & releases
-description: The mise task catalog, GitHub Actions workflows, docs site and VHS recording upkeep, the dual CLI & skill release tracks, and the OpenSSF security baseline.
----
+# Maintenance & releases
+
+The mise task catalog, GitHub Actions workflows, docs site and VHS recording upkeep, the dual CLI & skill release tracks, and the OpenSSF security baseline.
 
 Day-to-day repository maintenance lives in `mise.toml` and `.github/workflows/`. Use this reference for tasks, CI workflows, docs & VHS upkeep, binary vs. skill releases, and supply-chain hardening.
 
@@ -37,25 +36,6 @@ Day-to-day repository maintenance lives in `mise.toml` and `.github/workflows/`.
 - **Branching & commits**: `go.mod` sets the language floor to `go 1.26.0`; the docs package is versioned independently in `docs/package.json`. PRs target `main`, with commit prefixes `feat:`, `fix:`, `docs:`, `test:`, `chore:` (Dependabot uses `chore(deps)` and `chore(ci)`).
 - **Five GitHub Actions workflows** (all third-party Actions pinned to commit SHAs):
 
-<Mermaid
-  ariaLabel="The five CI workflows and their triggers"
-  chart={`
-flowchart LR
-    PUSH["push / PR to main"] --> CI["ci.yml"]
-    PUSH --> DEPREV["dependency-review.yml (PR only)"]
-    CI --> GO["go: matrix ubuntu/macos/windows"]
-    CI --> QUALITY["quality: build, vet, test, race, coverage gate"]
-    CI --> LINT["lint: golangci-lint, actionlint, shellcheck, goreleaser check"]
-    CI --> SEC["security: govulncheck"]
-    CI --> DOCS["docs: pnpm --dir docs build"]
-    CODEQL["codeql.yml: Mondays 03:24 UTC + push/PR"] --> ANALYZE["analyze Go and javascript-typescript, upload SARIF"]
-    SCORE["scorecard.yml: Mondays 04:40 UTC + push"] --> SARIF2["generate OpenSSF Scorecard SARIF"]
-    TAG["push tag v* (never skill tags)"] --> REL["release.yml: GoReleaser"]
-    REL -- "dry_run true by default" --> SNAP["snapshot artifacts, no signing"]
-    REL -- "tag push" --> SIGN["publish + cosign keyless signing"]
-`}
-/>
-
 | Workflow | Triggers | Key permissions & jobs |
 | --- | --- | --- |
 | `ci.yml` | push/PR to `main`, `workflow_dispatch` | `contents: read`; `go` matrix (ubuntu/macos/windows), `quality` (14-day `coverage.out` artifact, skipped in `act`), `lint`, `security`, `docs` |
@@ -63,6 +43,8 @@ flowchart LR
 | `dependency-review.yml` | PR to `main` | `fail-on-severity: high`, posts summary comment |
 | `release.yml` | `v*` tag push, `workflow_dispatch` (`dry_run` default `true`) | `contents: write`, `id-token: write`; non-cancelling concurrency |
 | `scorecard.yml` | `branch_protection_rule`, push to `main`, Monday `04:40 UTC` | Uploads `results.sarif`; `publish_results: false` while repository is private |
+
+Trigger map: push/PR to `main` runs `ci.yml` (Go matrix, quality, lint, security, docs) plus `dependency-review.yml` on PRs; `codeql.yml` runs Mondays 03:24 UTC plus push/PR; `scorecard.yml` runs Mondays 04:40 UTC plus push; pushing a `v*` tag (never skill tags) runs `release.yml`, where `dry_run` defaults to `true` (snapshot artifacts, no signing) and an actual tag push publishes with cosign keyless signing.
 
 ## Docs site & VHS demos
 
@@ -116,7 +98,7 @@ git push origin vX.Y.Z
 
 ### Cutting a skill release
 
-Rehearse with `agore-skill release --skill <skill> --snapshot --clean`, then tag `<skill>/vX.Y.Z`, push, and run `agore-skill release` (see [Bundle & release](../guides/release.mdx)).
+Rehearse with `agore-skill release --skill <skill> --snapshot --clean`, then tag `<skill>/vX.Y.Z`, push, and run `agore-skill release` (see the Release feature page at <https://skill.agore.dev/en/release>).
 
 ## OpenSSF security & Dependabot
 

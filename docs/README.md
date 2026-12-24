@@ -3,16 +3,17 @@
 The documentation site for [agore-skill](https://github.com/agore-dev/agore-skill),
 built with [Fumadocs](https://fumadocs.dev) (Next.js App Router), Tailwind CSS
 v4, shadcn/ui and Magic UI components. Content is bilingual (`en` and `zh`,
-both with explicit URL prefixes) and organized as **two audiences × the
-Diátaxis four quadrants**:
+both with explicit URL prefixes) and organized as **three feature pages plus a
+slim technical reference**:
 
-- **User docs** — for people using the CLI on their skills.
-- **Contributor docs** — for people developing the CLI, CI, docs and
-  releases.
+- **Feature pages** (`/en/lint`, `/en/release`, `/en/quickstart` and their `/zh`
+  mirrors) — high-scannability product pages that carry the narrative content.
+- **Technical reference** (`content/docs/{en,zh}/`) — six pages: the overview
+  plus five reference documents (CLI, config, lint rules, JSON & SARIF
+  schemas, release format). Contributor docs live in the repository under
+  `docs/dev/` and are indexed from `CONTRIBUTING.md`.
 
-Each section contains `tutorials/`, `how-to-guides/`, `reference/` and
-`explanation/`. The two sections are Fumadocs **root folders** and render as
-the docs sidebar's top-level switcher. The bare root `/` redirects to `/en` via `public/_redirects` and
+The bare root `/` redirects to `/en` via `public/_redirects` and
 `public/index.html`; every content URL carries its locale (`/en/...`, `/zh/...`).
 
 ## Commands
@@ -68,10 +69,10 @@ Notes:
 | Path                          | Description                                                            |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `content/docs/en/`, `content/docs/zh/` | MDX content, mirrored per locale (identical file paths)         |
-| `content/docs/{en,zh}/index.mdx`       | The docs hub (how to choose User vs Contributor × quadrants)    |
-| `content/docs/{en,zh}/user/`           | User docs root folder (`meta.json` with `"root": true`)         |
-| `content/docs/{en,zh}/contributor/`    | Contributor docs root folder                                     |
+| `content/docs/{en,zh}/index.mdx`       | The docs hub: links to the feature pages and the five references |
+| `content/docs/{en,zh}/reference/`      | The five technical reference pages                               |
 | `app/[lang]/(home)/`          | The landing page (per-locale copy in a strings dictionary)              |
+| `app/[lang]/(feature)/`       | The Lint / Release / Quickstart feature pages                           |
 | `app/[lang]/docs/`            | The docs layout and catch-all page                                      |
 | `lib/i18n.ts`                 | Locale list, `parser: 'dir'`, `hideLocale: 'never'`                      |
 | `lib/source.ts`               | Content source wiring (`loader()` + i18n)                                |
@@ -111,7 +112,6 @@ the hub's scheduled health workflow.
   (`internal/`, `cmd/`) in the parent repository; identifiers, flags, rule
   IDs and messages are quoted verbatim.
 - `zh/` is a structural mirror of `en/` (same paths, same `meta.json`
-  structure). Pages not yet translated keep the English text as a
-  placeholder; see Contributor docs → How to translate the docs.
+  structure). Keep both locales in sync when editing a page.
 - Cross-page links in MDX use relative file paths (`../reference/cli.mdx`);
   they resolve inside the reader's locale automatically.
