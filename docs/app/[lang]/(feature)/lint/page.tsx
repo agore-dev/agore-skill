@@ -238,9 +238,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: agore-dev/agore-skill@v0.4.0
+      - uses: agore-dev/setup-agore@v0
         with:
-          args: lint --strict --changed`;
+          plugins: skill
+      - run: agore skill lint --strict --changed`;
 
 const sarifYaml = `# .github/workflows/agore-skill.yml
 permissions:
@@ -248,7 +249,7 @@ permissions:
 
 steps:
   - name: Lint skills
-    run: agore-skill lint --strict --sarif > results.sarif
+    run: agore skill lint --strict --sarif > results.sarif
   - name: Upload SARIF
     if: always()
     uses: github/codeql-action/upload-sarif@v4

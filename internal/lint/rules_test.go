@@ -531,3 +531,62 @@ func TestDiagnosticsUseActualEntryFileName(t *testing.T) {
 		t.Fatalf("message = %q", got[0].Message)
 	}
 }
+
+func TestLintOverridesPerSkill(t *testing.T) {
+	diataxis := baseSkill(t)
+	diataxis.RelPath = "skills/diataxis"
+	diataxis.Frontmatter.Name = "diataxis"
+	other := baseSkill(t)
+	other.RelPath = "skills/other-skill"
+	other.Frontmatter.Name = "other-skill"
+
+	diataxisReport := baseReport(t, diataxis)
+	diataxisReport.L1Tokens = 130
+	otherReport := baseReport(t, other)
+	otherReport.L1Tokens = 130
+
+	cfg := defaultLintConfig()
+	cfg.Overrides = map[string]config.LintOverride{
+		"diataxis": {Budgets: config.BudgetConfig{DescriptionMaxTokens: 140}},
+	}
+	if got := findRule(Lint(diataxis, diataxisReport, cfg), "CTX-001"); len(got) != 0 {
+		t.Fatalf("diataxis override should allow 130 tokens: %#v", got)
+	}
+	if got := findRule(Lint(other, otherReport, cfg), "CTX-001"); len(got) != 1 || !strings.Contains(got[0].Message, "L1=130/120") {
+		t.Fatalf("other skill should still use default budget: %#v", got)
+	}
+	// A path-keyed override applies too, and omitted budget fields inherit defaults.
+	pathCfg := defaultLintConfig()
+	pathCfg.Overrides = map[string]config.LintOverride{
+		"skills/other-skill": {Budgets: config.BudgetConfig{BodyMaxLines: 100}, Ignore: []string{"CTX-001"}},
+	}
+	if got := findRule(Lint(other, otherReport, pathCfg), "CTX-001"); len(got) != 0 {
+		t.Fatalf("path override ignore was not applied: %#v", got)
+	}
+	if resolved := pathCfg.ForSkill("other-skill", other.RelPath); resolved.Budgets.DescriptionMaxTokens != 120 || resolved.Budgets.BodyMaxLines != 100 {
+		t.Fatalf("partial override budgets = %#v", resolved.Budgets)
+	}
+	// Overrides do not leak into other skills and the original config is untouched.
+	if len(cfg.Overrides) != 1 {
+		t.Fatalf("base overrides mutated: %#v", cfg.Overrides)
+	}
+}
+
+func TestSec001ModernKeysAndPlaceholders(t *testing.T) {
+	s := baseSkill(t)
+	s.Raw = append(s.Raw, []byte("\nopenai sk-proj-abcdefghijklmnopqrstuvwxyz0123456789\nanthropic sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789\ngithub github_pat_abcdefghijklmnopqrstuvwxyz0123456789\n")...)
+	got := findRule(Lint(s, baseReport(t, s), defaultLintConfig()), "SEC-001")
+	if len(got) != 3 {
+		t.Fatalf("modern keys = %#v", got)
+	}
+	for i, want := range []string{"sk-proj-", "sk-ant-", "github_pat_"} {
+		if !strings.Contains(got[i].Message, want) {
+			t.Errorf("diagnostic %d = %q, want %q", i, got[i].Message, want)
+		}
+	}
+	placeholder := baseSkill(t)
+	placeholder.Raw = append(placeholder.Raw, []byte("\nsk-proj-your-api-key-here-1234567890\nsk-ant-example12345678901234567890\ngithub_pat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nsk-xxxxxxxxxxxxxxxxxxxxxxxxxx\nAKIAIOSFODNN7EXAMPLE\n")...)
+	if got := findRule(Lint(placeholder, baseReport(t, placeholder), defaultLintConfig()), "SEC-001"); len(got) != 0 {
+		t.Fatalf("placeholders reported as secrets: %#v", got)
+	}
+}

@@ -43,6 +43,19 @@ It stays strictly orthogonal to consumption installers such as `npx skills` (ski
 - **Git tags are the single source of truth for versions.** Skills are versioned via `<skill>/vX.Y.Z` (or `vX.Y.Z` in single-skill repos); `release` never mutates `SKILL.md`.
 - **What you inspect is what you publish.** `inspect`, `lint`, and `release` share one offline, deterministic file funnel, and `lint --fix` atomically repairs safe frontmatter and permission issues.
 
+## CI in one action
+
+Use the official unified setup action to install the CLI in any workflow and run the skill lifecycle with the `agore skill` command group:
+
+```yaml
+- uses: agore-dev/setup-agore@v0
+  with:
+    plugins: skill
+- run: agore skill lint --strict --changed
+```
+
+`agore-skill init` generates a ready-to-use `.github/workflows/agore-skill.yml` built on the same action.
+
 ## Demo
 
 <div align="center">

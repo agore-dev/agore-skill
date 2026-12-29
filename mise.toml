@@ -32,7 +32,6 @@ description = "Install every pinned tool and all dependency graphs"
 run = [
   "go mod download",
   "pnpm --dir docs install --frozen-lockfile",
-  "pnpm --dir action install --frozen-lockfile",
 ]
 
 [tasks.build]
@@ -76,22 +75,6 @@ run = "pnpm --dir docs install --frozen-lockfile"
 description = "Production build of the Fumadocs site"
 run = "pnpm --dir docs build"
 
-[tasks."action:install"]
-description = "Install the GitHub Action Node dependencies from the lockfile"
-run = "pnpm --dir action install --frozen-lockfile"
-
-[tasks."action:test"]
-description = "Run the GitHub Action tests"
-run = "pnpm --dir action test"
-
-[tasks."action:build"]
-description = "Bundle the GitHub Action into action/dist"
-run = "pnpm --dir action build"
-
-[tasks."action:check"]
-description = "Verify the GitHub Action bundle is current and tests pass"
-run = "pnpm --dir action check"
-
 [tasks.e2e]
 description = "Run the CLI lifecycle against built archives in a temp dir"
 run = "sh scripts/e2e.sh"
@@ -101,8 +84,8 @@ description = "Build, vet, race tests and enforce the coverage gate"
 depends = ["build", "vet", "cover"]
 
 [tasks.check]
-description = "Full local gate: ci, lint, security, docs build, action check and e2e"
-depends = ["ci", "lint", "security", "docs:build", "action:check", "e2e"]
+description = "Full local gate: ci, lint, security, docs build and e2e"
+depends = ["ci", "lint", "security", "docs:build", "e2e"]
 
 [tasks."ci:act"]
 description = "Run the fast CI gate locally with act"

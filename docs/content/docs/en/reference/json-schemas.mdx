@@ -120,7 +120,7 @@ Safe repairs are computed lazily by `lint --fix` / `--fix-dry-run` from the diag
 
 `--sarif` emits a 2-space-indented [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log (mutually exclusive with `--json`):
 
-- It contains a single `run` whose `tool.driver.name` is `agore-skill`, declaring all ten rules with `id`, `name`, `shortDescription`, `helpUri` (linking to [Lint rules](./lint-rules.mdx)), and `defaultConfiguration.level`.
+- It contains a single `run` whose `tool.driver.name` is `agore-skill`, declaring all ten rules with `id`, `name`, `shortDescription`, `helpUri` (`https://skill.agore.dev/en/docs/reference/lint-rules`, linking to [Lint rules](./lint-rules.mdx)), and `defaultConfiguration.level`.
 - Each diagnostic maps to one `result`:
   - `ruleId` carries the rule ID and `ruleIndex` points into `rules`; `level` maps `Error` to `"error"` and `Warning` to `"warning"`.
   - `message.text` is prefixed with `[<skill>] ` when the skill name is known.

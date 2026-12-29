@@ -124,13 +124,19 @@ func TestInitFreshInteractiveAndForce(t *testing.T) {
 	}
 	text := string(workflow)
 	for _, want := range []string{
-		"name: Skill Lifecycle", `branches: ["main"]`, "agore-skill inspect --changed", "agore-skill lint --changed --strict",
-		"\n        run: agore-skill inspect\n", "\n        run: agore-skill lint --strict\n",
-		"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff",
-		`agore-skill release --clean --tag "${GITHUB_REF_NAME}"`,
+		"name: Skill Lifecycle", `branches: ["main"]`, "uses: agore-dev/setup-agore@v0", "plugins: skill",
+		"agore skill inspect --changed", "agore skill lint --changed --strict",
+		"\n        run: agore skill inspect\n", "\n        run: agore skill lint --strict\n",
+		"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+		`agore skill release --clean --tag "${GITHUB_REF_NAME}"`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("workflow missing %q:\n%s", want, text)
+		}
+	}
+	for _, unwanted := range []string{"actions/setup-go", "go install", "agore-skill lint", "agore-skill inspect", "agore-skill release"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("workflow still contains %q:\n%s", unwanted, text)
 		}
 	}
 	if strings.Contains(text, " eval") || strings.Contains(text, "agore-skill eval") {
@@ -502,6 +508,31 @@ func TestLintAndSARIF(t *testing.T) {
 		t.Error("expected lint json error")
 	}
 }
+func TestLintPerSkillStrictOverride(t *testing.T) {
+	env := newTestEnv(t)
+	env.setup()
+	env.mustRun("create", "warn-skill", "-d", "Use when short.")
+	env.mustRun("create", "other-warn-skill", "-d", "Use when short.")
+	cfg, err := config.Load(filepath.Join(env.dir, "agore.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	strict := true
+	cfg.Skill.Lint.Overrides = map[string]config.LintOverride{"warn-skill": {Strict: &strict}}
+	if err := config.Save(filepath.Join(env.dir, "agore.yaml"), cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.run("lint", "warn-skill"); !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("per-skill strict override should fail warning: %v", err)
+	}
+	if out, err := env.run("lint", "other-warn-skill"); err != nil || !strings.Contains(out, "TRIG-001") {
+		t.Fatalf("unrelated skill should stay non-strict: out=%q err=%v", out, err)
+	}
+	if _, err := env.run("lint", "warn-skill", "--fix-dry-run"); !errors.Is(err, ErrFixDiff) && !errors.Is(err, ErrLintFailed) {
+		t.Fatalf("fix dry run should surface diagnostics: %v", err)
+	}
+}
+
 func TestLintExplicitDirectoryMissingEntry(t *testing.T) {
 	env := newTestEnv(t)
 	env.mustRun("init", "--yes")

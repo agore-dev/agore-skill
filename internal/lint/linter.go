@@ -1,15 +1,19 @@
 package lint
+
 import (
-	"path/filepath"
 	"github.com/agore-dev/agore-skill/internal/config"
 	"github.com/agore-dev/agore-skill/internal/inspect"
 	"github.com/agore-dev/agore-skill/internal/skill"
+	"path/filepath"
+	"strings"
 )
+
 // SeverityError and SeverityWarning are the fixed diagnostic severities.
 const (
 	SeverityError   = "Error"
 	SeverityWarning = "Warning"
 )
+
 // Diagnostic is part of the public package API.
 type Diagnostic struct {
 	RuleID   string `json:"rule_id"`
@@ -21,11 +25,13 @@ type Diagnostic struct {
 	Line     int    `json:"line,omitempty"`
 	Column   int    `json:"column,omitempty"`
 }
+
 // FixContext is part of the public package API.
 type FixContext struct {
 	Skill      *skill.Skill
 	Diagnostic Diagnostic
 }
+
 // FixFunc is part of the public package API.
 type FixFunc func(FixContext) (*FilePatch, error)
 type ruleDef struct {
@@ -33,6 +39,7 @@ type ruleDef struct {
 	run func(*ruleContext) []Diagnostic
 	fix FixFunc
 }
+
 var registry = []ruleDef{
 	{id: "SPEC-001", run: ruleSpec001, fix: fixSpec001},
 	{id: "SPEC-002", run: ruleSpec002, fix: fixSpec002},
@@ -45,8 +52,10 @@ var registry = []ruleDef{
 	{id: "SEC-001", run: ruleSec001},
 	{id: "SEC-002", run: ruleSec002, fix: fixSec002},
 }
+
 // Lint is part of the public package API.
 func Lint(s *skill.Skill, report *inspect.Report, cfg config.LintConfig) []Diagnostic {
+	cfg = lintConfigFor(s, cfg)
 	ignored := map[string]struct{}{}
 	for _, id := range cfg.Ignore {
 		ignored[id] = struct{}{}
@@ -61,7 +70,9 @@ func Lint(s *skill.Skill, report *inspect.Report, cfg config.LintConfig) []Diagn
 		// A missing or unparsable frontmatter makes every field-dependent rule
 		// meaningless. Report SPEC-001 alone instead of cascading false
 		// positives from SPEC-002, SPEC-003, TRIG-001, CTX-001, and friends.
-		if rule.id != "SPEC-001" && parseBlocked(ctx.skill) { break }
+		if rule.id != "SPEC-001" && parseBlocked(ctx.skill) {
+			break
+		}
 		if _, skip := ignored[rule.id]; !skip {
 			diagnostics = append(diagnostics, rule.run(ctx)...)
 		}
@@ -69,6 +80,21 @@ func Lint(s *skill.Skill, report *inspect.Report, cfg config.LintConfig) []Diagn
 	return diagnostics
 }
 func parseBlocked(s *skill.Skill) bool { return s == nil || s.EntryMissing || !s.HasFrontmatter }
+func lintConfigFor(s *skill.Skill, cfg config.LintConfig) config.LintConfig {
+	if len(cfg.Overrides) == 0 {
+		return cfg
+	}
+	name, rel := "", ""
+	if s != nil {
+		name = strings.TrimSpace(s.Frontmatter.Name)
+		if name == "" && s.Dir != "" {
+			name = filepath.Base(s.Dir)
+		}
+		rel = s.RelPath
+	}
+	return cfg.ForSkill(name, rel)
+}
+
 // HasError is part of the public package API.
 func HasError(diagnostics []Diagnostic) bool {
 	for _, d := range diagnostics {
@@ -78,6 +104,7 @@ func HasError(diagnostics []Diagnostic) bool {
 	}
 	return false
 }
+
 // HasWarning is part of the public package API.
 func HasWarning(diagnostics []Diagnostic) bool {
 	for _, d := range diagnostics {
@@ -87,13 +114,17 @@ func HasWarning(diagnostics []Diagnostic) bool {
 	}
 	return false
 }
+
 type ruleContext struct {
 	skill  *skill.Skill
 	report *inspect.Report
 	cfg    config.LintConfig
 }
+
 func (c *ruleContext) entryName() string {
-	if c.skill == nil { return skill.FileName }
+	if c.skill == nil {
+		return skill.FileName
+	}
 	return c.skill.EntryFileName()
 }
 func (c *ruleContext) diag(ruleID, severity, file, message string) Diagnostic {

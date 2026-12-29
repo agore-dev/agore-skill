@@ -128,7 +128,7 @@ func TestFilterChanged(t *testing.T) {
 	if got := FilterChanged(targets, nil); len(got) != 0 {
 		t.Errorf("nil files = %#v", got)
 	}
-	for _, file := range []string{".github/workflows/ci.yml", "README.md", "agore.yaml"} {
+	for _, file := range []string{".github/workflows/ci.yml", "README.md", "README.zh-CN.md", "README.zh.md", "agore.yaml"} {
 		if got := FilterChanged(targets[:1], []string{file}); len(got) != 0 {
 			t.Errorf("root skill matched non-skill change %q: %#v", file, got)
 		}

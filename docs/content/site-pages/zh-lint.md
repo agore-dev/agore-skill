@@ -32,9 +32,10 @@ agore-skill lint --strict    # 任何 Warning 都以退出码 1 失败
 ## 接入 CI 与 GitHub 代码扫描
 
 ```yaml
-- uses: agore-dev/agore-skill@v0.4.0
+- uses: agore-dev/setup-agore@v0
   with:
-    args: lint --strict --changed
+    plugins: skill
+- run: agore skill lint --strict --changed
 ```
 
 `--sarif` 输出 SARIF 2.1.0，配合 `github/codeql-action/upload-sarif` 标注到 PR 对应行（步骤需 `if: always()` 与 `security-events: write`）。可用 `skill.lint.ignore` 按需忽略非强制规则，`CTX-002` 与 `SEC-001` 不建议关闭。

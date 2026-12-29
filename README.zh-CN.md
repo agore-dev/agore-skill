@@ -43,6 +43,19 @@
 - **Git Tag 是版本的唯一事实来源（SSOT）。** 每个 Skill 使用 `<skill>/vX.Y.Z`（单 Skill 仓库兼容 `vX.Y.Z`）管理版本，`release` 绝不改写 `SKILL.md`。
 - **所检即所发，离线确定性。** `inspect`、`lint` 与 `release` 共用同一套文件过滤管道，`lint --fix` 原子修复安全的 frontmatter（头部元数据）与脚本权限问题。
 
+## 一条 Action 接入 CI
+
+使用官方统一安装 Action 即可在任意工作流中安装 CLI，并通过 `agore skill` 命令组执行 Skill 生命周期任务：
+
+```yaml
+- uses: agore-dev/setup-agore@v0
+  with:
+    plugins: skill
+- run: agore skill lint --strict --changed
+```
+
+`agore-skill init` 会生成基于同一 Action 的 `.github/workflows/agore-skill.yml`，可直接使用。
+
 ## 录屏演示
 
 <div align="center">

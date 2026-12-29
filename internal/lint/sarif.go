@@ -1,4 +1,5 @@
 package lint
+
 import (
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,18 +9,22 @@ import (
 	"sort"
 	"strings"
 )
+
 // SARIFVersion and SARIFSchema identify the emitted SARIF document.
 const (
 	SARIFVersion        = "2.1.0"
 	SARIFSchema         = "https://json.schemastore.org/sarif-2.1.0.json"
 	sarifInformationURI = "https://skill.agore.dev"
-	sarifRuleHelpURI    = "https://skill.agore.dev/en/docs/user/reference/lint-rules"
+	sarifRuleHelpURI    = "https://skill.agore.dev/en/docs/reference/lint-rules"
 )
+
 // SarifLog is part of the public package API.
 type SarifLog map[string]any
+
 func sarifRule(id, name, desc, level string) map[string]any {
 	return map[string]any{"id": id, "name": name, "shortDescription": map[string]any{"text": desc}, "helpUri": sarifRuleHelpURI, "defaultConfiguration": map[string]any{"level": level}}
 }
+
 var sarifRules = func() []map[string]any {
 	rules := []map[string]any{
 		sarifRule("SPEC-001", "ValidFrontmatter", "SKILL.md must start with valid YAML frontmatter and contain only allowed fields.", "error"),
@@ -36,6 +41,7 @@ var sarifRules = func() []map[string]any {
 	sort.Slice(rules, func(i, j int) bool { return rules[i]["id"].(string) < rules[j]["id"].(string) })
 	return rules
 }()
+
 func sarifIndex(id string) int {
 	for i, rule := range sarifRules {
 		if rule["id"] == id {
@@ -64,6 +70,7 @@ func sarifFingerprint(d Diagnostic, uri string) string {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%d\x00%s", d.RuleID, uri, d.Line, d.Message)))
 	return hex.EncodeToString(sum[:])[:16]
 }
+
 // ToSARIF is part of the public package API.
 func ToSARIF(diagnostics []Diagnostic, version string) SarifLog {
 	if version == "" {

@@ -42,6 +42,15 @@ skill:
       description_max_tokens: 120
       body_max_tokens: 2500
       body_max_lines: 300
+    overrides:
+      diataxis:
+        budgets:
+          description_max_tokens: 140
+        ignore: [CTX-003]
+        strict: true
+      skills/legacy-skill:
+        budgets:
+          body_max_lines: 120
 
   release:
     publishers:
@@ -91,6 +100,17 @@ skill:
 | `strict` | `bool` | `false` | Treat warnings as failures (`--strict` forces this on; also blocks `release` on warnings when enabled in `agore.yaml`). |
 | `ignore` | `[]string` | `[]` | Lint rule IDs skipped globally (e.g. `["TRIG-001", "CTX-003"]`); unknown IDs are silently ignored. |
 | `budgets` | `object` | see below | Context budgets used by `CTX-001` and `inspect` bars. |
+| `overrides` | `map[string]object` | `{}` | Per-skill overrides keyed by frontmatter name or workspace-relative path (for example `diataxis` or `skills/diataxis`). |
+
+### `skill.lint.overrides`
+
+Each override may tune only the selected skill. Matching is evaluated by frontmatter name first, then by workspace-relative path, so a path key can target a skill whose name is not yet valid.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `strict` | `bool` (optional) | inherited | Overrides `skill.lint.strict` for this skill only. Omit the field to inherit the global value. |
+| `ignore` | `[]string` | `[]` | Rule IDs appended to the global `skill.lint.ignore` list for this skill (deduplicated). |
+| `budgets` | `object` | inherited | Partial budget override. Only positive fields replace the global budget, zero or omitted fields keep inheriting. |
 
 ### `skill.lint.budgets`
 
