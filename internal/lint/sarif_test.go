@@ -29,8 +29,11 @@ func TestToSARIFContract(t *testing.T) {
 		if i > 0 && id < rules[i-1]["id"].(string) {
 			t.Errorf("rules not sorted at %d", i)
 		}
-		if rule["name"] == "" || rule["shortDescription"].(map[string]any)["text"] == "" || rule["helpUri"] == "" || rule["defaultConfiguration"].(map[string]any)["level"] == "" {
+		if rule["name"] == "" || rule["shortDescription"].(map[string]any)["text"] == "" || rule["helpUri"] != "https://skill.agore.dev/en/docs/reference/lint-rules" || rule["defaultConfiguration"].(map[string]any)["level"] == "" {
 			t.Errorf("incomplete rule = %#v", rule)
+		}
+		if rule["helpUri"] != sarifRuleHelpURI {
+			t.Errorf("helpUri = %v", rule["helpUri"])
 		}
 	}
 	results := runs[0]["results"].([]map[string]any)
@@ -55,7 +58,9 @@ func TestSARIFRealLinesAndUnnamedSkills(t *testing.T) {
 	data, _ := json.Marshal(log)
 	text := string(data)
 	for _, want := range []string{`"uri":"skills/a/SKILL.md"`, `"uri":"skills/b/SKILL.md"`, `"startLine":5`, `"startLine":3`} {
-		if !strings.Contains(text, want) { t.Fatalf("missing %s: %s", want, text) }
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %s: %s", want, text)
+		}
 	}
 	if strings.Contains(text, `"startLine":0`) || strings.Count(text, `"region"`) != 2 {
 		t.Fatalf("unexpected regions: %s", text)

@@ -8,10 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **Reusable GitHub Action**: added a root Node 24 JavaScript action (`action.yml`, bundled `action/dist/index.cjs`) that downloads a checksum-verified `agore-skill` release with `@actions/tool-cache` and runs a configurable CLI command in the consumer workspace. Inputs are `args` (default `lint`), `version` (default `latest`), and `working-directory` (default `.`), with a `version` output; Node tests cover metadata, quote-aware argument parsing, release resolution, checksum verification, extraction, and exit-code propagation, and CI verifies the committed bundle is up to date.
+- **Per-skill lint overrides**: `skill.lint.overrides` in `agore.yaml` accepts overrides keyed by Skill name or workspace-relative path. Non-zero budget fields override only the selected Skill, `ignore` entries append to the global ignore list, and optional `strict` overrides warning blocking for that Skill in `lint` and `release`. Configs without `overrides` keep the previous behavior unchanged.
+- **Modern secret detection and placeholder filtering**: `SEC-001` now detects OpenAI `sk-proj-` / `sk-svcacct-` / `sk-admin-`, Anthropic `sk-ant-`, and GitHub Fine-grained `github_pat_` credentials in addition to its existing patterns, while skipping common placeholders and repeated-character fixture values.
 
 ### Changed (clean-break refactor)
 
+- **Unified installation action**: removed the unreleased standalone Node 24 `agore-skill` GitHub Action (`action.yml` and `action/`), its CI/release-gate jobs, mise tasks, Dependabot entry, and docs references. The `agore-skill init` workflow template, README/docs examples, and generated CI now use `agore-dev/setup-agore@v0` with `plugins: skill` and invoke `agore skill inspect` / `agore skill lint` / `agore skill release`.
 - **Five-command SDLC surface**: the top-level CLI is now exactly `init`, `create`, `inspect`, `lint` and `release`. The `eval` command, `ui.EvalHint` and the generated workflow's evaluation step were removed; evaluation is provided by the standalone `agore-eval` CLI. The CLI uses the pure Charmbracelet v2 stack (`charm.land/lipgloss/v2`, `charm.land/bubbles/v2`, `charm.land/huh/v2`, `github.com/charmbracelet/fang`) with a unified `--no-color` flag and automatic plain-text output for non-TTY stdout and `NO_COLOR`.
 - **Clear SDLC invariants**: Git tags remain the single version source of truth and `release` never rewrites `SKILL.md` to bump a version. `lint --fix` / `--fix-dry-run` is the first-class, lazy, deterministic repair path.
 - **Simplified `agore.yaml`**: removed the fake `type: bundle` publisher (bundling is always a fixed release phase) and the pre-1.0 `skill.release.exclude` compatibility field. `publishers` now lists only `github` and `clawhub`, defaults to `[github]`, and `release --snapshot` works without an `agore.yaml`.
@@ -20,6 +22,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Shared core slimmed**: added `internal/git` unifying `LatestTag`, `PreviousTag` (including single-skill plain `v*` tags), `ChangedFiles` (with `origin/<base>` fallback), `IsCleanTree`, `DescribeTag` and remotes; exported `skill.NormalizeRef` and switched the parser to a single `yaml.Node` parse; precompiled all file-filter regexps; inspect now skips binary tokenization and caches file content for `SEC-001`; config loads directly over defaults; CLI `App` dependencies were reduced to narrow `Git`/prompt/publisher seams and test mocks.
 - **Lint/SARIF correctness fixes**: SARIF 2.1.0 now emits the required `message` field (never `msg`), `ruleIndex`, sorted rules, `columnKind: utf16CodeUnits`, relative POSIX URIs built from `Diagnostic.SkillDir`, 1-based regions and `partialFingerprints`. `LAYOUT-001` accepts depth <= 2 (`<name>` and `skills/<name>`); `SPEC-003`/`TRIG-001` count UTF-8 runes, trigger matching uses word boundaries, and SPEC-003 reports the actual over-limit field length.
 - **Docs and workflow**: generated CI uses `--changed` on pull requests and full `inspect` + `lint --strict` on pushes to `workspace.base`, substitutes the configured base branch, pins action SHAs, and drops the eval step. README, bilingual docs content and config/reference examples now describe the five commands, separate `agore-eval`, git-tag SSOT, lazy autofix and direct ClawHub upload.
+
+### Fixed
+
+- **SARIF rule help URI**: `sarifRuleHelpURI` now points to `https://skill.agore.dev/en/docs/reference/lint-rules` instead of the removed `/docs/user/reference/...` path.
+- **Root-skill change filtering**: `FilterChanged` treats `README.zh-CN.md` like `README.md` and `README.zh.md`, so editing the Chinese README no longer triggers root-skill CI work.
 
 ## [0.2.0] - 2026-12-06
 

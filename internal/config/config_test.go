@@ -178,3 +178,79 @@ func TestExistsAndValidate(t *testing.T) {
 		t.Fatal("expected invalid publisher error")
 	}
 }
+
+func TestLintOverridesParseAndResolve(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agore.yaml")
+	content := `version: 1
+skill:
+  lint:
+    strict: false
+    ignore: [TRIG-001]
+    budgets:
+      description_max_tokens: 120
+      body_max_tokens: 2500
+      body_max_lines: 300
+    overrides:
+      diataxis:
+        strict: true
+        ignore: [CTX-003, TRIG-001]
+        budgets:
+          description_max_tokens: 140
+      skills/other-skill/:
+        budgets:
+          body_max_lines: 120
+`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Skill.Lint.Overrides) != 2 {
+		t.Fatalf("overrides = %#v", cfg.Skill.Lint.Overrides)
+	}
+	diataxis := cfg.Skill.Lint.Overrides["diataxis"]
+	if diataxis.Strict == nil || !*diataxis.Strict || !reflect.DeepEqual(diataxis.Ignore, []string{"CTX-003", "TRIG-001"}) || diataxis.Budgets.DescriptionMaxTokens != 140 {
+		t.Fatalf("diataxis override = %#v", diataxis)
+	}
+	resolved := cfg.Skill.Lint.ForSkill("diataxis", "skills/diataxis")
+	if !resolved.Strict || resolved.Budgets.DescriptionMaxTokens != 140 || resolved.Budgets.BodyMaxTokens != 2500 || resolved.Budgets.BodyMaxLines != 300 {
+		t.Errorf("resolved diataxis = %#v", resolved)
+	}
+	if !reflect.DeepEqual(resolved.Ignore, []string{"TRIG-001", "CTX-003"}) {
+		t.Errorf("resolved ignore = %#v", resolved.Ignore)
+	}
+	pathResolved := cfg.Skill.Lint.ForSkill("other-skill", "skills/other-skill")
+	if pathResolved.Budgets.BodyMaxLines != 120 || pathResolved.Budgets.DescriptionMaxTokens != 120 || pathResolved.Strict {
+		t.Errorf("path resolved = %#v", pathResolved)
+	}
+	unchanged := cfg.Skill.Lint.ForSkill("demo-skill", "skills/demo-skill")
+	if unchanged.Strict || unchanged.Budgets.DescriptionMaxTokens != 120 || !reflect.DeepEqual(unchanged.Ignore, []string{"TRIG-001"}) {
+		t.Errorf("fallback resolved = %#v", unchanged)
+	}
+	withoutOverrides := Default().Skill.Lint
+	if got := withoutOverrides.ForSkill("diataxis", "skills/diataxis"); !reflect.DeepEqual(got, withoutOverrides) {
+		t.Errorf("no-overrides resolution changed config: %#v", got)
+	}
+	explicitFalse := false
+	base := LintConfig{Ignore: []string{"TRIG-001"}, Budgets: BudgetConfig{DescriptionMaxTokens: 120}, Overrides: map[string]LintOverride{
+		"demo-skill": {Strict: &explicitFalse, Ignore: []string{"CTX-003"}},
+	}}
+	resolved = base.ForSkill("demo-skill", "")
+	if resolved.Strict || !reflect.DeepEqual(resolved.Ignore, []string{"TRIG-001", "CTX-003"}) || len(base.Ignore) != 1 {
+		t.Errorf("slice isolation / strict false failed: %#v base=%#v", resolved, base)
+	}
+	roundTripPath := filepath.Join(t.TempDir(), "agore.yaml")
+	cfg.Skill.Lint = base
+	if err := Save(roundTripPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := Load(roundTripPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := reloaded.Skill.Lint.Overrides["demo-skill"]; o.Strict == nil || *o.Strict || !reflect.DeepEqual(o.Ignore, []string{"CTX-003"}) {
+		t.Errorf("round-tripped override = %#v", o)
+	}
+}

@@ -144,7 +144,7 @@ description should clearly state trigger conditions (e.g., "Use when...") and be
 
 **级别**：Warning（上下文预算超标）
 
-**触发条件**：以下任一项超限时触发：L1 Token 超过 `skill.lint.budgets.description_max_tokens`（默认 `120`）。L2 Token 超过 `body_max_tokens`（默认 `2500`）。L2 行数超过 `body_max_lines`（默认 `300`）。配置值小于等于 0 时自动回落默认值。
+**触发条件**：以下任一项超限时触发：L1 Token 超过 `skill.lint.budgets.description_max_tokens`（默认 `120`）。L2 Token 超过 `body_max_tokens`（默认 `2500`）。L2 行数超过 `body_max_lines`（默认 `300`）。配置值小于等于 0 时自动回落默认值。可以通过 `skill.lint.overrides.<name|path>.budgets` 为单个 Skill 覆盖非零预算字段，其他 Skill 继续使用全局预算。
 
 ```text
 context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)
@@ -191,10 +191,10 @@ file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
 **触发条件**：按匹配项报告。扫描 `SKILL.md` 以及所有存在的文本附属文件，匹配以下正则：
 
 ```regex
-(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)
+(sk-(?:(?:proj|svcacct|admin|ant)-[a-zA-Z0-9_-]{20,}|[a-zA-Z0-9]{20,})|github_pat_[a-zA-Z0-9_]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)
 ```
 
-涵盖 OpenAI 风格 `sk-` 密钥、GitHub 个人访问令牌（`ghp_`）、AWS Access Key ID（`AKIA`），以及 `/Users/`、`/home/`、`C:\Users\` 等本机绝对路径。二进制文件（前 512 字节含 NUL 字节）以及被文件过滤管道跳过的文件不参与扫描。同一文件中的重复匹配仅报告一次。
+涵盖传统与现代 OpenAI `sk-`、`sk-proj-`、`sk-svcacct-`、`sk-admin-` 密钥、Anthropic `sk-ant-` 密钥、GitHub Fine-grained 令牌（`github_pat_`）、经典 GitHub 令牌（`ghp_`）、AWS Access Key ID（`AKIA`），以及 `/Users/`、`/home/`、`C:\Users\` 等本机绝对路径。常见占位符（例如 `your-key`、`example`、`placeholder`、`sk-xxxx…` 这类重复字符示例）会被忽略，避免误报。二进制文件（前 512 字节含 NUL 字节）以及被文件过滤管道跳过的文件不参与扫描。同一文件中的重复匹配仅报告一次。
 
 ```text
 potential hardcoded secret or local absolute path detected in %s: %s

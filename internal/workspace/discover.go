@@ -92,6 +92,7 @@ func hasSkillFile(dir string) bool {
 	_, err := skill.FindEntryFile(dir)
 	return err == nil
 }
+
 // Select is part of the public package API.
 func Select(root string, patterns []string, explicit []string) ([]Target, error) {
 	all, err := Discover(root, patterns)
@@ -144,8 +145,10 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 	}
 	return selected, nil
 }
+
 // ChangedFiles is part of the public package API.
 func ChangedFiles(root, base string) ([]string, error) { return git.ChangedFiles(root, base) }
+
 // FilterChanged is part of the public package API.
 func FilterChanged(targets []Target, files []string) []Target {
 	if len(files) == 0 {
@@ -156,7 +159,7 @@ func FilterChanged(targets []Target, files []string) []Target {
 		for _, file := range files {
 			file = filepath.ToSlash(filepath.Clean(file))
 			if target.RelPath == "." {
-				if file == "agore.yaml" || file == "README.md" || file == "README.zh.md" || strings.HasPrefix(file, ".github/") {
+				if file == "agore.yaml" || file == "README.md" || file == "README.zh.md" || file == "README.zh-CN.md" || strings.HasPrefix(file, ".github/") {
 					continue
 				}
 				filtered = append(filtered, target)

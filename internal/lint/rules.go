@@ -1,4 +1,5 @@
 package lint
+
 import (
 	"fmt"
 	"github.com/agore-dev/agore-skill/internal/skill"
@@ -10,20 +11,28 @@ import (
 	"unicode"
 	"unicode/utf8"
 )
+
 const (
 	maxNameLength          = 64
 	maxDescriptionLength   = 1024
 	maxCompatibilityLength = 500
 )
+
 var (
-	secretRe     = regexp.MustCompile(`(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)`)
-	asciiTrigger = regexp.MustCompile(`(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b`)
+	secretRe            = regexp.MustCompile(`(sk-(?:(?:proj|svcacct|admin|ant)-[a-zA-Z0-9_-]{20,}|[a-zA-Z0-9]{20,})|github_pat_[a-zA-Z0-9_]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)`)
+	secretPlaceholderRe = regexp.MustCompile(`(?i)(?:your|example|placeholder|sample|dummy|changeme|change[-_]?me|replace[-_]?me|fake|redacted|xxxx|key[-_]?here|token[-_]?here)`)
+	asciiTrigger        = regexp.MustCompile(`(?i)\b(?:use when|use this|trigger|when the user|when working|applies when|for)\b`)
 )
+
 func frontmatterLine(s *skill.Skill, key string) int {
 	fmLines, _, ok := splitFrontmatter(rawSkillContent(s))
-	if !ok { return 1 }
+	if !ok {
+		return 1
+	}
 	for i, line := range fmLines {
-		if topLevelKeyLine(trimLineEOL(line), key) { return i + 1 }
+		if topLevelKeyLine(trimLineEOL(line), key) {
+			return i + 1
+		}
 	}
 	return 1
 }
@@ -42,45 +51,62 @@ func ruleSpec001(c *ruleContext) []Diagnostic {
 	return nil
 }
 func ruleSpec002(c *ruleContext) []Diagnostic {
-	if c.skill == nil { return nil }
+	if c.skill == nil {
+		return nil
+	}
 	name, dirName := c.skill.Frontmatter.Name, filepath.Base(c.skill.Dir)
 	message := spec002Violation(name, dirName)
-	if message == "" { return nil }
+	if message == "" {
+		return nil
+	}
 	return []Diagnostic{c.diagAt("SPEC-002", SeverityError, entryFileName(c.skill), message, frontmatterLine(c.skill, "name"))}
 }
+
 // spec002Valid is the single validity check shared by diagnostics and repairs.
 // It trims and NFKC-normalizes both the name and the directory base name,
 // measures code points, and applies the Unicode name rules.
 func spec002Valid(name, dirName string) bool { return spec002Violation(name, dirName) == "" }
+
 // spec002Violation returns the diagnostic message for an invalid SPEC-002
 // name, or an empty string when the name is valid.
 func spec002Violation(rawName, dirBase string) string {
 	trimmed := strings.TrimSpace(rawName)
-	if trimmed == "" { return "frontmatter name is required" }
+	if trimmed == "" {
+		return "frontmatter name is required"
+	}
 	name, dirName := norm.NFKC.String(trimmed), norm.NFKC.String(dirBase)
 	if count := utf8.RuneCountInString(name); count > maxNameLength {
 		return fmt.Sprintf("frontmatter name %q must be at most %d characters (got %d)", name, maxNameLength, count)
 	}
-	if strings.ToLower(name) != name { return fmt.Sprintf("frontmatter name %q must be lowercase", name) }
+	if strings.ToLower(name) != name {
+		return fmt.Sprintf("frontmatter name %q must be lowercase", name)
+	}
 	if strings.HasPrefix(name, "-") || strings.HasSuffix(name, "-") {
 		return fmt.Sprintf("frontmatter name %q must not start or end with a hyphen", name)
 	}
-	if strings.Contains(name, "--") { return fmt.Sprintf("frontmatter name %q must not contain consecutive hyphens", name) }
+	if strings.Contains(name, "--") {
+		return fmt.Sprintf("frontmatter name %q must not contain consecutive hyphens", name)
+	}
 	for _, r := range name {
 		if !unicode.IsLetter(r) && !unicode.IsNumber(r) && r != '-' {
 			return fmt.Sprintf("frontmatter name %q may contain only Unicode letters, numbers, and hyphens", name)
 		}
 	}
-	if name != dirName { return fmt.Sprintf("frontmatter name %q must match directory name %q", name, dirBase) }
+	if name != dirName {
+		return fmt.Sprintf("frontmatter name %q must match directory name %q", name, dirBase)
+	}
 	return ""
 }
+
 // nameLowercaseCandidate is the single decision point for a name-case fix. It
 // derives the replacement from the trimmed, NFKC-normalized name and accepts
 // it only when lowercasing changes it and the result passes SPEC-002.
 func nameLowercaseCandidate(name, dirName string) (string, bool) {
 	normalized := norm.NFKC.String(strings.TrimSpace(name))
 	lower := strings.ToLower(normalized)
-	if lower == normalized || !spec002Valid(lower, dirName) { return "", false }
+	if lower == normalized || !spec002Valid(lower, dirName) {
+		return "", false
+	}
 	return lower, true
 }
 func ruleSpec003(c *ruleContext) []Diagnostic {
@@ -104,28 +130,44 @@ func ruleLayout001(c *ruleContext) []Diagnostic {
 	if c.skill != nil && c.skill.RelPath != "" {
 		rel = filepath.ToSlash(filepath.Clean(c.skill.RelPath))
 	}
-	if rel == "." || len(strings.Split(rel, "/")) <= 2 { return nil }
+	if rel == "." || len(strings.Split(rel, "/")) <= 2 {
+		return nil
+	}
 	return []Diagnostic{c.diag("LAYOUT-001", SeverityError, c.entryName(),
 		fmt.Sprintf("skill directory %q is nested too deeply for skills.sh discovery (use root, <name>, or skills/<name>)", rel))}
 }
 func ruleTrig001(c *ruleContext) []Diagnostic {
 	description := strings.TrimSpace(c.skill.Frontmatter.Description)
 	hasTrigger := asciiTrigger.MatchString(description) || strings.Contains(description, "适用于") || strings.Contains(description, "当")
-	if utf8.RuneCountInString(description) >= 40 && hasTrigger { return nil }
+	if utf8.RuneCountInString(description) >= 40 && hasTrigger {
+		return nil
+	}
 	return []Diagnostic{c.diagAt("TRIG-001", SeverityWarning, c.entryName(), `description should clearly state trigger conditions (e.g., "Use when...") and be at least 40 chars`, frontmatterLine(c.skill, "description"))}
 }
 func ruleCtx001(c *ruleContext) []Diagnostic {
-	if c.report == nil { return nil }
+	if c.report == nil {
+		return nil
+	}
 	b := c.cfg.Budgets
-	if b.DescriptionMaxTokens <= 0 { b.DescriptionMaxTokens = 120 }
-	if b.BodyMaxTokens <= 0 { b.BodyMaxTokens = 2500 }
-	if b.BodyMaxLines <= 0 { b.BodyMaxLines = 300 }
-	if c.report.L1Tokens <= b.DescriptionMaxTokens && c.report.L2Tokens <= b.BodyMaxTokens && c.report.L2Lines <= b.BodyMaxLines { return nil }
+	if b.DescriptionMaxTokens <= 0 {
+		b.DescriptionMaxTokens = 120
+	}
+	if b.BodyMaxTokens <= 0 {
+		b.BodyMaxTokens = 2500
+	}
+	if b.BodyMaxLines <= 0 {
+		b.BodyMaxLines = 300
+	}
+	if c.report.L1Tokens <= b.DescriptionMaxTokens && c.report.L2Tokens <= b.BodyMaxTokens && c.report.L2Lines <= b.BodyMaxLines {
+		return nil
+	}
 	return []Diagnostic{c.diag("CTX-001", SeverityWarning, c.entryName(),
 		fmt.Sprintf("context budget exceeded: L1=%d/%d tokens, L2=%d/%d tokens (%d/%d lines)", c.report.L1Tokens, b.DescriptionMaxTokens, c.report.L2Tokens, b.BodyMaxTokens, c.report.L2Lines, b.BodyMaxLines))}
 }
 func ctxItems(c *ruleContext, ruleID, severity, format string, items []string) []Diagnostic {
-	if c.report == nil { return nil }
+	if c.report == nil {
+		return nil
+	}
 	diagnostics := make([]Diagnostic, 0, len(items))
 	for _, item := range items {
 		diagnostics = append(diagnostics, c.diag(ruleID, severity, item, fmt.Sprintf(format, item)))
@@ -133,11 +175,15 @@ func ctxItems(c *ruleContext, ruleID, severity, format string, items []string) [
 	return diagnostics
 }
 func ruleCtx002(c *ruleContext) []Diagnostic {
-	if c.report != nil { return ctxItems(c, "CTX-002", SeverityError, "referenced file %q does not exist in skill directory", c.report.BrokenRefs) }
+	if c.report != nil {
+		return ctxItems(c, "CTX-002", SeverityError, "referenced file %q does not exist in skill directory", c.report.BrokenRefs)
+	}
 	return nil
 }
 func ruleCtx003(c *ruleContext) []Diagnostic {
-	if c.report != nil { return ctxItems(c, "CTX-003", SeverityWarning, fmt.Sprintf("file %%q is never referenced in %s (progressive disclosure orphan)", c.entryName()), c.report.OrphanFiles) }
+	if c.report != nil {
+		return ctxItems(c, "CTX-003", SeverityWarning, fmt.Sprintf("file %%q is never referenced in %s (progressive disclosure orphan)", c.entryName()), c.report.OrphanFiles)
+	}
 	return nil
 }
 func ruleSec001(c *ruleContext) []Diagnostic {
@@ -149,16 +195,24 @@ func ruleSec001(c *ruleContext) []Diagnostic {
 	raw := c.skill.Raw
 	if raw == nil {
 		p := c.skill.Path
-		if p == "" && c.skill.Dir != "" { p = filepath.Join(c.skill.Dir, entry) }
+		if p == "" && c.skill.Dir != "" {
+			p = filepath.Join(c.skill.Dir, entry)
+		}
 		raw, _ = os.ReadFile(p)
 	}
 	files := []pair{{entry, raw}}
 	if c.report != nil {
 		for _, f := range c.report.Files {
-			if !f.Exists || f.Binary || f.RelPath == entry { continue }
+			if !f.Exists || f.Binary || f.RelPath == entry {
+				continue
+			}
 			data := f.Content
-			if data == nil { data, _ = os.ReadFile(filepath.Join(c.skill.Dir, filepath.FromSlash(f.RelPath))) }
-			if data != nil { files = append(files, pair{f.RelPath, data}) }
+			if data == nil {
+				data, _ = os.ReadFile(filepath.Join(c.skill.Dir, filepath.FromSlash(f.RelPath)))
+			}
+			if data != nil {
+				files = append(files, pair{f.RelPath, data})
+			}
 		}
 	}
 	diagnostics := []Diagnostic{}
@@ -167,8 +221,13 @@ func ruleSec001(c *ruleContext) []Diagnostic {
 		content := string(f.data)
 		for _, loc := range secretRe.FindAllStringIndex(content, -1) {
 			match := content[loc[0]:loc[1]]
+			if isPlaceholderSecret(match) {
+				continue
+			}
 			key := f.label + "\x00" + match
-			if _, ok := seen[key]; ok { continue }
+			if _, ok := seen[key]; ok {
+				continue
+			}
 			seen[key] = struct{}{}
 			line := 1 + strings.Count(content[:loc[0]], "\n")
 			diagnostics = append(diagnostics, c.diagAt("SEC-001", SeverityError, f.label,
@@ -177,8 +236,33 @@ func ruleSec001(c *ruleContext) []Diagnostic {
 	}
 	return diagnostics
 }
+func isPlaceholderSecret(match string) bool {
+	lower := strings.ToLower(match)
+	credential := strings.HasPrefix(lower, "sk-") || strings.HasPrefix(lower, "github_pat_") || strings.HasPrefix(lower, "ghp_") || strings.HasPrefix(lower, "akia")
+	if !credential {
+		return false
+	}
+	if secretPlaceholderRe.MatchString(lower) {
+		return true
+	}
+	run, previous := 0, rune(0)
+	for _, r := range lower {
+		if r == previous {
+			run++
+		} else {
+			previous, run = r, 1
+		}
+		if run >= 8 {
+			return true
+		}
+	}
+	return false
+}
+
 func ruleSec002(c *ruleContext) []Diagnostic {
-	if c.report == nil { return nil }
+	if c.report == nil {
+		return nil
+	}
 	var diagnostics []Diagnostic
 	for _, f := range c.report.Files {
 		if f.Exists && f.Category == "scripts" && (!f.Executable || !f.HasShebang) {
@@ -189,8 +273,14 @@ func ruleSec002(c *ruleContext) []Diagnostic {
 	return diagnostics
 }
 func entryFileName(s *skill.Skill) string {
-	if s == nil { return skill.FileName }
-	if s.FileName != "" { return s.FileName }
-	if s.Path != "" { return filepath.Base(s.Path) }
+	if s == nil {
+		return skill.FileName
+	}
+	if s.FileName != "" {
+		return s.FileName
+	}
+	if s.Path != "" {
+		return filepath.Base(s.Path)
+	}
 	return skill.FileName
 }

@@ -120,7 +120,7 @@ description: inspect --json、lint --json 诊断数组与 lint --sarif 的完整
 
 `--sarif` 输出缩进 2 空格的 [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) 日志（与 `--json` 互斥）：
 
-- 包含单个 `run`，`tool.driver.name` 为 `agore-skill`，并声明全部 10 条规则的 `id`、`name`、`shortDescription`、`helpUri`（指向 [10 条 Lint 规则一览](./lint-rules.mdx)）与 `defaultConfiguration.level`。
+- 包含单个 `run`，`tool.driver.name` 为 `agore-skill`，并声明全部 10 条规则的 `id`、`name`、`shortDescription`、`helpUri`（固定为 `https://skill.agore.dev/en/docs/reference/lint-rules`，指向 [10 条 Lint 规则一览](./lint-rules.mdx)）与 `defaultConfiguration.level`。
 - 每条诊断映射为一个 `result`：
   - `ruleId` 对应规则 ID，`ruleIndex` 指向规则在 `rules` 中的下标。`level` 将 `Error` 映射为 `"error"`、`Warning` 映射为 `"warning"`。
   - `message.text` 在已知 Skill 名称时以 `[<skill>] ` 作为前缀。
