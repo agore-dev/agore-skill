@@ -20,7 +20,7 @@ Output "docs/public/demos/lint-release.gif"
 # --- Recording settings -------------------------------------------------
 
 Set Width 1280
-Set Height 570
+Set Height 640
 Set FontSize 18
 Set Framerate 24
 Set TypingSpeed 20ms

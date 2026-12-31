@@ -86,7 +86,7 @@ const zh: Copy = {
   ],
   existingSteps: [
     { title: '无需改动目录结构', text: '在仓库根目录跑 agore-skill init，单 Skill 仓和多 Skill Monorepo 自动共用同一套发现规则，无需配置 mode。' },
-    { title: '先查改动，不扫全仓', text: '用 --skill 指定单个 Skill，或在 PR 里加 --changed 只检查本次改动的目录。' },
+    { title: '先查改动，不扫全仓', text: '用位置参数 [target...] 指定单个 Skill（inspect/lint 均支持），或在 PR 里加 --changed 只检查本次改动的目录。' },
     { title: '零风险试打快照', text: '用 --snapshot --clean 验证归档内容与文件过滤，不碰任何现有文件。' },
   ],
   existingWindowTitle: 'agore-skill — 已有仓库根目录',
@@ -151,7 +151,7 @@ const en: Copy = {
   ],
   existingSteps: [
     { title: 'No directory reshuffling', text: 'Run agore-skill init at the repository root: single-skill repos and multi-skill monorepos share the same discovery rules, with no mode field to configure.' },
-    { title: 'Check what changed, not the whole repo', text: 'Target one Skill with --skill, or add --changed in PRs to check only the directories touched by the current change.' },
+    { title: 'Check what changed, not the whole repo', text: 'Target one Skill with positional [target...] arguments (supported by inspect and lint), or add --changed in PRs to check only the directories touched by the current change.' },
     { title: 'Rehearse risk-free with a snapshot', text: 'Use --snapshot --clean to verify archive contents and file filtering without touching any existing file.' },
   ],
   existingWindowTitle: 'agore-skill — existing repo root',

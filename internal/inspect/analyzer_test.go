@@ -215,8 +215,16 @@ func TestAnalyzeExcludesAndBinary(t *testing.T) {
 	if !blob.Binary || blob.Tokens != 0 || blob.Lines != 0 || blob.Content != nil {
 		t.Errorf("blob = %#v", blob)
 	}
-	if isBinaryData(nil) || isBinaryData([]byte("plain")) || !isBinaryData([]byte("head\x00tail")) || isBinaryData([]byte(strings.Repeat("a", 600)+"\x00")) {
-		t.Error("binary detection mismatch")
+	// Binary detection only inspects the first 512 bytes, so a NUL byte after
+	// the sample window is treated as text.
+	lateDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(lateDir, "late.bin"), []byte(strings.Repeat("a", 600)+"\x00"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var total int64
+	lateData, lateBinary, _, err := readSkillFile(filepath.Join(lateDir, "late.bin"), &total)
+	if err != nil || lateBinary || len(lateData) == 0 {
+		t.Errorf("late binary classification = %v, %v, %v", lateData, lateBinary, err)
 	}
 }
 

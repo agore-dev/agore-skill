@@ -1,11 +1,11 @@
 ---
 title: JSON & SARIF
-description: Field-by-field reference for inspect --json, lint --json diagnostics, lint --sarif, and the offline token estimator.
+description: Field-by-field reference for inspect --format json, lint --format json diagnostics, lint --format sarif, and the offline token estimator.
 ---
 
-`agore-skill` offers three structured outputs for automation and CI tooling: `inspect --json`, `lint --json`, and `lint --sarif`. Key names below match the serialized output exactly.
+`agore-skill` offers three structured outputs for automation and CI tooling: `inspect --format json`, `lint --format json`, and `lint --format sarif`. Key names below match the serialized output exactly.
 
-## The `inspect --json` report structure
+## The `inspect --format json` report structure
 
 The output is a 2-space-indented JSON array (`[]inspect.Report`) with one object per skill:
 
@@ -84,15 +84,15 @@ Example output:
 ]
 ```
 
-## The `lint --json` diagnostic structure
+## The `lint --format json` diagnostic structure
 
 The output is a **flat JSON array** across all linted skills (`[]` when clean):
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `rule_id` | `string` | Rule ID (`SPEC-001` … `SEC-002`). |
-| `severity` | `string` | `"Error"` or `"Warning"`. |
-| `skill` | `string` | Skill frontmatter `name` (empty when unparseable). |
+| `severity` | `string` | Lowercase `"error"` or `"warning"` (aligned with SARIF). |
+| `skill_name` | `string` | Skill frontmatter `name` (empty when unparseable). |
 | `skill_dir` | `string` | Skill directory relative to the workspace root. Omitted when empty. |
 | `file` | `string` | Offending file (`SKILL.md`/`skill.md` or relative path). Omitted when empty. |
 | `message` | `string` | Formatted rule message. |
@@ -104,8 +104,8 @@ Example diagnostic:
 ```json
 {
   "rule_id": "SPEC-002",
-  "severity": "Error",
-  "skill": "MySkill",
+  "severity": "error",
+  "skill_name": "MySkill",
   "skill_dir": "skills/myskill",
   "file": "SKILL.md",
   "message": "frontmatter name \"MySkill\" must be lowercase",
@@ -116,16 +116,16 @@ Example diagnostic:
 
 Safe repairs are computed lazily by `lint --fix` / `--fix-dry-run` from the diagnostic and the skill state; they are not serialized into JSON diagnostics.
 
-## The `lint --sarif` log structure
+## The `lint --format sarif` log structure
 
-`--sarif` emits a 2-space-indented [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log (mutually exclusive with `--json`):
+`--format sarif` emits a 2-space-indented [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log:
 
 - It contains a single `run` whose `tool.driver.name` is `agore-skill`, declaring all ten rules with `id`, `name`, `shortDescription`, `helpUri` (`https://skill.agore.dev/en/docs/reference/lint-rules`, linking to [Lint rules](./lint-rules.mdx)), and `defaultConfiguration.level`.
 - Each diagnostic maps to one `result`:
-  - `ruleId` carries the rule ID and `ruleIndex` points into `rules`; `level` maps `Error` to `"error"` and `Warning` to `"warning"`.
-  - `message.text` is prefixed with `[<skill>] ` when the skill name is known.
+  - `ruleId` carries the rule ID and `ruleIndex` points into `rules`; `level` maps diagnostic severity to lowercase `"error"` / `"warning"`.
+  - `message.text` is prefixed with `[<skill>] ` when the skill name is known. Tokens in `SEC-001` messages are always redacted (for example `sk-proj-****`, `ghp_****`, `/Users/<redacted>`).
   - `partialFingerprints.primaryLocationLineHash` provides a stable fingerprint.
-  - `locations[0].physicalLocation.artifactLocation.uri` is a forward-slash path relative to the workspace root (the skill directory joined with the diagnostic file); `locations` is omitted when no file is associated.
+  - `locations[0].physicalLocation.artifactLocation.uri` is a forward-slash path relative to the workspace root (the skill directory joined with the diagnostic file, with each path segment escaped via `url.PathEscape`); `locations` is omitted when no file is associated.
   - `physicalLocation.region` (`startLine`, `startColumn`) is emitted only when `line > 0`; file-level rules emit no `region`.
 - Clean runs emit an empty `results` array. Exit code semantics are identical to plain lint, which makes it a drop-in for `github/codeql-action/upload-sarif` (with `if: always()`).
 

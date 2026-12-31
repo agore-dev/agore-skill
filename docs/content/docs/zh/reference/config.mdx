@@ -8,9 +8,12 @@ description: agore.yaml 全部字段的类型、默认值、容错规则与兼�
 默认读取当前工作目录下的 `agore.yaml`（可通过全局 `--config` 参数覆盖）：
 
 - **允许缺失**：没有配置文件时自动套用内置默认值，`init`、`create`、`inspect`、`lint` 以及 `release --snapshot` 均可零配置运行。只有正式（非快照）`release` 强制要求存在 `agore.yaml`。
-- **缺省补全**：配置文件中省略的字段会自动回落到默认值（例如省略 `skill.lint.budgets` 时自动采用默认预算）。
-- **容忍未知键**：`agore` 是统一顶层命名空间，`skill` 是其中一个子域。文件里出现其他子域（例如 `eval:`）或未知嵌套字段会被静默忽略，不会报错。
-- **严格校验项**：除 YAML 语法错误（`parse config <path>: ...`）外，唯一会触发校验失败的取值是 `skill.release.publishers[].type`，只允许 `github`、`clawhub`。
+- **缺省补全**：配置文件中省略的字段会自动回落到默认值（例如省略 `skill.lint.budgets` 时自动采用默认预算）；缺少 `version` 时默认按 `1` 处理。
+- **放行并保留顶层兄弟域**：其他顶层子域（例如 `eval:`）会被放行并由 `agore-skill` 忽略；`init --force` 覆写已有 `agore.yaml` 时会保留未知顶层兄弟域。
+- **自有子树严格解码**：`version`、`project`、`workspace`、`skill` 使用 `KnownFields(true)` 严格解码。拼错的嵌套字段与已废弃的 `skill.release.exclude` 会立即报错 `parse config <path>: ...`。
+- **聚合校验**：`Validate` 一次聚合报告全部配置错误，包括 `version != 1`、未知 Lint 规则 ID、负数预算、`type: github` 配置 `slug`、重复发布器类型、无法编译的 `skill.exclude` Glob、非法 `workspace.base` 分支名。
+- **大小上限**：超过 1 MiB 的配置文件会被拒绝。
+- **原子写盘**：`agore.yaml` 通过同目录临时文件 + `Sync` + `Chmod` + `Rename` 原子写入。
 
 ## 完整示例
 
@@ -82,7 +85,7 @@ skill:
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `base` | `string` | `"main"` | `--changed` 增量检查的基准分支（执行 `git diff <base>...HEAD`，并始终叠加未提交的工作区改动）。 |
+| `base` | `string` | `"main"` | `--changed` 增量检查的基准分支（执行 `git diff <base>...HEAD`，并始终叠加未提交的工作区改动）。必须是合法 Git 分支名：不得以 `-` 开头，不得包含引号、反引号、空白、控制字符、`..`、`//`，不得以 `.` 或 `.lock` 结尾。 |
 
 ### `skill`
 
@@ -97,8 +100,8 @@ skill:
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `strict` | `bool` | `false` | 为 `true` 时将 `Warning` 视为失败。命令行 `--strict` 会强制开启。在 `agore.yaml` 中开启后 `release` 也会因 Warning 阻断。 |
-| `ignore` | `[]string` | `[]` | 全局跳过的 Lint 规则 ID 列表（如 `["TRIG-001", "CTX-003"]`）。未知 ID 会被静默忽略。 |
+| `strict` | `bool` | `false` | 为 `true` 时将 `Warning` 视为失败。命令行 `--strict` 会强制开启，显式 `--strict=false` 可覆盖配置中的 `true`。在 `agore.yaml` 中开启后 `release` 也会因 Warning 阻断。 |
+| `ignore` | `[]string` | `[]` | 全局跳过的 Lint 规则 ID 列表（如 `["TRIG-001", "CTX-003"]`）。仅接受已知 10 条规则 ID，未知 ID 会校验失败。 |
 | `budgets` | `object` | 见下文 | `CTX-001` 规则和 `inspect` 进度条使用的上下文预算上限。 |
 | `overrides` | `map[string]object` | `{}` | 按 Skill 名称或相对路径配置的局部覆盖，例如 `diataxis` 或 `skills/diataxis`。 |
 
@@ -110,7 +113,7 @@ skill:
 | --- | --- | --- | --- |
 | `strict` | `bool`（可选） | 继承全局值 | 仅对该 Skill 覆盖 `skill.lint.strict`，省略字段时继承全局配置。 |
 | `ignore` | `[]string` | `[]` | 追加到全局 `skill.lint.ignore` 列表的规则 ID（自动去重）。 |
-| `budgets` | `object` | 继承全局值 | 局部预算覆盖，仅正数字段会替换全局预算，零值或省略字段继续继承全局值。 |
+| `budgets` | `object` | 继承全局值 | 局部预算覆盖使用独立 `BudgetOverride`（`*int` + `omitempty`），省略字段不会序列化为零值污染配置。仅正数字段会替换全局预算，负数会校验失败。 |
 
 ### `skill.lint.budgets`
 
@@ -120,13 +123,28 @@ skill:
 | `body_max_tokens` | `int` | `2500` | L2 正文（`SKILL.md` body）Token 上限。 |
 | `body_max_lines` | `int` | `300` | L2 正文行数上限。 |
 
-任何预算设为 `0` 或负数时，会被视为未配置并自动回落到默认值。
+负数预算会校验失败；运行时 `<= 0` 的值视为未配置并自动回落到默认值，局部覆盖仅应用正数值。
 
 ### `skill.release`
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `publishers` | `[]object` | `[{type: github}]` | 按顺序执行的发布器列表。`type` 仅支持 `github`、`clawhub`，否则加载失败并报错 `unsupported publisher type "<t>" (allowed: github, clawhub)`。不存在 `type: bundle` 发布器。每项支持可选的 `slug` 字段（仅 `clawhub` 发布器读取，作为提交 payload 的 `slug` 覆盖默认名称）。`github` 与 `clawhub` 均通过纯 HTTPS 接口提交，分别使用 `GITHUB_TOKEN` 与 `CLAWHUB_TOKEN`（ClawHub 直接流式上传过滤后的 Skill 目录，直传上限 4MB）。 |
+| `publishers` | `[]object` | `[{type: github}]` | 严格按声明顺序执行的发布器列表。`type` 仅支持 `github`、`clawhub`（非法值报错 `unsupported publisher type "<t>" (allowed: github, clawhub)`；重复类型会被拒绝；不存在 `type: bundle`）。`slug` 仅允许用于 `clawhub`，`type: github` 配置 `slug` 会校验失败。两个发布器均要求 HTTPS API 地址，分别使用 `GITHUB_TOKEN` 与 `CLAWHUB_TOKEN`（ClawHub 复用打包文件清单直接流式上传，4MB 上限包含 multipart 开销）。 |
+
+## 校验速查
+
+| 条件 | 结果 |
+| --- | --- |
+| 缺少 `version` | 默认按 `1` 处理 |
+| `version` 不是 `1` | 校验失败 |
+| 未知顶层兄弟域（如 `eval:`） | 允许，`init --force` 会保留 |
+| `version`/`project`/`workspace`/`skill` 下出现未知键 | 严格解码报错 |
+| `skill.lint.ignore` 或 `overrides.*.ignore` 含未知规则 ID | 校验失败 |
+| 基础预算或局部覆盖预算 `< 0` | 校验失败 |
+| `skill.exclude` Glob 无法编译 | 校验失败 |
+| 发布器类型重复 | 校验失败 |
+| `type: github` 配置非空 `slug` | 校验失败 |
+| `workspace.base` 不是合法分支名 | 校验失败 |
 
 ## 相关阅读
 

@@ -200,7 +200,7 @@ func TestBuildBundle(t *testing.T) {
 		t.Errorf("tar = %#v", got)
 	}
 	checksums, _ := os.ReadFile(bundle.ChecksumsPath)
-	for _, archive := range []string{bundle.ZipPath, bundle.TarPath} {
+	for _, archive := range []string{bundle.ZipPath, bundle.TarPath, bundle.ChangelogPath} {
 		data, _ := os.ReadFile(archive)
 		sum := sha256.Sum256(data)
 		wantLine := hex.EncodeToString(sum[:]) + "  " + filepath.Base(archive)
@@ -208,8 +208,13 @@ func TestBuildBundle(t *testing.T) {
 			t.Errorf("checksum missing %q in %q", wantLine, checksums)
 		}
 	}
+	// Checksums are computed while streaming, so re-reading archives is not
+	// required and the changelog participates in the manifest.
+	if !strings.Contains(string(checksums), filepath.Base(bundle.ChangelogPath)) {
+		t.Errorf("changelog not checksummed: %q", checksums)
+	}
 	changelog, _ := os.ReadFile(bundle.ChangelogPath)
-	for _, text := range []string{"## Install via skills.sh", "npx skills add demo@v0.0.0-snapshot --skill demo-skill", "## Changes"} {
+	for _, text := range []string{"## Install via skills.sh", "npx skills add owner/repo@v0.0.0-snapshot --skill demo-skill", "## Changes"} {
 		if !strings.Contains(string(changelog), text) {
 			t.Errorf("changelog missing %q:\n%s", text, changelog)
 		}
@@ -289,7 +294,7 @@ func TestBuildBundleInvalidInputsAndRootSkill(t *testing.T) {
 		{"empty dir", func(o *BuildOptions) { o.SkillDir = "" }, "skill directory"},
 		{"slash name", func(o *BuildOptions) { o.SkillName = "bad/name" }, "invalid skill name"},
 		{"missing version", func(o *BuildOptions) { o.Version = "" }, "version is required"},
-		{"missing skill", func(o *BuildOptions) { o.SkillDir = filepath.Join(root, "missing") }, "lint gate"},
+		{"missing skill", func(o *BuildOptions) { o.SkillDir = filepath.Join(root, "missing") }, "skill directory"},
 		{"exclude all", func(o *BuildOptions) { o.Exclude = []string{"**"}; o.Version = "v2.0.0" }, "no files"},
 	}
 	for _, tc := range cases {
@@ -369,21 +374,36 @@ func TestBundleWriteErrors(t *testing.T) {
 	if err := os.WriteFile(file, []byte("data"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeArchives(filepath.Join(dir, "blocker", "x"), filepath.Join(dir, "out.tar.gz"), "demo", nil); err == nil {
+	if _, _, err := writeArchives(filepath.Join(dir, "blocker", "x"), filepath.Join(dir, "out.tar.gz"), "demo", nil); err == nil {
 		t.Error("expected zip create error")
 	}
 	blocker := filepath.Join(dir, "blocker")
 	if err := os.MkdirAll(blocker, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeArchives(filepath.Join(dir, "out.zip"), blocker, "demo", nil); err == nil {
+	// Zip temp is created in the parent dir; make tar target directory
+	// unavailable via a missing parent path.
+	if _, _, err := writeArchives(filepath.Join(dir, "out.zip"), filepath.Join(dir, "missing-dir", "out.tar.gz"), "demo", nil); err == nil {
 		t.Error("expected tar create error")
 	}
-	if err := writeArchives(filepath.Join(dir, "out.zip"), filepath.Join(dir, "out.tar.gz"), "demo", []bundleEntry{{RelPath: "missing", AbsPath: filepath.Join(dir, "missing"), Mode: 0o644}}); err == nil {
+	if _, _, err := writeArchives(filepath.Join(dir, "out.zip"), filepath.Join(dir, "out.tar.gz"), "demo", []bundleEntry{{RelPath: "missing", AbsPath: filepath.Join(dir, "missing"), Mode: 0o644}}); err == nil {
 		t.Error("expected open error")
 	}
-	if err := writeChecksums(filepath.Join(dir, "sums.txt"), filepath.Join(dir, "missing")); err == nil {
+	tempsBefore, _ := filepath.Glob(filepath.Join(dir, ".agore-*"))
+	if len(tempsBefore) != 0 {
+		t.Errorf("temporary archives leaked: %#v", tempsBefore)
+	}
+	if err := writeChecksums(blocker, []checksumEntry{{name: "x", sum: "00"}}); err == nil {
 		t.Error("expected checksum error")
+	}
+	// A tag that is not on HEAD must fail non-snapshot builds.
+	rootTag, skillTagDir := writeFixtureSkill(t)
+	if _, _, err := writeArchives(filepath.Join(rootTag, "a.zip"), filepath.Join(rootTag, "a.tar.gz"), "demo", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := BuildBundle(BuildOptions{Root: rootTag, SkillDir: skillTagDir, SkillName: "demo-skill", RelPath: "skills/demo-skill", Version: "v1.0.0", Tag: "demo-skill/v1.0.0", LintConfig: testLintConfig()})
+	if err == nil || !strings.Contains(err.Error(), "verify tag") {
+		t.Errorf("non-head tag error = %v", err)
 	}
 	if err := writeChangelog(blocker, BuildOptions{SkillName: "demo", Version: "v1.0.0"}); err == nil {
 		t.Error("expected changelog write error")

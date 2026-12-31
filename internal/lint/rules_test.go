@@ -98,7 +98,15 @@ func TestRuleDiagnostics(t *testing.T) {
 			s := baseSkill(t)
 			s.Frontmatter.Name = tc.name
 			got := findRule(Lint(s, baseReport(t, s), defaultLintConfig()), "SPEC-002")
-			if len(got) != 1 || !strings.Contains(got[0].Message, tc.name) {
+			if len(got) == 0 {
+				t.Errorf("name=%q got=%#v", tc.name, got)
+				continue
+			}
+			combined := ""
+			for _, d := range got {
+				combined += d.Message + "\n"
+			}
+			if !strings.Contains(combined, tc.name) {
 				t.Errorf("name=%q got=%#v", tc.name, got)
 			}
 		}
@@ -402,23 +410,22 @@ func TestSpec002UnicodeAndNormalization(t *testing.T) {
 		label     string
 		dirName   string
 		name      string
-		want      string
+		want      []string
 		wantValid bool
 	}{
-		{label: "chinese", dirName: "技能", name: "技能", wantValid: true},
-		{label: "russian", dirName: "мой-навык", name: "мой-навык", wantValid: true},
-		{label: "nfc composed", dirName: "café", name: "café", wantValid: true},
-		{label: "nfd decomposed", dirName: "café", name: "cafe\u0301", wantValid: true},
-		{label: "fullwidth directory", dirName: "ｃａｆｅ", name: "cafe", wantValid: true},
+		{label: "ascii kebab", dirName: "demo-skill", name: "demo-skill", wantValid: true},
 		{label: "trimmed name", dirName: "spaced-name", name: "  spaced-name  ", wantValid: true},
-		{label: "64 cjk characters", dirName: strings.Repeat("技", 64), name: strings.Repeat("技", 64), wantValid: true},
-		{label: "65 cjk characters", dirName: strings.Repeat("技", 65), name: strings.Repeat("技", 65), want: "at most 64 characters"},
-		{label: "uppercase russian", dirName: "Мой-навык", name: "Мой-навык", want: "must be lowercase"},
-		{label: "consecutive hyphens", dirName: "my--skill", name: "my--skill", want: "consecutive hyphens"},
-		{label: "leading hyphen", dirName: "-leading", name: "-leading", want: "start or end with a hyphen"},
-		{label: "underscore", dirName: "my_skill", name: "my_skill", want: "Unicode letters, numbers, and hyphens"},
-		{label: "directory mismatch", dirName: "demo-skill", name: "other-name", want: "must match directory name"},
-		{label: "missing", dirName: "demo-skill", name: "", want: "name is required"},
+		{label: "chinese rejected", dirName: "技能", name: "技能", want: []string{"ASCII"}},
+		{label: "russian rejected", dirName: "мой-навык", name: "мой-навык", want: []string{"ASCII"}},
+		{label: "accented rejected", dirName: "café", name: "café", want: []string{"ASCII"}},
+		{label: "64 chars", dirName: strings.Repeat("a", 64), name: strings.Repeat("a", 64), wantValid: true},
+		{label: "65 chars", dirName: strings.Repeat("a", 65), name: strings.Repeat("a", 65), want: []string{"at most 64 characters"}},
+		{label: "uppercase", dirName: "MySkill", name: "MySkill", want: []string{"must be lowercase"}},
+		{label: "consecutive hyphens", dirName: "my--skill", name: "my--skill", want: []string{"consecutive hyphens"}},
+		{label: "leading hyphen", dirName: "-leading", name: "-leading", want: []string{"start or end with a hyphen"}},
+		{label: "underscore", dirName: "my_skill", name: "my_skill", want: []string{"ASCII letters"}},
+		{label: "directory mismatch", dirName: "demo-skill", name: "other-name", want: []string{"must match directory name"}},
+		{label: "missing", dirName: "demo-skill", name: "", want: []string{"name is required"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.label, func(t *testing.T) {
@@ -429,10 +436,25 @@ func TestSpec002UnicodeAndNormalization(t *testing.T) {
 				}
 				return
 			}
-			if len(got) != 1 || !strings.Contains(got[0].Message, tc.want) {
-				t.Fatalf("SPEC-002 = %#v, want message containing %q", got, tc.want)
+			if len(got) == 0 {
+				t.Fatalf("SPEC-002 = %#v, want diagnostics", got)
+			}
+			combined := ""
+			for _, d := range got {
+				combined += d.Message + "\n"
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(combined, want) {
+					t.Fatalf("SPEC-002 = %q, want message containing %q", combined, want)
+				}
 			}
 		})
+	}
+	// Every naming error is reported at once instead of early returning.
+	multi := lintNameFixture(t, "Bad--Name", "Bad--Name")
+	got := findRule(multi, "SPEC-002")
+	if len(got) < 3 {
+		t.Fatalf("expected all naming errors, got %#v", got)
 	}
 }
 
@@ -546,8 +568,9 @@ func TestLintOverridesPerSkill(t *testing.T) {
 	otherReport.L1Tokens = 130
 
 	cfg := defaultLintConfig()
+	diataxisMax := 140
 	cfg.Overrides = map[string]config.LintOverride{
-		"diataxis": {Budgets: config.BudgetConfig{DescriptionMaxTokens: 140}},
+		"diataxis": {Budgets: config.BudgetOverride{DescriptionMaxTokens: &diataxisMax}},
 	}
 	if got := findRule(Lint(diataxis, diataxisReport, cfg), "CTX-001"); len(got) != 0 {
 		t.Fatalf("diataxis override should allow 130 tokens: %#v", got)
@@ -557,8 +580,9 @@ func TestLintOverridesPerSkill(t *testing.T) {
 	}
 	// A path-keyed override applies too, and omitted budget fields inherit defaults.
 	pathCfg := defaultLintConfig()
+	bodyLines := 100
 	pathCfg.Overrides = map[string]config.LintOverride{
-		"skills/other-skill": {Budgets: config.BudgetConfig{BodyMaxLines: 100}, Ignore: []string{"CTX-001"}},
+		"skills/other-skill": {Budgets: config.BudgetOverride{BodyMaxLines: &bodyLines}, Ignore: []string{"CTX-001"}},
 	}
 	if got := findRule(Lint(other, otherReport, pathCfg), "CTX-001"); len(got) != 0 {
 		t.Fatalf("path override ignore was not applied: %#v", got)

@@ -9,16 +9,15 @@ import (
 	"github.com/spf13/cobra"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 )
 
-var kebabNameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
 // CreateDefaults is part of the public package API.
 type CreateDefaults struct{ Name, Template string }
+
 // CreateValues is part of the public package API.
 type CreateValues struct{ Name, What, When, Template string }
+
 type createOptions struct {
 	Name, Template, Description, Dir string
 }
@@ -37,6 +36,7 @@ func newCreateCmd(app *App) *cobra.Command {
 	cmd.Flags().StringVar(&opts.Dir, "dir", "", "override the output parent directory")
 	return cmd
 }
+
 func runCreate(cmd *cobra.Command, app *App, opts *createOptions) error {
 	workdir, err := app.workdir()
 	if err != nil {
@@ -73,7 +73,7 @@ func runCreate(cmd *cobra.Command, app *App, opts *createOptions) error {
 	if description == "" {
 		return fmt.Errorf("--description is required outside a TTY")
 	}
-	if err := validateSkillName(name); err != nil {
+	if err := skill.ValidateName(name); err != nil {
 		return err
 	}
 	rendered, err := skill.RenderTemplate(templateName, name, description)
@@ -109,7 +109,7 @@ func runCreate(cmd *cobra.Command, app *App, opts *createOptions) error {
 	if relErr != nil {
 		rel = target
 	}
-	if _, err := fmt.Fprintln(app.Out, ui.Success("✓ Created ")+ui.RelativeDisplay(rel)+ui.Muted(fmt.Sprintf(" (%s)", templateName))); err != nil {
+	if _, err := fmt.Fprintln(app.Out, app.UI.Success("✓ Created ")+ui.RelativeDisplay(rel)+app.UI.Muted(fmt.Sprintf(" (%s)", templateName))); err != nil {
 		return err
 	}
 	for _, file := range rendered.Files {
@@ -119,12 +119,7 @@ func runCreate(cmd *cobra.Command, app *App, opts *createOptions) error {
 	}
 	return nil
 }
-func validateSkillName(name string) error {
-	if name == "" || len(name) > 64 || !kebabNameRe.MatchString(name) {
-		return fmt.Errorf("skill name %q must be kebab-case (1-64 chars, e.g. demo-skill)", name)
-	}
-	return nil
-}
+
 func usesSkillsGlob(paths []string) bool {
 	for _, p := range paths {
 		cleaned := strings.TrimSuffix(filepath.ToSlash(strings.TrimSpace(p)), "/")
@@ -134,6 +129,7 @@ func usesSkillsGlob(paths []string) bool {
 	}
 	return false
 }
+
 func composeDescription(what, when string) string {
 	what, when = strings.TrimSpace(what), strings.TrimSpace(when)
 	if strings.HasPrefix(strings.ToLower(when), "use when ") {
@@ -151,7 +147,8 @@ func composeDescription(what, when string) string {
 	}
 	return strings.TrimSuffix(what, ".") + ". " + trigger
 }
-func promptCreateHuh(defaults CreateDefaults) (CreateValues, error) {
+
+func promptCreateHuh(defaults CreateDefaults, renderer *ui.Renderer) (CreateValues, error) {
 	values := CreateValues{Name: defaults.Name, Template: defaults.Template}
 	if values.Template == "" {
 		values.Template = "progressive"
@@ -162,7 +159,7 @@ func promptCreateHuh(defaults CreateDefaults) (CreateValues, error) {
 		huh.NewInput().Title("When should the agent trigger this skill?").Value(&values.When),
 		huh.NewSelect[string]().Title("Template").Value(&values.Template).Options(
 			huh.NewOption("progressive", "progressive"), huh.NewOption("scripted", "scripted"), huh.NewOption("minimal", "minimal")),
-	)).WithTheme(ui.FormTheme())
+	)).WithTheme(renderer.FormTheme())
 	if err := form.Run(); err != nil {
 		return CreateValues{}, err
 	}

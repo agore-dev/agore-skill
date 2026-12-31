@@ -33,18 +33,23 @@ jobs:
       - name: Detect changed paths
         id: changes
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           changed=""
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE_SHA"
             if git cat-file -e "$base^{commit}" 2>/dev/null; then
-              changed=$(git diff --name-only "$base" "${{ github.sha }}")
+              changed=$(git diff --name-only "$base" "$HEAD_SHA")
             fi
-          elif [ "${{ github.event_name }}" = "push" ]; then
-            base="${{ github.event.before }}"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            base="$PUSH_BEFORE"
             if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-              changed=$(git diff --name-only "$base" "${{ github.sha }}")
+              changed=$(git diff --name-only "$base" "$HEAD_SHA")
             fi
           fi
 

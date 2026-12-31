@@ -2,7 +2,7 @@
 
 Thanks for your interest in contributing. This document covers the local setup, the quality gates a pull request must pass, and the conventions the project uses. The deeper engineering context lives in the developer docs under [`docs/dev/`](docs/dev/):
 
-- [Architecture](docs/dev/architecture.md) — repository structure, the ten internal packages, `App` dependency injection, and the deterministic offline-first design.
+- [Architecture](docs/dev/architecture.md) — repository structure, the eleven internal packages, `App` / `ui.Renderer` state ownership, injectable git seams, and the deterministic offline-first design.
 - [Dev setup](docs/dev/dev-setup.md) — the pinned mise toolchain, test layers, the 90% coverage gate, and running CI locally with `act`.
 - [Extending commands & rules](docs/dev/extending.md) — how to add a Cobra command or a lint rule with a safe auto-fix.
 - [Maintenance & releases](docs/dev/maintainers.md) — the mise task catalog, CI workflows, docs site & VHS demo upkeep, dual-track releases, and the OpenSSF security baseline.
@@ -30,7 +30,7 @@ mise run test:race
 mise run cover    # race tests with coverage; fails below 90.0%
 ```
 
-The coverage gate (`scripts/coverage.sh`) currently sits at 93.0% total with a 90.0% minimum. It honors `COVERAGE_PROFILE` and `COVERAGE_MIN` if you need to override either locally.
+The coverage gate (`scripts/coverage.sh`) enforces a 90.0% total minimum (currently ~90%) and runs the race detector. It honors `COVERAGE_PROFILE` and `COVERAGE_MIN` if you need to override either locally.
 
 ## Lint, security, e2e
 
@@ -68,6 +68,10 @@ Both tasks need Docker; the runner image is built locally from `.github/act/Dock
 mise run ci:act                # the CI workflow's ubuntu Go job, locally
 mise run release:act-dry-run   # release workflow as a GoReleaser snapshot, no publish/sign
 ```
+
+## Versioning policy (Beta)
+
+`agore-skill` is in Beta and ships **rolling `v0.x` minor releases** until `v1.0`. Breaking changes to CLI flags, `agore.yaml`, or JSON/SARIF output are allowed between `v0.x` minors; record them in `CHANGELOG.md` under `[Unreleased]` with a migration table so the next `v0.5.0`-style minor release is a clean, documented interface cut.
 
 ## Branch, commit and PR conventions
 

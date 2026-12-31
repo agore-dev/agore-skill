@@ -8,9 +8,12 @@ description: Every configuration field in agore.yaml with types, defaults, and l
 By default `agore-skill` reads `agore.yaml` from the working directory (override with `--config`):
 
 - **Missing file is allowed**: built-in defaults apply, so `init`, `create`, `inspect`, `lint`, and `release --snapshot` work zero-config. Only non-snapshot `release` requires `agore.yaml`.
-- **Missing fields use defaults**: omitted nested fields (such as `skill.lint.budgets`) fall back to their defaults.
-- **Unknown keys are tolerated**: sibling domains (e.g. `eval:`) and unknown nested keys are silently ignored.
-- **Strict validation**: only YAML syntax errors (`parse config <path>: ...`) and unsupported `skill.release.publishers[].type` values abort loading.
+- **Missing fields use defaults**: omitted nested fields (such as `skill.lint.budgets`) fall back to their defaults; a missing `version` defaults to `1`.
+- **Sibling domains are preserved**: unknown top-level domains (e.g. `eval:`) are allowed and ignored by `agore-skill`. `init --force` rewrites known sections while preserving unknown top-level sibling domains.
+- **Strict decoding for owned subtrees**: `version`, `project`, `workspace`, and `skill` are decoded with `KnownFields(true)`. Misspelled nested keys and removed keys such as `skill.release.exclude` fail immediately with `parse config <path>: ...`.
+- **Aggregated validation**: `Validate` reports every configuration problem in one error, including `version != 1`, unknown lint rule IDs, negative budgets, `type: github` with `slug`, duplicate publisher types, invalid `skill.exclude` globs, and invalid `workspace.base` branch names.
+- **Size limit**: configuration files above 1 MiB are rejected.
+- **Saves are atomic**: `agore.yaml` is written through a same-directory temp file + `Sync` + `Chmod` + `Rename`.
 
 ## Full example
 
@@ -82,7 +85,7 @@ skill:
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `base` | `string` | `"main"` | Base branch for `--changed` diffs (`git diff <base>...HEAD`, plus uncommitted working-tree changes). |
+| `base` | `string` | `"main"` | Base branch for `--changed` diffs (`git diff <base>...HEAD`, plus uncommitted working-tree changes). Must be a valid git branch name: no leading `-`, quotes, backticks, whitespace, control characters, `..`, `//`, or trailing `.` / `.lock`. |
 
 ### `skill`
 
@@ -97,8 +100,8 @@ skill:
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `strict` | `bool` | `false` | Treat warnings as failures (`--strict` forces this on; also blocks `release` on warnings when enabled in `agore.yaml`). |
-| `ignore` | `[]string` | `[]` | Lint rule IDs skipped globally (e.g. `["TRIG-001", "CTX-003"]`); unknown IDs are silently ignored. |
+| `strict` | `bool` | `false` | Treat warnings as failures (`--strict` forces this on; `--strict=false` explicitly overrides a `true` value from config; also blocks `release` on warnings when enabled). |
+| `ignore` | `[]string` | `[]` | Lint rule IDs skipped globally (e.g. `["TRIG-001", "CTX-003"]`). Only the ten known rule IDs are accepted; any other ID fails validation. |
 | `budgets` | `object` | see below | Context budgets used by `CTX-001` and `inspect` bars. |
 | `overrides` | `map[string]object` | `{}` | Per-skill overrides keyed by frontmatter name or workspace-relative path (for example `diataxis` or `skills/diataxis`). |
 
@@ -110,7 +113,7 @@ Each override may tune only the selected skill. Matching is evaluated by frontma
 | --- | --- | --- | --- |
 | `strict` | `bool` (optional) | inherited | Overrides `skill.lint.strict` for this skill only. Omit the field to inherit the global value. |
 | `ignore` | `[]string` | `[]` | Rule IDs appended to the global `skill.lint.ignore` list for this skill (deduplicated). |
-| `budgets` | `object` | inherited | Partial budget override. Only positive fields replace the global budget, zero or omitted fields keep inheriting. |
+| `budgets` | `object` | inherited | Partial budget override serialized as `BudgetOverride` (`*int` + `omitempty`), so omitted fields are never written as zero values. Only positive fields replace the global budget; omitted fields keep inheriting. Negative values fail validation. |
 
 ### `skill.lint.budgets`
 
@@ -120,13 +123,28 @@ Each override may tune only the selected skill. Matching is evaluated by frontma
 | `body_max_tokens` | `int` | `2500` | Maximum L2 `SKILL.md` body tokens. |
 | `body_max_lines` | `int` | `300` | Maximum L2 `SKILL.md` body lines. |
 
-Any budget `<= 0` is treated as absent and replaced by its default.
+Negative budgets fail validation. Runtime zero values (`<= 0`) are treated as absent and replaced by defaults; per-skill overrides only apply positive values.
 
 ### `skill.release`
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `publishers` | `[]object` | `[{type: github}]` | Ordered publisher list. Allowed types: `github` and `clawhub` (invalid values fail with `unsupported publisher type "<t>" (allowed: github, clawhub)`; there is no `type: bundle` publisher). Optional `slug` overrides the ClawHub registry slug. Both upload publishers use pure HTTPS (`GITHUB_TOKEN` / `CLAWHUB_TOKEN`; ClawHub streams the filtered skill directory directly and is capped at 4MB). |
+| `publishers` | `[]object` | `[{type: github}]` | Ordered publisher list executed in declaration order. Allowed types: `github` and `clawhub` (invalid values fail with `unsupported publisher type "<t>" (allowed: github, clawhub)`; duplicate types are rejected; there is no `type: bundle` publisher). `slug` is only valid for `clawhub` — configuring `slug` on `type: github` fails validation. Both upload publishers require HTTPS API endpoints (`GITHUB_TOKEN` / `CLAWHUB_TOKEN`; ClawHub streams the bundle file list directly and is capped at 4MB including multipart overhead). |
+
+## Validation quick reference
+
+| Condition | Result |
+| --- | --- |
+| `version` missing | Defaults to `1` |
+| `version` other than `1` | Validation error |
+| Unknown top-level sibling (e.g. `eval:`) | Allowed and preserved by `init --force` |
+| Unknown key under `version`/`project`/`workspace`/`skill` | Strict decode error |
+| `skill.lint.ignore` or `overrides.*.ignore` contains an unknown rule ID | Validation error |
+| Any base or override budget `< 0` | Validation error |
+| `skill.exclude` pattern fails to compile | Validation error |
+| Duplicate publisher type | Validation error |
+| `type: github` with non-empty `slug` | Validation error |
+| Invalid `workspace.base` branch name | Validation error |
 
 ## Related
 

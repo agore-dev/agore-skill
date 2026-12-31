@@ -211,7 +211,7 @@ skill:
 		t.Fatalf("overrides = %#v", cfg.Skill.Lint.Overrides)
 	}
 	diataxis := cfg.Skill.Lint.Overrides["diataxis"]
-	if diataxis.Strict == nil || !*diataxis.Strict || !reflect.DeepEqual(diataxis.Ignore, []string{"CTX-003", "TRIG-001"}) || diataxis.Budgets.DescriptionMaxTokens != 140 {
+	if diataxis.Strict == nil || !*diataxis.Strict || !reflect.DeepEqual(diataxis.Ignore, []string{"CTX-003", "TRIG-001"}) || diataxis.Budgets.DescriptionMaxTokens == nil || *diataxis.Budgets.DescriptionMaxTokens != 140 {
 		t.Fatalf("diataxis override = %#v", diataxis)
 	}
 	resolved := cfg.Skill.Lint.ForSkill("diataxis", "skills/diataxis")

@@ -12,6 +12,8 @@
 
 [English](README.md) | **简体中文**
 
+> **Beta（`v0.x` 滚动 minor 版本）声明。** `agore-skill` 当前处于 Beta 阶段，按 `v0.x` minor 版本滚动发布；在 `v1.0` 发布前，CLI 参数、`agore.yaml` 与 JSON 输出仍可能发生破坏性变更。
+
 <br />
 
 [![CI](https://img.shields.io/github/actions/workflow/status/agore-dev/agore-skill/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
@@ -28,7 +30,7 @@
 
 <p><strong>像发布软件一样发布 Agent Skills：离线、确定性、基于独立 Git Tag 版本化。</strong></p>
 
-[在线文档](https://skill.agore.dev/zh/docs) · [快速开始](https://skill.agore.dev/zh/docs/quickstart) · [录屏演示](#录屏演示) · [CLI 参考](https://skill.agore.dev/zh/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
+[在线文档](https://skill.agore.dev/zh/docs) · [快速开始](https://skill.agore.dev/zh/quickstart) · [录屏演示](#录屏演示) · [CLI 参考](https://skill.agore.dev/zh/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
 
 </div>
 
@@ -48,7 +50,7 @@
 使用官方统一安装 Action 即可在任意工作流中安装 CLI，并通过 `agore skill` 命令组执行 Skill 生命周期任务：
 
 ```yaml
-- uses: agore-dev/setup-agore@v0
+- uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
   with:
     plugins: skill
 - run: agore skill lint --strict --changed
@@ -86,10 +88,10 @@
 
 | 文档入口 | 内容说明 |
 | --- | --- |
-| [快速开始](https://skill.agore.dev/zh/docs/quickstart) | 安装 CLI，5 分钟完成从建仓到快照发布 |
+| [快速开始](https://skill.agore.dev/zh/quickstart) | 安装 CLI，5 分钟完成从建仓到快照发布 |
 | [CLI 命令参考](https://skill.agore.dev/zh/docs/reference/cli) | 全部 5 个命令的参数选项、默认值与退出码 |
-| [Lint 与上下文预算](https://skill.agore.dev/zh/docs/guides/lint-and-budgets) | 读懂 L1/L2/L3 面板、PR `--strict` 门禁、`--fix` 与 SARIF 集成 |
-| [打包与发布](https://skill.agore.dev/zh/docs/guides/release) | 使用独立 Git Tag 发布到 GitHub Releases 或 ClawHub |
+| [Lint 与上下文预算](https://skill.agore.dev/zh/lint) | 读懂 L1/L2/L3 面板、PR `--strict` 门禁、`--fix` 与 SARIF 集成 |
+| [打包与发布](https://skill.agore.dev/zh/release) | 使用独立 Git Tag 发布到 GitHub Releases 或 ClawHub |
 | [配置参考](https://skill.agore.dev/zh/docs/reference/config) | 完整的 `agore.yaml` 字段、预算阈值、过滤规则与发布器配置 |
 | [AI / Agent 文档（`llms.txt`）](https://skill.agore.dev/llms.txt) | 面向 AI Agent 的全站 Markdown 页面索引 |
 

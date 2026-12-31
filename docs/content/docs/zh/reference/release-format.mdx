@@ -18,10 +18,12 @@ description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档
 
 未显式传 `--tag` 时，Tag 解析优先级如下（只看指向 `HEAD` 的 Tag，绝不回溯历史上的“最新 Tag”）：
 
-1. CI Tag 推送环境变量：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空。
-2. 传入 `--skill <name>` 时：`git tag --points-at HEAD` 中按字典序首个 `<skill>/v*` SemVer Tag。
-3. `git tag --points-at HEAD` 中按字典序首个发布 Tag（`<skill>/v*` 或 `v*`）。
-4. 回退调用 `git describe --tags --exact-match HEAD`。
+1. 显式 `--tag`（不能与 `--skill` 同时使用）。
+2. CI Tag 推送环境变量：`GITHUB_REF_TYPE=tag` 且 `GITHUB_REF_NAME` 非空。
+3. 传入 `--skill <name>` 时：`git tag --points-at HEAD` 中按字典序首个 `<skill>/v*` SemVer Tag。
+4. `git tag --points-at HEAD` 中按字典序首个发布 Tag（`<skill>/v*` 或 `v*`）。
+
+正式（非快照）发布在打包前还会校验 `git rev-parse --verify <tag>^{commit}` 等于 `git rev-parse HEAD`；Tag 指向其他提交时直接中止（`--tag` 与 `--snapshot` 互斥）。
 
 ## 归档结构与确定性保证
 
@@ -60,6 +62,9 @@ description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档
    - 以 `/` 结尾的规则（如 `dist/`、`node_modules/`）在任意深度匹配该目录及其全部内容。
    - 不含 `/` 的规则（如 `*.log`）在任意深度按文件名匹配。
    - 含 `/` 的规则（如 `build/out.txt`，可选前导 `/`）锚定到对应 `.gitignore` 所在目录。
+   - 遍历时加载子目录 `.gitignore`，支持 `!` 取反规则（后匹配覆盖先匹配）；`dir/**` 规则在 `WalkDir` 访问目录本身时即可提前 `SkipDir` 剪枝。
+   - 同一命令内通过 `filefilter.Cache` 复用已编译的根 `.gitignore` 规则。
+   - 非法 Glob 会返回错误；`config.Validate` 会拒绝无法编译的 `skill.exclude`，不再静默忽略。
 3. **排除 Glob 规则**：应用 `skill.exclude`（详见下文）。
 
 ## 排除 Glob 语法
@@ -75,11 +80,12 @@ description: Skill 发布 Tag 语法、文件过滤管道、排除 Glob、归档
 
 ## 校验和文件
 
-`dist/<skill>_<version>_checksums.txt` 记录两份归档的 SHA-256 摘要，格式为 `<hex>  <basename>`，可直接用 `sha256sum -c` 校验：
+`dist/<skill>_<version>_checksums.txt` 记录 `.zip`、`.tar.gz` 与 `_CHANGELOG.md` 的 SHA-256 摘要，格式为 `<hex>  <basename>`，可直接用 `sha256sum -c` 校验。归档哈希在 `writeArchives` 中通过 `io.MultiWriter` 边写边算，不再整包读盘：
 
 <Terminal title="demo-skill_v0.0.0-snapshot_checksums.txt">
   <TerminalLine type="output" noWrap>b5ade79099be2132e127443f6462e65ee448fbe8c57f9f1ccc20f6b980d85444  demo-skill_v0.0.0-snapshot.zip</TerminalLine>
   <TerminalLine type="output" noWrap>a7cee2e555a1792da1304d646d98952e6f446566724e9d8de9e2190ae28def62  demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" noWrap>9f0a4d4b2c8e0d1d3e5a7b9c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6  demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
 </Terminal>
 
 ## Changelog 格式
@@ -100,7 +106,7 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 ## Changes
 ````
 
-2. **路径限定提交列表（`## Changes`）**：执行 `git log <range> --oneline -- <skill-rel-path>`，只列出改动过该 Skill 目录的提交。上一个版本 Tag 通过 `git tag --list "<skill>/v*" --sort=-v:refname` 选取，区间为 `<previous-tag>..<current-tag>`（或 `<previous-tag>..HEAD`）。在没有 Git 历史或 `--snapshot` 模式下，正文固定为 `_No changes recorded for this skill._`。
+2. **路径限定提交列表（`## Changes`）**：执行 `git log <range> --oneline -- <skill-rel-path>`，只列出改动过该 Skill 目录的提交。上一个版本 Tag 通过 `git tag --list --sort=-v:refname -- "<skill>/v*"` 选取，区间为 `<previous-tag>..<current-tag>`。快照模式不传当前 Tag，因此执行 `git log HEAD -- <skill-rel-path>` 列出触及该 Skill 路径的提交；没有 Git 历史时写入 `_No changes recorded for this skill._`。提交标题会被净化（剥离转义/控制字符、中和反引号、转义 HTML 字符）；`slug`、`installTag`、`SkillName` 含换行或反引号会被拒绝；写入 Changelog 前仓库 URL 中的嵌入凭据会被剥离。
 
 ## 快照模式与正式发布对照
 
@@ -111,7 +117,9 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 | 工作区干净 | 不要求 | 强制要求 |
 | `agore.yaml` | 可选（零配置） | 强制要求 |
 | 远端发布（GitHub / ClawHub） | 永不执行 | 按 `publishers`（`github`、`clawhub`）配置执行 |
-| Changelog 提交记录 | 不记录 | 路径限定 Git 提交历史 |
+| Changelog 提交记录 | HEAD 上触及该 Skill 路径的全部提交（`git log HEAD -- path`） | 上一个与当前 Tag 之间的路径限定提交 |
+| Tag 必须指向 HEAD | 不适用 | 校验（`rev-parse --verify <tag>^{commit}` == HEAD） |
+| 校验和覆盖 | zip、tar.gz、changelog | zip、tar.gz、changelog |
 
 ## 相关阅读
 

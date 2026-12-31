@@ -87,7 +87,7 @@ task is safe before this directory is populated.
   | `workflow-release.tape` | 460    | release block + `ls dist/`           |
   | `help.tape`             | 780    | full `--help` needs 27 rows          |
   | `create.tape`           | 600    | huh form needs 18 rows at its peak   |
-  | `lint-release.tape`     | 570    | four commands stacked                |
+  | `lint-release.tape`     | 640    | four commands stacked plus 3-line checksums |
 
   When CLI output changes, re-measure: render the tape, extract the last
   frame, and raise/lower `Height` in ~20 px steps so the prompt line sits

@@ -1,4 +1,5 @@
 package git
+
 import (
 	"os"
 	"os/exec"
@@ -7,6 +8,7 @@ import (
 	"strings"
 	"testing"
 )
+
 func gitRun(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
@@ -41,12 +43,17 @@ func TestIsSemver(t *testing.T) {
 	}
 }
 func TestCompareSemver(t *testing.T) {
-	for _, tc := range []struct{ a, b string; want int }{
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
 		{"v1.0.0", "v2.0.0", -1}, {"v2.0.0", "v1.0.0", 1}, {"v1.2.0", "v1.10.0", -1},
 		{"v1.0.0-rc.1", "v1.0.0", -1}, {"v1.0.0", "v1.0.0-rc.1", 1}, {"v1.0.0+build", "v1.0.0", 0},
 		{"v1.0.0-alpha", "v1.0.0-beta", -1}, {"v1.0.0-alpha.beta", "v1.0.0-alpha.1", 1}, {"v1.0.0-alpha.1", "v1.0.0-alpha", 1},
 	} {
-		if got := compareSemver(tc.a, tc.b); got != tc.want { t.Errorf("compare(%s,%s)=%d want %d", tc.a, tc.b, got, tc.want) }
+		if got := compareSemver(tc.a, tc.b); got != tc.want {
+			t.Errorf("compare(%s,%s)=%d want %d", tc.a, tc.b, got, tc.want)
+		}
 	}
 }
 func TestTagsAndPreviousTag(t *testing.T) {

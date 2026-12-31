@@ -246,6 +246,7 @@ func TestClawhubPublisherErrors(t *testing.T) {
 }
 
 type earlyResponseTransport struct{}
+
 func (earlyResponseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusRequestEntityTooLarge, Status: "413 Request Entity Too Large", Body: io.NopCloser(strings.NewReader("too large")), Header: make(http.Header), Request: req}, nil
 }
@@ -257,7 +258,9 @@ func TestClawhubEarly413DoesNotDeadlock(t *testing.T) {
 	go func() { done <- p.Publish(context.Background(), ClawhubRequest{SkillDir: skillDir, Version: "v1.0.0"}) }()
 	select {
 	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "413") { t.Fatalf("error = %v", err) }
+		if err == nil || !strings.Contains(err.Error(), "413") {
+			t.Fatalf("error = %v", err)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Publish deadlocked on early HTTP response")
 	}

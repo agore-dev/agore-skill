@@ -12,6 +12,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+> **Beta (`v0.x` rolling minor releases).** `agore-skill` is in Beta and ships rolling `v0.x` minor versions. CLI flags, `agore.yaml`, and JSON output may still change in breaking ways before `v1.0`.
+
 <br />
 
 [![CI](https://img.shields.io/github/actions/workflow/status/agore-dev/agore-skill/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/agore-dev/agore-skill/actions/workflows/ci.yml)
@@ -28,7 +30,7 @@
 
 <p><strong>Ship Agent Skills like software — deterministic, offline, tag-versioned.</strong></p>
 
-[Documentation](https://skill.agore.dev/en/docs) · [Quick Start](https://skill.agore.dev/en/docs/quickstart) · [Demo](#demo) · [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
+[Documentation](https://skill.agore.dev/en/docs) · [Quick Start](https://skill.agore.dev/en/quickstart) · [Demo](#demo) · [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) · [X @yufeiminds](https://x.com/yufeiminds)
 
 </div>
 
@@ -48,7 +50,7 @@ It stays strictly orthogonal to consumption installers such as `npx skills` (ski
 Use the official unified setup action to install the CLI in any workflow and run the skill lifecycle with the `agore skill` command group:
 
 ```yaml
-- uses: agore-dev/setup-agore@v0
+- uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
   with:
     plugins: skill
 - run: agore skill lint --strict --changed
@@ -86,10 +88,10 @@ Explore **[skill.agore.dev](https://skill.agore.dev/en)** for the full feature w
 
 | Resource | Description |
 | --- | --- |
-| [Quickstart](https://skill.agore.dev/en/docs/quickstart) | Install the CLI and ship your first snapshot bundle in five minutes |
+| [Quickstart](https://skill.agore.dev/en/quickstart) | Install the CLI and ship your first snapshot bundle in five minutes |
 | [CLI Reference](https://skill.agore.dev/en/docs/reference/cli) | All five commands, flags, defaults, and exit codes |
-| [Lint & Context Budgets](https://skill.agore.dev/en/docs/guides/lint-and-budgets) | L1/L2/L3 budgets, `--strict` PR gates, `--fix`, and SARIF upload |
-| [Bundle & Release](https://skill.agore.dev/en/docs/guides/release) | Independent Git tag releases to GitHub Releases or ClawHub |
+| [Lint & Context Budgets](https://skill.agore.dev/en/lint) | L1/L2/L3 budgets, `--strict` PR gates, `--fix`, and SARIF upload |
+| [Bundle & Release](https://skill.agore.dev/en/release) | Independent Git tag releases to GitHub Releases or ClawHub |
 | [Configuration](https://skill.agore.dev/en/docs/reference/config) | Full `agore.yaml` schema, budgets, exclude filters, and publishers |
 | [AI / Agent Docs (`llms.txt`)](https://skill.agore.dev/llms.txt) | Machine-readable Markdown index of every documentation page |
 

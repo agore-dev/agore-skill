@@ -6,10 +6,10 @@ import { cn } from '@/lib/utils';
 
 /**
  * CommandTabs presents alternative commands side by side — e.g.
- * `go install` vs building from source, `gh` vs `GITHUB_TOKEN` — using
- * Fumadocs Tabs:
+ * Homebrew installation vs building from source, or snapshot vs tagged
+ * releases — using Fumadocs Tabs:
  *
- * <CommandTabs items={['go install', 'Build from source']}>
+ * <CommandTabs items={['Homebrew (recommended)', 'Build from source']}>
  *   <Tab>
  *     <Terminal>…</Terminal>
  *   </Tab>

@@ -14,17 +14,50 @@ on:
         default: true
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  goreleaser:
-    name: GoReleaser
+  verify-tag:
+    name: Verify tag is on validated base
+    if: github.event_name == 'push' || github.event.inputs.dry_run == 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify tag is on validated base
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        # Prefer the dedicated `release` branch when it exists; otherwise fall
+        # back to `main`. Publishing a tag or dispatching dry_run=false only
+        # proves the commit came through one of those validated branches.
+        run: |
+          set -euo pipefail
+          base=origin/release
+          if ! git fetch --no-tags origin release; then
+            echo "origin/release branch not found; validating tag against origin/main"
+            git fetch --no-tags origin main
+            base=origin/main
+          fi
+          echo "Validating $HEAD_SHA against $base"
+          git merge-base --is-ancestor "$HEAD_SHA" "$base"
+
+  dry-run:
+    name: Read-only snapshot dry run
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,24 +68,37 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           cache: true
-      - name: Verify tag is on validated base
-        if: github.event_name == 'push'
-        # Prefer the dedicated `release` branch when it exists; otherwise fall
-        # back to `main`. Publishing a tag only proves the commit came through
-        # one of those validated branches.
+      - name: Run GoReleaser (snapshot dry run)
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "2.20.3"
+          args: release --snapshot --clean --skip=publish,sign
+      - name: List snapshot artifacts (dry run)
         run: |
-          set -euo pipefail
-          base=origin/release
-          if ! git fetch --no-tags origin release; then
-            echo "origin/release branch not found; validating tag against origin/main"
-            git fetch --no-tags origin main
-            base=origin/main
-          fi
-          echo "Validating $GITHUB_SHA against $base"
-          git merge-base --is-ancestor "$GITHUB_SHA" "$base"
+          test -f dist/checksums.txt
+          find dist -maxdepth 1 -type f -printf '%f\n' | sort
+
+  publish:
+    name: GoReleaser publish
+    needs: verify-tag
+    if: github.event_name == 'push' || github.event.inputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Go toolchain
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: true
       - name: Verify Homebrew tap token is configured
-        # Tag pushes and an explicit dry_run=false dispatch publish normally.
-        if: github.event_name == 'push' || github.event.inputs.dry_run == 'false'
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
@@ -61,30 +107,10 @@ jobs:
             exit 1
           fi
       - name: Install cosign
-        # Tag pushes and an explicit dry_run=false dispatch publish normally.
-        # A manual run defaults to dry_run=true and never touches OIDC/cosign.
-        if: github.event_name == 'push' || github.event.inputs.dry_run == 'false'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v2.6.6
-      - name: Run GoReleaser (snapshot dry run)
-        # Anything other than an explicit "false" dispatch is a dry run, so a
-        # missing/unsupported inputs value can never publish by accident.
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'false'
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          distribution: goreleaser
-          version: "2.20.3"
-          args: release --snapshot --clean --skip=publish,sign
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: List snapshot artifacts (dry run)
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'false'
-        run: |
-          test -f dist/checksums.txt
-          find dist -maxdepth 1 -type f -printf '%f\n' | sort
       - name: Run GoReleaser (publish)
-        if: github.event_name == 'push' || github.event.inputs.dry_run == 'false'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser

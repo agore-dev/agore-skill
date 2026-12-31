@@ -5,15 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"github.com/agore-dev/agore-skill/internal/config"
+	"github.com/agore-dev/agore-skill/internal/filefilter"
 	"github.com/agore-dev/agore-skill/internal/inspect"
 	"github.com/agore-dev/agore-skill/internal/lint"
 	"github.com/agore-dev/agore-skill/internal/skill"
-	"github.com/agore-dev/agore-skill/internal/ui"
 	"github.com/agore-dev/agore-skill/internal/workspace"
 	"github.com/spf13/cobra"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -25,28 +24,40 @@ var ErrLintFailed = errors.New("lint found blocking diagnostics")
 // ErrFixDiff is part of the public package API.
 var ErrFixDiff = errors.New("fix dry-run found pending changes")
 
-type lintOptions struct{ Changed, Strict, JSON, SARIF, Fix, FixDryRun bool }
+type lintOptions struct {
+	Changed, Strict, Fix, FixDryRun bool
+	Format                          string
+}
 
 func newLintCmd(app *App) *cobra.Command {
 	opts := &lintOptions{}
 	cmd := &cobra.Command{Use: "lint [target...]", Short: "Run deterministic static checks on one or more skills", Args: cobra.ArbitraryArgs, RunE: func(cmd *cobra.Command, args []string) error { return runLint(cmd, app, opts, args) }}
 	cmd.Flags().BoolVar(&opts.Changed, "changed", false, "only lint skills changed against workspace.base")
 	cmd.Flags().BoolVar(&opts.Strict, "strict", false, "treat warnings as failures")
-	cmd.Flags().BoolVar(&opts.JSON, "json", false, "print diagnostics as JSON")
-	cmd.Flags().BoolVar(&opts.SARIF, "sarif", false, "print diagnostics as a SARIF 2.1.0 log")
+	cmd.Flags().StringVar(&opts.Format, "format", "text", "output format: text, json, or sarif")
 	cmd.Flags().BoolVar(&opts.Fix, "fix", false, "apply safe fixes atomically, then lint again")
 	cmd.Flags().BoolVar(&opts.FixDryRun, "fix-dry-run", false, "print a concise unified diff without writing")
 	cmd.MarkFlagsMutuallyExclusive("fix", "fix-dry-run")
 	return cmd
 }
+
+func strictOverride(cmd *cobra.Command, opts *lintOptions) *bool {
+	if cmd.Flags().Changed("strict") {
+		v := opts.Strict
+		return &v
+	}
+	return nil
+}
+
 func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string) error {
-	if opts.JSON && opts.SARIF {
-		return errors.New("--json and --sarif are mutually exclusive")
+	if err := validateOutputFormat(opts.Format, "lint", "text", "json", "sarif"); err != nil {
+		return err
 	}
 	configPath, err := app.configPath(cmd)
 	if err != nil {
 		return err
 	}
+	app.debug("loading config %s", configPath)
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return err
@@ -55,19 +66,26 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 	if err != nil {
 		return err
 	}
+	app.debug("discovered %d skill target(s) under %s", len(targets), root)
 	if opts.Changed {
 		if targets, err = filterChangedTargets(app, root, cfg.Workspace.Base, targets); err != nil {
 			return err
 		}
+		app.debug("filtered to %d changed skill(s)", len(targets))
 	}
+	override := strictOverride(cmd, opts)
 	if len(targets) == 0 {
 		return emptyLint(app, opts)
 	}
 	if opts.Fix || opts.FixDryRun {
-		return runLintFix(app, opts, root, targets, cfg)
+		return runLintFix(app, opts, root, targets, cfg, override)
 	}
-	diagnostics, failed := collectDiagnostics(root, targets, cfg.Skill.Lint, cfg.Skill.Exclude, opts.Strict)
-	if err := writeDiagnostics(app, opts.JSON, opts.SARIF, diagnostics); err != nil {
+	cache := filefilter.NewCache(root)
+	diagnostics, failed, err := collectDiagnostics(app, root, targets, cfg.Skill.Lint, cfg.Skill.Exclude, override, cache)
+	if err != nil {
+		return err
+	}
+	if err := writeDiagnostics(app, opts.Format, diagnostics); err != nil {
 		return err
 	}
 	if failed {
@@ -75,9 +93,11 @@ func runLint(cmd *cobra.Command, app *App, opts *lintOptions, explicit []string)
 	}
 	return nil
 }
+
 func blocking(d []lint.Diagnostic, strict bool) bool {
 	return lint.HasError(d) || (strict && lint.HasWarning(d))
 }
+
 func resolveLintConfig(cfg config.LintConfig, s *skill.Skill, target workspace.Target) config.LintConfig {
 	name := target.Name
 	if s != nil && strings.TrimSpace(s.Frontmatter.Name) != "" {
@@ -89,12 +109,21 @@ func resolveLintConfig(cfg config.LintConfig, s *skill.Skill, target workspace.T
 	}
 	return cfg.ForSkill(name, rel)
 }
+
+func effectiveStrict(override *bool, resolved config.LintConfig) bool {
+	if override != nil {
+		return *override
+	}
+	return resolved.Strict
+}
+
 func displaySkill(t workspace.Target) string {
 	if t.RelPath == "" || t.RelPath == "." {
 		return t.Name
 	}
 	return filepath.ToSlash(t.RelPath)
 }
+
 func writeJSON(app *App, value any) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -103,43 +132,51 @@ func writeJSON(app *App, value any) error {
 	_, err = fmt.Fprintln(app.Out, string(data))
 	return err
 }
+
 func emptyLint(app *App, opts *lintOptions) error {
-	if opts.JSON {
+	switch opts.Format {
+	case "json":
 		_, err := fmt.Fprintln(app.Out, "[]")
 		return err
-	}
-	if opts.SARIF {
-		return writeJSON(app, lint.ToSARIF(nil, Version))
+	case "sarif":
+		return writeJSON(app, lint.ToSARIF(nil, app.Version))
 	}
 	msg := "No skills found."
 	if opts.Changed {
 		msg = "No changed skills."
 	}
-	_, err := fmt.Fprintln(app.Out, ui.Muted(msg))
+	_, err := fmt.Fprintln(app.Out, app.UI.Muted(msg))
 	return err
 }
-func writeDiagnostics(app *App, jsonOutput, sarifOutput bool, diagnostics []lint.Diagnostic) error {
-	if jsonOutput {
+
+func writeDiagnostics(app *App, format string, diagnostics []lint.Diagnostic) error {
+	switch format {
+	case "json":
 		return writeJSON(app, diagnostics)
+	case "sarif":
+		return writeJSON(app, lint.ToSARIF(diagnostics, app.Version))
+	default:
+		return app.UI.RenderLint(app.Out, diagnostics)
 	}
-	if sarifOutput {
-		return writeJSON(app, lint.ToSARIF(diagnostics, Version))
-	}
-	return ui.RenderLint(app.Out, diagnostics)
 }
-func collectDiagnostics(root string, targets []workspace.Target, cfg config.LintConfig, exclude []string, forcedStrict bool) ([]lint.Diagnostic, bool) {
+
+func collectDiagnostics(app *App, root string, targets []workspace.Target, cfg config.LintConfig, exclude []string, override *bool, cache *filefilter.Cache) ([]lint.Diagnostic, bool, error) {
 	diagnostics := []lint.Diagnostic{}
 	failed := false
 	for _, target := range targets {
-		s, _, found := loadLintTarget(root, target, cfg, exclude)
+		s, _, found, err := loadLintTarget(app, root, target, cfg, exclude, cache)
+		if err != nil {
+			return nil, false, err
+		}
 		diagnostics = append(diagnostics, found...)
-		if blocking(found, forcedStrict || resolveLintConfig(cfg, s, target).Strict) {
+		if blocking(found, effectiveStrict(override, resolveLintConfig(cfg, s, target))) {
 			failed = true
 		}
 	}
-	return diagnostics, failed
+	return diagnostics, failed, nil
 }
-func loadLintTarget(root string, target workspace.Target, lintConfig config.LintConfig, exclude []string) (*skill.Skill, *inspect.Report, []lint.Diagnostic) {
+
+func loadLintTarget(app *App, root string, target workspace.Target, lintConfig config.LintConfig, exclude []string, cache *filefilter.Cache) (*skill.Skill, *inspect.Report, []lint.Diagnostic, error) {
 	s, err := skill.Load(target.Dir)
 	report := &inspect.Report{SkillName: target.Name, SkillDir: target.RelPath, Files: []inspect.FileStat{}, BrokenRefs: []string{}, OrphanFiles: []string{}}
 	if err != nil {
@@ -147,14 +184,16 @@ func loadLintTarget(root string, target workspace.Target, lintConfig config.Lint
 			s = skill.ParseFile(filepath.Join(target.Dir, skill.FileName))
 		}
 		s.Dir = target.Dir
-	} else {
-		s.Root, s.RelPath = root, target.RelPath
-		if analyzed, analyzeErr := inspect.AnalyzeWithOptions(s, inspect.Options{Root: root, Exclude: exclude}); analyzeErr == nil {
-			report = analyzed
-		}
+		s.RelPath = target.RelPath
+		return s, report, lint.Lint(s, report, lintConfig), nil
 	}
-	s.RelPath = target.RelPath
-	return s, report, lint.Lint(s, report, lintConfig)
+	s.Root, s.RelPath = root, target.RelPath
+	analyzed, analyzeErr := inspect.AnalyzeWithOptions(s, inspect.Options{Root: root, Exclude: exclude, SkipVersion: true, Git: app.Git, RulesCache: cache})
+	if analyzeErr != nil {
+		return nil, nil, nil, fmt.Errorf("analyze skill %s: %w", target.Name, analyzeErr)
+	}
+	report = analyzed
+	return s, report, lint.Lint(s, report, lintConfig), nil
 }
 
 type patchPlan struct {
@@ -165,14 +204,26 @@ type patchPlan struct {
 	mode   fs.FileMode
 }
 
-func runLintFix(app *App, opts *lintOptions, root string, targets []workspace.Target, cfg config.Config) error {
+type targetDiagnostics struct {
+	target workspace.Target
+	diags  []lint.Diagnostic
+}
+
+func runLintFix(app *App, opts *lintOptions, root string, targets []workspace.Target, cfg config.Config, override *bool) error {
 	original := []lint.Diagnostic{}
 	originalFailed := false
 	var plans []patchPlan
+	perTarget := make([]targetDiagnostics, 0, len(targets))
+	cache := filefilter.NewCache(root)
 	for _, target := range targets {
-		s, _, diagnostics := loadLintTarget(root, target, cfg.Skill.Lint, cfg.Skill.Exclude)
+		app.debug("linting %s for fixes", target.Dir)
+		s, _, diagnostics, err := loadLintTarget(app, root, target, cfg.Skill.Lint, cfg.Skill.Exclude, cache)
+		if err != nil {
+			return err
+		}
+		perTarget = append(perTarget, targetDiagnostics{target: target, diags: diagnostics})
 		original = append(original, diagnostics...)
-		if blocking(diagnostics, opts.Strict || resolveLintConfig(cfg.Skill.Lint, s, target).Strict) {
+		if blocking(diagnostics, effectiveStrict(override, resolveLintConfig(cfg.Skill.Lint, s, target))) {
 			originalFailed = true
 		}
 		patches, err := lint.ApplyFixes(s, diagnostics)
@@ -180,7 +231,7 @@ func runLintFix(app *App, opts *lintOptions, root string, targets []workspace.Ta
 			return fmt.Errorf("plan fixes for %s: %w", displaySkill(target), err)
 		}
 		for _, patch := range patches {
-			abs, rel, err := safeSkillPath(target.Dir, patch.File)
+			abs, rel, err := lint.SafeSkillPath(target.Dir, patch.File)
 			if err != nil {
 				return fmt.Errorf("refuse to fix %s: %w", patch.File, err)
 			}
@@ -198,13 +249,13 @@ func runLintFix(app *App, opts *lintOptions, root string, targets []workspace.Ta
 	if opts.FixDryRun {
 		var diffs []string
 		for _, plan := range plans {
-			if diff := renderPatchDiff(plan, plan.mode|plan.patch.AddMode); diff != "" {
+			if diff := lint.RenderPatchDiff(plan.target.RelPath, plan.rel, plan.old, plan.mode, plan.patch); diff != "" {
 				diffs = append(diffs, diff)
 			}
 		}
 		out := app.Out
-		if (opts.JSON || opts.SARIF) && len(diffs) > 0 {
-			if err := writeDiagnostics(app, opts.JSON, opts.SARIF, original); err != nil {
+		if opts.Format != "text" && len(diffs) > 0 {
+			if err := writeDiagnostics(app, opts.Format, original); err != nil {
 				return err
 			}
 			out = app.Err
@@ -214,7 +265,7 @@ func runLintFix(app *App, opts *lintOptions, root string, targets []workspace.Ta
 			_, _ = fmt.Fprint(out, strings.Join(diffs, ""))
 			return ErrFixDiff
 		}
-		if err := writeDiagnostics(app, opts.JSON, opts.SARIF, original); err != nil {
+		if err := writeDiagnostics(app, opts.Format, original); err != nil {
 			return err
 		}
 		if originalFailed {
@@ -223,131 +274,41 @@ func runLintFix(app *App, opts *lintOptions, root string, targets []workspace.Ta
 		return nil
 	}
 	fixes := 0
+	modified := map[string]bool{}
 	for _, plan := range plans {
-		if err := writePatchAtomic(plan); err != nil {
+		if err := lint.WritePatchAtomic(plan.target.Dir, plan.rel, plan.patch, plan.mode); err != nil {
 			return fmt.Errorf("apply fixes for %s: %w", displaySkill(plan.target), err)
 		}
+		modified[plan.target.Dir] = true
 		fixes += len(plan.patch.Rules)
 	}
 	if fixes > 0 {
 		_, _ = fmt.Fprintf(app.Err, "Fixed %d issue(s)\n", fixes)
 	}
-	remaining, failed := collectDiagnostics(root, targets, cfg.Skill.Lint, cfg.Skill.Exclude, opts.Strict)
-	if err := writeDiagnostics(app, opts.JSON, opts.SARIF, remaining); err != nil {
+	remaining := []lint.Diagnostic{}
+	failed := false
+	for _, entry := range perTarget {
+		diags := entry.diags
+		s, _ := skill.Load(entry.target.Dir)
+		if modified[entry.target.Dir] {
+			cache = filefilter.NewCache(root)
+			reloadedSkill, _, reloaded, err := loadLintTarget(app, root, entry.target, cfg.Skill.Lint, cfg.Skill.Exclude, cache)
+			if err != nil {
+				return err
+			}
+			s = reloadedSkill
+			diags = reloaded
+		}
+		remaining = append(remaining, diags...)
+		if blocking(diags, effectiveStrict(override, resolveLintConfig(cfg.Skill.Lint, s, entry.target))) {
+			failed = true
+		}
+	}
+	if err := writeDiagnostics(app, opts.Format, remaining); err != nil {
 		return err
 	}
 	if failed {
 		return ErrLintFailed
 	}
 	return nil
-}
-func safeSkillPath(skillDir, rel string) (string, string, error) {
-	skillDir = filepath.Clean(skillDir)
-	rel = filepath.ToSlash(strings.TrimPrefix(rel, "./"))
-	clean := path.Clean(rel)
-	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, `\`) || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", "", fmt.Errorf("invalid or escaping path %q", rel)
-	}
-	abs := filepath.Join(skillDir, filepath.FromSlash(clean))
-	for cur := abs; ; cur = filepath.Dir(cur) {
-		info, err := os.Lstat(cur)
-		if err != nil {
-			return "", "", err
-		}
-		if info.Mode()&os.ModeSymlink != 0 || (cur == abs && !info.Mode().IsRegular()) || (cur != abs && !info.IsDir()) {
-			return "", "", fmt.Errorf("refusing path %s", cur)
-		}
-		if cur == skillDir {
-			return abs, clean, nil
-		}
-		if parent := filepath.Dir(cur); parent == cur {
-			return "", "", fmt.Errorf("path %s escapes skill directory", abs)
-		}
-	}
-}
-func writePatchAtomic(plan patchPlan) (err error) {
-	abs, _, err := safeSkillPath(plan.target.Dir, plan.patch.File)
-	if err != nil {
-		return err
-	}
-	if plan.patch.Content == nil {
-		if plan.patch.AddMode == 0 {
-			return nil
-		}
-		return os.Chmod(abs, plan.mode|plan.patch.AddMode)
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(abs), ".agore-fix-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer func() {
-		if err != nil {
-			_ = tmp.Close()
-			_ = os.Remove(name)
-		}
-	}()
-	if _, err = tmp.Write(plan.patch.Content); err != nil {
-		return err
-	}
-	if err = tmp.Chmod(plan.mode | plan.patch.AddMode); err != nil {
-		return err
-	}
-	if err = tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, abs)
-}
-func renderPatchDiff(plan patchPlan, newMode fs.FileMode) string {
-	name := changeDisplayPath(plan)
-	textChanged := plan.patch.Content != nil && string(plan.old) != string(plan.patch.Content)
-	modeChanged := newMode.Perm() != plan.mode.Perm()
-	if !textChanged && !modeChanged {
-		return ""
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "diff --git a/%s b/%s\n", name, name)
-	if modeChanged {
-		fmt.Fprintf(&b, "old mode 100%03o\nnew mode 100%03o\n", plan.mode.Perm(), newMode.Perm())
-	}
-	if !textChanged {
-		return b.String()
-	}
-	oldLines, newLines := splitTrim(string(plan.old)), splitTrim(string(plan.patch.Content))
-	first := 0
-	for first < len(oldLines) && first < len(newLines) && oldLines[first] == newLines[first] {
-		first++
-	}
-	lastOld, lastNew := len(oldLines)-1, len(newLines)-1
-	for lastOld >= first && lastNew >= first && oldLines[lastOld] == newLines[lastNew] {
-		lastOld--
-		lastNew--
-	}
-	start := max(0, first-3)
-	oldEnd, newEnd := min(lastOld+4, len(oldLines)), min(lastNew+4, len(newLines))
-	fmt.Fprintf(&b, "--- a/%s\n+++ b/%s\n@@ -%d,%d +%d,%d @@\n", name, name, start+1, oldEnd-start, start+1, newEnd-start)
-	writeDiffLines(&b, " ", oldLines[start:first])
-	writeDiffLines(&b, "-", oldLines[first:lastOld+1])
-	writeDiffLines(&b, "+", newLines[first:lastNew+1])
-	writeDiffLines(&b, " ", oldLines[lastOld+1:oldEnd])
-	return b.String()
-}
-func writeDiffLines(b *strings.Builder, prefix string, lines []string) {
-	for _, line := range lines {
-		fmt.Fprintf(b, "%s%s\n", prefix, line)
-	}
-}
-
-func splitTrim(text string) []string {
-	if text == "" {
-		return nil
-	}
-	return strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-}
-func changeDisplayPath(plan patchPlan) string {
-	rel := plan.rel
-	if plan.target.RelPath != "" && plan.target.RelPath != "." {
-		rel = path.Join(plan.target.RelPath, rel)
-	}
-	return filepath.ToSlash(rel)
 }

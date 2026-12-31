@@ -10,7 +10,7 @@ description: All ten deterministic lint rules with severity, exact trigger logic
 | Rule ID | Severity | Trigger (condensed) | Auto-fix |
 | --- | --- | --- | --- |
 | [`SPEC-001`](#spec-001) | Error | Missing entry file, invalid frontmatter, or unknown top-level fields | `allowed_tools` → `allowed-tools` only |
-| [`SPEC-002`](#spec-002) | Error | Invalid or mismatched `name` | Lowercase to NFKC directory name only |
+| [`SPEC-002`](#spec-002) | Error | Invalid or mismatched `name` (unified `skill.ValidateName`) | Lowercase to NFKC directory name only |
 | [`SPEC-003`](#spec-003) | Error | Empty/oversized `description` or oversized `compatibility` | none |
 | [`LAYOUT-001`](#layout-001) | Error | Directory nested deeper than depth 2 | none |
 | [`TRIG-001`](#trig-001) | Warning | Description under 40 code points or missing word-bounded trigger wording | none |
@@ -32,7 +32,7 @@ The entry file is `SKILL.md`, or `skill.md` when only the lowercase spelling exi
 
 **Triggers when** the skill directory has neither entry file, the entry file does not start with `---\n`, lacks a closing `---` line, fails YAML parsing, **or** contains unknown top-level fields outside `name`, `description`, `license`, `compatibility`, `allowed-tools`, `metadata` (for example `allowed_tools`). Unknown keys are reported sorted and comma-joined, and messages name the actual entry file that was read.
 
-When the entry file is missing or its frontmatter cannot be parsed, `SPEC-001` is the only diagnostic for that skill; field rules do not cascade.
+When the entry file is missing or its frontmatter cannot be parsed, `SPEC-001` is reported and frontmatter-dependent rules (`SPEC-002`, `SPEC-003`, `TRIG-001`, `CTX-001`) are skipped. Rules that do not require parsed frontmatter still run: `SEC-001`, `SEC-002`, `LAYOUT-001`, `CTX-002`, and `CTX-003`. When `FrontmatterErr` is present, the `SPEC-001` message includes the concrete YAML parse error detail after the colon.
 
 ```text
 %s not found in skill directory "%s"
@@ -54,9 +54,9 @@ unknown frontmatter field(s) %s (allowed: name, description, license, compatibil
 
 **Severity**: Error (name validity)
 
-**Triggers when** frontmatter `name` is empty after trimming whitespace, longer than 64 characters after NFKC normalization, not lowercase under Unicode case rules, starts or ends with `-`, contains `--`, contains a character outside Unicode letters, Unicode numbers, and `-`, or differs from the skill directory's base name after both are NFKC-normalized.
+**Triggers when** frontmatter `name` is empty after trimming whitespace, fails the single shared `skill.ValidateName` rule used by `SPEC-002`, `create`, `release`, and git tag parsing (lowercase ASCII kebab-case `^[a-z0-9]+(-[a-z0-9]+)*$`, 1–64 characters, no leading/trailing/consecutive hyphens), or differs from the skill directory's base name after NFKC normalization. Every naming violation is reported in one lint pass instead of early returning after the first error.
 
-Lengths count Unicode code points rather than bytes (so 64 CJK characters are valid). NFKC normalization makes precomposed and decomposed spellings such as `café` equivalent and normalizes full-width directory names before comparison.
+Lengths count Unicode code points rather than bytes; non-ASCII names are rejected because the shared rule is lowercase ASCII kebab-case. NFKC normalization normalizes full-width directory names before comparison.
 
 ```text
 frontmatter name is required
@@ -79,14 +79,14 @@ frontmatter name "%s" must not contain consecutive hyphens
 ```
 
 ```text
-frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
+frontmatter name "%s" may contain only lowercase ASCII letters, numbers, and hyphens
 ```
 
 ```text
 frontmatter name "%s" must match directory name "%s"
 ```
 
-**Automatic fix**: Partial. Lowercases the trimmed, NFKC-normalized `name` with `strings.ToLower` only when the value changes and the result passes all `SPEC-002` checks, including equality with the NFKC-normalized directory base name. Both ASCII and Unicode names (including Kelvin sign and full-width letters) can be repaired while preserving scalar quotes; the result is re-parsed to verify the `SPEC-002` postcondition without modifying other fields. Leading/trailing/consecutive hyphens, underscores or disallowed characters, mismatched directory names, empty names, and names over 64 code points are never repaired, and directories are never renamed.
+**Automatic fix**: Partial. Lowercases the trimmed, NFKC-normalized `name` with `strings.ToLower` only when the value changes and the result passes all `SPEC-002` checks, including equality with the NFKC-normalized directory base name and the unified `skill.ValidateName` rules. Full-width ASCII letters that normalize to ASCII kebab-case can be repaired while preserving scalar quotes; the result is re-parsed to verify the postcondition without modifying other fields. Leading/trailing/consecutive hyphens, underscores or disallowed characters, non-ASCII letters, mismatched directory names, empty names, and names over 64 code points are never repaired, and directories are never renamed.
 
 ---
 
@@ -191,10 +191,10 @@ file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
 **Triggers per match** across `SKILL.md` and every existing text attached file matching:
 
 ```regex
-(sk-(?:(?:proj|svcacct|admin|ant)-[a-zA-Z0-9_-]{20,}|[a-zA-Z0-9]{20,})|github_pat_[a-zA-Z0-9_]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)
+(sk-(?:(?:proj|svcacct|admin|ant)-[a-zA-Z0-9_-]{20,}|[a-zA-Z0-9]{20,})|github_pat_[a-zA-Z0-9_]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\[a-zA-Z0-9._-]+)
 ```
 
-Covers legacy and modern OpenAI `sk-` / `sk-proj-` / `sk-svcacct-` / `sk-admin-` keys, Anthropic `sk-ant-` keys, GitHub fine-grained PATs (`github_pat_`), classic GitHub PATs (`ghp_`), AWS Access Key IDs (`AKIA`), and `/Users/`, `/home/`, or Windows `C:\Users\` absolute paths. Common placeholders (for example `your-key`, `example`, `placeholder`, repeated-character fixtures such as `sk-xxxx…`) are ignored to avoid false positives. Binary files (NUL byte in the first 512 bytes) and funnel-skipped files are excluded; duplicates within a file report once:
+Covers legacy and modern OpenAI `sk-` / `sk-proj-` / `sk-svcacct-` / `sk-admin-` keys, Anthropic `sk-ant-` keys, GitHub fine-grained PATs (`github_pat_`), classic GitHub PATs (`ghp_`), AWS Access Key IDs (`AKIA`), and `/Users/<user>`, `/home/<user>`, or Windows `C:\Users\<user>` absolute paths. Common placeholders (for example `your-key`, `example`, `placeholder`, repeated-character fixtures such as `sk-xxxx…`) are ignored to avoid false positives. Binary files (NUL byte in the first 512 bytes) and funnel-skipped files are excluded; duplicates within a file report once. Matches are always redacted before appearing in terminal, JSON, SARIF, or lint-gate errors: secrets keep only their prefix plus `****` (for example `sk-proj-****`, `ghp_****`, `AKIA****`), and local paths mask the username (`/Users/<redacted>`, `/home/<redacted>`, `C:\Users\<redacted>`). Plaintext credentials are never printed:
 
 ```text
 potential hardcoded secret or local absolute path detected in %s: %s
@@ -214,7 +214,7 @@ potential hardcoded secret or local absolute path detected in %s: %s
 script "%s" should have executable permissions (+x) and a #! shebang line
 ```
 
-**Automatic fix**: Partial. Adds `0111` (preserving other mode bits) to a regular, non-symlinked file under `scripts/` that already starts with `#!`. Never invents a shebang; disabled on Windows; read-only files are refused at write time.
+**Automatic fix**: Partial. Adds `0111` (preserving other mode bits) to a regular, non-symlinked file under `scripts/` that already starts with `#!`. The fix rewrites the file through a same-directory temporary file + `Rename` rather than in-place `chmod`, breaking hard links so external inodes cannot inherit permissions. Never invents a shebang; disabled on Windows.
 
 ## Related
 
