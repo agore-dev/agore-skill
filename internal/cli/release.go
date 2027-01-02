@@ -161,9 +161,13 @@ func runRelease(ctx context.Context, cmd *cobra.Command, app *App, opts *release
 			files = append(files, bundle.Files...)
 			request := release.ClawhubRequest{
 				Root: root, SkillDir: target.Dir, Exclude: cfg.Skill.Exclude,
-				Version: version, Slug: publisher.Slug, ChangelogPath: bundle.ChangelogPath, Files: files,
+				Version: version, Slug: publisher.Slug, Owner: publisher.Owner, ChangelogPath: bundle.ChangelogPath, Files: files,
 			}
-			app.debug("publishing %s to ClawHub", tag)
+			if publisher.Owner != "" {
+				app.debug("publishing %s to ClawHub (owner %s)", tag, publisher.Owner)
+			} else {
+				app.debug("publishing %s to ClawHub", tag)
+			}
 			if err := app.PublishClawhub(ctx, request); err != nil {
 				return err
 			}

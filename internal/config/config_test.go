@@ -127,6 +127,44 @@ func TestLoadErrors(t *testing.T) {
 	}
 }
 
+func TestValidateClawhubOwner(t *testing.T) {
+	for _, owner := range []string{"agore-dev", "@agore-dev", "  @agore-dev  ", "A1_b-c"} {
+		cfg := Default()
+		cfg.Skill.Release.Publishers = []PublisherConfig{{Type: PublisherClawhub, Owner: owner}}
+		if err := Validate(cfg); err != nil {
+			t.Errorf("valid clawhub owner %q rejected: %v", owner, err)
+		}
+	}
+	omitted := Default()
+	omitted.Skill.Release.Publishers = []PublisherConfig{{Type: PublisherClawhub}}
+	if err := Validate(omitted); err != nil {
+		t.Fatalf("clawhub without owner rejected: %v", err)
+	}
+	github := Default()
+	github.Skill.Release.Publishers = []PublisherConfig{{Type: PublisherGitHub, Owner: "agore-dev"}}
+	if err := Validate(github); err == nil || !strings.Contains(err.Error(), "owner is only valid for clawhub publisher") {
+		t.Fatalf("github owner error = %v", err)
+	}
+	for _, owner := range []string{"@", "   ", "agore dev", "agore/dev", "..", "agore..dev", "-bad", "bad!", strings.Repeat("a", 65), "agore\x00dev", "@@agore-dev"} {
+		cfg := Default()
+		cfg.Skill.Release.Publishers = []PublisherConfig{{Type: PublisherClawhub, Owner: owner}}
+		if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "clawhub owner") {
+			t.Errorf("invalid clawhub owner %q accepted or wrong error: %v", owner, err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "agore.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\nskill:\n  release:\n    publishers:\n      - type: clawhub\n        slug: acme-skill\n        owner: \"@agore-dev\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Skill.Release.Publishers) != 1 || loaded.Skill.Release.Publishers[0].Owner != "@agore-dev" {
+		t.Fatalf("loaded publishers = %#v", loaded.Skill.Release.Publishers)
+	}
+}
+
 func TestSaveRoundTripAndErrors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "agore.yaml")
 	cfg := Default()

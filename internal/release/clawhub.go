@@ -20,10 +20,10 @@ const (
 
 // ClawhubRequest is part of the public package API.
 type ClawhubRequest struct {
-	Root, SkillDir               string
-	Exclude                      []string
-	Version, Slug, ChangelogPath string
-	Files                        []FileRef
+	Root, SkillDir                      string
+	Exclude                             []string
+	Version, Slug, Owner, ChangelogPath string
+	Files                               []FileRef
 }
 
 // ClawhubPublisher is part of the public package API.
@@ -49,6 +49,14 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 	if strings.TrimSpace(p.Token) == "" {
 		return fmt.Errorf("clawhub publisher: CLAWHUB_TOKEN is not set")
 	}
+	owner := ""
+	if req.Owner != "" {
+		normalized, err := normalizeClawhubOwner(req.Owner)
+		if err != nil {
+			return fmt.Errorf("clawhub publisher: %w", err)
+		}
+		owner = normalized
+	}
 	changelog := ""
 	if req.ChangelogPath != "" {
 		data, err := os.ReadFile(req.ChangelogPath)
@@ -61,10 +69,14 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 	if slug == "" {
 		slug = filepath.Base(req.SkillDir)
 	}
-	payload, err := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"slug": slug, "displayName": clawhubDisplayName(slug), "version": strings.TrimPrefix(req.Version, "v"),
 		"changelog": changelog, "acceptLicenseTerms": true, "tags": []string{"latest"},
-	})
+	}
+	if owner != "" {
+		fields["ownerHandle"] = owner
+	}
+	payload, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}
@@ -177,6 +189,21 @@ func multipartOverhead(files []FileRef) int64 {
 }
 
 var clawhubWordBoundary = regexp.MustCompile(`[-_]+`)
+
+var clawhubOwnerPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
+// normalizeClawhubOwner defensively validates a public ClawhubRequest.Owner
+// handle, trimming whitespace and an optional leading '@' like config.Validate.
+func normalizeClawhubOwner(raw string) (string, error) {
+	owner := strings.TrimPrefix(strings.TrimSpace(raw), "@")
+	if owner == "" {
+		return "", fmt.Errorf("invalid owner %q: handle must not be empty", raw)
+	}
+	if len(owner) > 64 || !clawhubOwnerPattern.MatchString(owner) {
+		return "", fmt.Errorf("invalid owner %q: handle must match ^[A-Za-z0-9][A-Za-z0-9_-]*$ and be 1..64 characters", raw)
+	}
+	return owner, nil
+}
 
 func clawhubDisplayName(slug string) string {
 	words := strings.Fields(clawhubWordBoundary.ReplaceAllString(strings.TrimSpace(slug), " "))

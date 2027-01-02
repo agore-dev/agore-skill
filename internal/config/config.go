@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -183,8 +184,24 @@ type ReleaseConfig struct {
 
 // PublisherConfig is part of the public package API.
 type PublisherConfig struct {
-	Type string `yaml:"type"`
-	Slug string `yaml:"slug,omitempty"`
+	Type  string `yaml:"type"`
+	Slug  string `yaml:"slug,omitempty"`
+	Owner string `yaml:"owner,omitempty"`
+}
+
+var clawhubOwnerPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
+// normalizeClawhubOwner trims surrounding whitespace and an optional leading
+// '@' from a ClawHub owner handle, then validates it as 1..64 characters.
+func normalizeClawhubOwner(raw string) (string, error) {
+	owner := strings.TrimPrefix(strings.TrimSpace(raw), "@")
+	if owner == "" {
+		return "", fmt.Errorf("invalid clawhub owner %q: handle must not be empty", raw)
+	}
+	if len(owner) > 64 || !clawhubOwnerPattern.MatchString(owner) {
+		return "", fmt.Errorf("invalid clawhub owner %q: handle must match ^[A-Za-z0-9][A-Za-z0-9_-]*$ and be 1..64 characters", raw)
+	}
+	return owner, nil
 }
 
 // PublisherGitHub and PublisherClawhub are the supported remote publishers.
@@ -383,6 +400,14 @@ func Validate(cfg Config) error {
 		seenPublishers[publisher.Type] = struct{}{}
 		if publisher.Type == PublisherGitHub && strings.TrimSpace(publisher.Slug) != "" {
 			add("publisher type %s must not configure slug", PublisherGitHub)
+		}
+		if publisher.Type == PublisherGitHub && publisher.Owner != "" {
+			add("publisher type %s: owner is only valid for clawhub publisher", PublisherGitHub)
+		}
+		if publisher.Type == PublisherClawhub && publisher.Owner != "" {
+			if _, err := normalizeClawhubOwner(publisher.Owner); err != nil {
+				add("%v", err)
+			}
 		}
 	}
 	if len(problems) > 0 {

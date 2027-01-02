@@ -60,7 +60,8 @@ skill:
       - type: github
       # Opt in to the ClawHub registry (HTTPS with CLAWHUB_TOKEN):
       # - type: clawhub
-      #   slug: my-skill   # optional registry slug override
+      #   slug: my-skill     # optional registry slug override
+      #   owner: agore-dev   # optional organization handle (leading @ allowed)
 ```
 
 ## Field reference
@@ -129,7 +130,8 @@ Negative budgets fail validation. Runtime zero values (`<= 0`) are treated as ab
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `publishers` | `[]object` | `[{type: github}]` | Ordered publisher list executed in declaration order. Allowed types: `github` and `clawhub` (invalid values fail with `unsupported publisher type "<t>" (allowed: github, clawhub)`; duplicate types are rejected; there is no `type: bundle` publisher). `slug` is only valid for `clawhub` — configuring `slug` on `type: github` fails validation. Both upload publishers require HTTPS API endpoints (`GITHUB_TOKEN` / `CLAWHUB_TOKEN`; ClawHub streams the bundle file list directly and is capped at 4MB including multipart overhead). |
+| `publishers` | `[]object` | `[{type: github}]` | Ordered publisher list executed in declaration order. Allowed types: `github` and `clawhub` (invalid values fail with `unsupported publisher type "<t>" (allowed: github, clawhub)`; duplicate types are rejected; there is no `type: bundle` publisher). `slug` and `owner` are only valid for `clawhub` — configuring either on `type: github` fails validation. Both upload publishers require HTTPS API endpoints (`GITHUB_TOKEN` / `CLAWHUB_TOKEN`; ClawHub streams the bundle file list directly and is capped at 4MB including multipart overhead). |
+| `publishers[].owner` | `string` (optional) | `""` | ClawHub organization handle used to publish into a shared organization namespace instead of the token owner's personal account. Surrounding whitespace and an optional leading `@` are stripped (`@agore-dev` → `agore-dev`); the normalized handle must match `^[A-Za-z0-9][A-Za-z0-9_-]*$` and be 1..64 characters. Omit it to keep publishing to the token owner's personal account. |
 
 ## Validation quick reference
 
@@ -144,6 +146,8 @@ Negative budgets fail validation. Runtime zero values (`<= 0`) are treated as ab
 | `skill.exclude` pattern fails to compile | Validation error |
 | Duplicate publisher type | Validation error |
 | `type: github` with non-empty `slug` | Validation error |
+| `type: github` with non-empty `owner` | Validation error (`owner is only valid for clawhub publisher`) |
+| Invalid `clawhub` `owner` handle | Validation error |
 | Invalid `workspace.base` branch name | Validation error |
 
 ## Related

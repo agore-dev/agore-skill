@@ -106,6 +106,24 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 
 2. **`## Changes`**: `git log <range> --oneline -- <skill-rel-path>` from the newest previous `<skill>/v*` tag to the current tag. Snapshot mode passes an empty current tag, so it runs `git log HEAD -- <skill-rel-path>` and lists commits touching the skill path; repositories without git history write `_No changes recorded for this skill._`. Commit subjects are sanitized (escape sequences and control characters removed, backticks neutralized, and HTML characters escaped). `slug`, `installTag`, and `SkillName` containing newlines or backticks are rejected. Repository URLs are stripped of embedded credentials before being written to the changelog.
 
+## ClawHub organization publishing
+
+The `clawhub` publisher accepts an optional `owner` handle to publish under a shared organization namespace instead of the `CLAWHUB_TOKEN` owner's personal account:
+
+```yaml
+skill:
+  release:
+    publishers:
+      - type: github
+      - type: clawhub
+        slug: my-skill
+        owner: agore-dev
+```
+
+- `owner` is normalized by trimming surrounding whitespace and an optional leading `@` (`@agore-dev` → `agore-dev`), then validated against `^[A-Za-z0-9][A-Za-z0-9_-]*$` with length 1..64. Reject paths, dots-only segments, whitespace, and control characters.
+- When the normalized owner is non-empty, the `POST /api/v1/skills` JSON payload includes `"ownerHandle": "<owner>"`. When `owner` is omitted, the payload omits `ownerHandle` entirely and publishing keeps targeting the token owner's personal account.
+- `owner` is only valid for `type: clawhub`; configuring it on `type: github` fails config validation.
+
 ## Snapshot vs. real release
 
 | Aspect | `--snapshot` | Real release |

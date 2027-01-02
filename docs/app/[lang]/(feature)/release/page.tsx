@@ -49,7 +49,7 @@ const zh: Copy = {
     {
       icon: 'upload',
       title: '多平台同步上架',
-      text: '自动产出归档、SHA-256 与按目录提取的 Changelog，同步推 GitHub Releases 与 ClawHub。',
+      text: '自动产出归档、SHA-256 与按目录提取的 Changelog，同步推 GitHub Releases 与 ClawHub，并可按 owner 发布到 ClawHub 组织命名空间。',
     },
     {
       icon: 'branch',
@@ -97,7 +97,7 @@ const en: Copy = {
     {
       icon: 'upload',
       title: 'Publish once, ship everywhere',
-      text: 'Generate archives, SHA-256 checksums, and scoped changelogs for GitHub Releases and ClawHub.',
+      text: 'Generate archives, SHA-256 checksums, and scoped changelogs for GitHub Releases and ClawHub, with optional owner handles for organization publishing.',
     },
     {
       icon: 'branch',
@@ -173,7 +173,7 @@ skill:
       - type: github
 ${zh ? '      # 可选：启用 ClawHub 注册表发布（通过 HTTPS 使用 CLAWHUB_TOKEN）' : '      # Optional: enable ClawHub registry publishing (HTTPS with CLAWHUB_TOKEN)'}
       # - type: clawhub
-${zh ? '      #   slug: my-skill   # 可选，覆盖注册表中的 Skill slug' : '      #   slug: my-skill   # optional registry slug override'}`;
+${zh ? '      #   slug: my-skill     # 可选，覆盖注册表中的 Skill slug\n      #   owner: agore-dev   # 可选，发布到组织命名空间（允许前导 @）' : '      #   slug: my-skill     # optional registry slug override\n      #   owner: agore-dev   # optional organization namespace (leading @ allowed)'}`;
 
 export default async function ReleasePage(props: { params: Promise<{ lang: string }> }) {
   const { lang } = await props.params;
