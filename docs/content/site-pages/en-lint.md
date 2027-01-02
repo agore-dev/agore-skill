@@ -32,12 +32,12 @@ agore-skill lint --strict    # any warning fails with exit code 1
 ## CI and GitHub code scanning
 
 ```yaml
-- uses: agore-dev/setup-agore@v0
+- uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
   with:
     plugins: skill
 - run: agore skill lint --strict --changed
 ```
 
-`--sarif` emits SARIF 2.1.0; upload with `github/codeql-action/upload-sarif` (step needs `if: always()` and `security-events: write`). Skip non-mandatory rules via `skill.lint.ignore` in `agore.yaml` — keep `CTX-002` and `SEC-001` on.
+`--format sarif` emits SARIF 2.1.0; upload with `github/codeql-action/upload-sarif` (step needs `if: always()` and `security-events: write`). Skip non-mandatory rules via `skill.lint.ignore` in `agore.yaml` — keep `CTX-002` and `SEC-001` on.
 
 Next: [Release](https://skill.agore.dev/en/release.md) · [CLI reference](https://skill.agore.dev/en/docs/reference/cli.md)

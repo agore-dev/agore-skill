@@ -1,4 +1,5 @@
 package release
+
 import (
 	"context"
 	"encoding/json"
@@ -11,23 +12,35 @@ import (
 	"regexp"
 	"strings"
 )
-const maxClawhubMultipartBytes = 4 << 20
+
+const (
+	maxClawhubMultipartBytes = 4 << 20
+	clawhubDefaultAPIBase    = "https://clawhub.ai"
+)
+
 // ClawhubRequest is part of the public package API.
 type ClawhubRequest struct {
 	Root, SkillDir               string
 	Exclude                      []string
 	Version, Slug, ChangelogPath string
+	Files                        []FileRef
 }
+
 // ClawhubPublisher is part of the public package API.
 type ClawhubPublisher struct {
 	Client  *http.Client
 	APIBase string
 	Token   string
+
+	defaultClient *http.Client
 }
+
 // NewClawhubPublisher is part of the public package API.
 func NewClawhubPublisher(token string) *ClawhubPublisher {
-	return &ClawhubPublisher{Client: http.DefaultClient, APIBase: "https://clawhub.ai", Token: token}
+	client := newPublisherClient()
+	return &ClawhubPublisher{Client: client, APIBase: clawhubDefaultAPIBase, Token: token, defaultClient: client}
 }
+
 // Publish is part of the public package API.
 func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) error {
 	if strings.TrimSpace(req.SkillDir) == "" || strings.TrimSpace(req.Version) == "" {
@@ -59,11 +72,19 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 	if root == "" {
 		root = filepath.Dir(req.SkillDir)
 	}
-	files, err := collectBundleFilesFrom(root, req.SkillDir, filepath.Join(root, "dist"), req.Exclude)
-	if err != nil {
-		return fmt.Errorf("clawhub publisher: %w", err)
+	var files []FileRef
+	if len(req.Files) > 0 {
+		files = req.Files
+	} else {
+		collected, err := collectBundleFilesFrom(root, req.SkillDir, filepath.Join(root, "dist"), req.Exclude)
+		if err != nil {
+			return fmt.Errorf("clawhub publisher: %w", err)
+		}
+		for _, entry := range collected {
+			files = append(files, FileRef(entry))
+		}
 	}
-	total := int64(len(payload))
+	total := int64(len(payload)) + multipartOverhead(files)
 	for _, file := range files {
 		total += file.Size
 	}
@@ -102,24 +123,30 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 		}
 		writeErr <- err
 	}()
-	base := strings.TrimRight(p.APIBase, "/")
-	if base == "" {
-		base = "https://clawhub.ai"
+	drain := func() error { return <-writeErr }
+	rawBase := p.APIBase
+	if strings.TrimSpace(rawBase) == "" {
+		rawBase = clawhubDefaultAPIBase
+	}
+	base, err := validateAPIBase(rawBase, p.Client, p.defaultClient)
+	if err != nil {
+		_ = pr.Close()
+		_ = drain()
+		return fmt.Errorf("clawhub publisher: %w", err)
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/v1/skills", pr)
 	if err != nil {
 		_ = pr.Close()
+		_ = drain()
 		return err
 	}
 	httpReq.Header.Set("Authorization", "Bearer "+p.Token)
 	httpReq.Header.Set("Content-Type", writer.FormDataContentType())
-	client := p.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client := p.httpClient()
 	resp, err := client.Do(httpReq)
 	_ = pr.Close()
 	if err != nil {
+		_ = drain()
 		return fmt.Errorf("clawhub publisher: publish skill: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -130,7 +157,27 @@ func (p *ClawhubPublisher) Publish(ctx context.Context, req ClawhubRequest) erro
 	}
 	return encodeErr
 }
+
+func (p *ClawhubPublisher) httpClient() *http.Client {
+	return resolveClient(p.Client, p.defaultClient)
+}
+
+// multipartOverhead estimates boundary and part header bytes so the 4 MiB
+// guard includes multipart encoding overhead.
+func multipartOverhead(files []FileRef) int64 {
+	// Boundary length is deterministic for the writer's random boundary; use a
+	// conservative upper bound covering boundary lines and headers.
+	const boundaryLine = 80
+	overhead := int64(boundaryLine * (len(files) + 3))
+	overhead += int64(len("Content-Disposition: form-data; name=\"payload\"\r\n\r\n"))
+	for _, file := range files {
+		overhead += int64(len(file.RelPath)) + int64(len("Content-Disposition: form-data; name=\"files\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n")) + int64(len(file.RelPath)) + 64
+	}
+	return overhead + 1024
+}
+
 var clawhubWordBoundary = regexp.MustCompile(`[-_]+`)
+
 func clawhubDisplayName(slug string) string {
 	words := strings.Fields(clawhubWordBoundary.ReplaceAllString(strings.TrimSpace(slug), " "))
 	for i, word := range words {

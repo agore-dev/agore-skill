@@ -92,7 +92,7 @@ const zh: Copy = {
   readTutorial: '快速开始',
   browseDocs: '查看文档',
   stats: [
-    { value: 6, label: '个命令', hint: '一条生命周期' },
+    { value: 5, label: '个命令', hint: '一条生命周期' },
     { value: 10, label: '条 Lint 规则', hint: '离线确定性检查' },
     { value: 3, label: '套模板', hint: 'minimal · progressive · scripted' },
     { value: 2, label: '种归档格式', hint: 'zip + tar.gz' },
@@ -225,7 +225,7 @@ export default async function HomePage(props: { params: Promise<{ lang: string }
                 rows={[
                   { label: 'SPEC-001 frontmatter', state: '✓ pass' },
                   { label: 'LAYOUT-001 layout', state: '✓ pass' },
-                  { label: 'CTX-002 L1 budget', state: '✓ 84/400' },
+                  { label: 'CTX-001 L1 budget', state: '✓ 84/120' },
                   { label: 'TRIG-001 trigger', state: '✓ pass' },
                   { label: 'SEC-001 secrets', state: '✓ pass' },
                 ]}

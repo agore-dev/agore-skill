@@ -10,7 +10,7 @@ description: agore-skill 全部 10 条静态检查规则的严重级别、精确
 | 规则 ID | 级别 | 触发条件摘要 | 自动修复 |
 | --- | --- | --- | --- |
 | [`SPEC-001`](#spec-001) | Error | 入口文件缺失、frontmatter 无效，或存在未知顶层字段 | 仅修复 `allowed_tools` → `allowed-tools` |
-| [`SPEC-002`](#spec-002) | Error | `name` 格式非法或与目录名不一致 | 仅规范化并小写化后等于 NFKC 目录名时修复 |
+| [`SPEC-002`](#spec-002) | Error | `name` 格式非法或与目录名不一致（统一 `skill.ValidateName`） | 仅规范化并小写化后等于 NFKC 目录名时修复 |
 | [`SPEC-003`](#spec-003) | Error | `description` 为空 / 超长，或 `compatibility` 超长 | 无 |
 | [`LAYOUT-001`](#layout-001) | Error | 目录嵌套超过两层 | 无 |
 | [`TRIG-001`](#trig-001) | Warning | 描述不足 40 码点或缺少按词边界匹配的触发措辞 | 无 |
@@ -32,7 +32,7 @@ description: agore-skill 全部 10 条静态检查规则的严重级别、精确
 
 **触发条件**：Skill 目录既没有 `SKILL.md` 也没有 `skill.md`、入口文件不以 `---\n` 开头、缺少闭合 `---` 行、YAML 解析失败，**或**包含允许集合之外的顶层键。允许的顶层键仅限：`name`、`description`、`license`、`compatibility`、`allowed-tools`、`metadata`。常见笔误是把 `allowed-tools` 写成下划线形式的 `allowed_tools`。多个未知键按字母排序后用逗号拼接报告，报错消息中会使用实际读取的入口文件名。
 
-当入口文件缺失或 frontmatter 无法解析时，该 Skill 仅报告 `SPEC-001`。由于字段无法读取，后续字段级规则不会级联运行。
+当入口文件缺失或 frontmatter 无法解析时，仍会报告 `SPEC-001`，并跳过依赖 frontmatter 的规则（`SPEC-002`、`SPEC-003`、`TRIG-001`、`CTX-001`）；不依赖 frontmatter 的 `SEC-001`、`SEC-002`、`LAYOUT-001`、`CTX-002`、`CTX-003` 继续运行。`FrontmatterErr` 存在时，`SPEC-001` 消息会附带具体 YAML 解析错误详情。
 
 ```text
 %s not found in skill directory "%s"
@@ -54,9 +54,9 @@ unknown frontmatter field(s) %s (allowed: name, description, license, compatibil
 
 **级别**：Error（名称合法性与目录一致性）
 
-**触发条件**：frontmatter 中的 `name` 去除首尾空白后为空、经 NFKC 归一化后超过 64 个字符、不符合 Unicode 小写规则、以 `-` 开头或结尾、包含连续连字符 `--`、含 Unicode 字母 / 数字与 `-` 之外的字符，或经 NFKC 归一化后与 Skill 所在目录的基础名不一致。
+**触发条件**：frontmatter 中的 `name` 去除首尾空白后为空、不满足 `SPEC-002`/`create`/`release`/Git Tag 共用的唯一 `skill.ValidateName` 规则（小写 ASCII kebab-case `^[a-z0-9]+(-[a-z0-9]+)*$`、1–64 字符、禁止前导/尾随/连续连字符），或经 NFKC 归一化后与 Skill 所在目录基础名不一致。一次 Lint 会报全全部命名错误，不再 early return。
 
-长度按 Unicode 码点（而非字节）计数，因此 64 个中日韩字符是合法的。NFKC 归一化确保预组合与分解写法（例如 `café`）等价，同时在比对前归一化全角目录名。
+长度按 Unicode 码点（而非字节）计数；非 ASCII 名称会被拒绝，因为统一规则为小写 ASCII kebab-case。比对前仍会对目录名做 NFKC 归一化。
 
 ```text
 frontmatter name is required
@@ -79,14 +79,14 @@ frontmatter name "%s" must not contain consecutive hyphens
 ```
 
 ```text
-frontmatter name "%s" may contain only Unicode letters, numbers, and hyphens
+frontmatter name "%s" may contain only lowercase ASCII letters, numbers, and hyphens
 ```
 
 ```text
 frontmatter name "%s" must match directory name "%s"
 ```
 
-**自动修复**：部分支持。对去除首尾空白并经 NFKC 归一化后的 `name` 执行 `strings.ToLower`。只有当结果发生变化且满足全部 `SPEC-002` 校验（包括与 NFKC 归一化后的目录名一致）时才提供修复。ASCII 与 Unicode 名称均可修复（含 Kelvin 符号、全角字母等经 NFKC 归一化的情况），保留原标量引号，且会在内存中重新解析确认后置条件、不改动其他字段。前导 / 尾随 / 连续连字符、下划线或其他非法字符、目录名不匹配、空名、超过 64 码点的名称均不自动修复，也永不重命名目录。
+**自动修复**：部分支持。对去除首尾空白并经 NFKC 归一化后的 `name` 执行 `strings.ToLower`，仅当结果变化且满足全部 `SPEC-002` 校验（包括与 NFKC 归一化后的目录名一致以及统一 `skill.ValidateName` 规则）时提供修复。全角 ASCII 字母可修复为 ASCII kebab-case，保留原标量引号，并在内存中重新解析确认后置条件、不改动其他字段。前导 / 尾随 / 连续连字符、下划线或其他非法字符、非 ASCII 字母、目录名不匹配、空名、超过 64 码点的名称均不自动修复，也永不重命名目录。
 
 ---
 
@@ -191,10 +191,10 @@ file "%s" is never referenced in SKILL.md (progressive disclosure orphan)
 **触发条件**：按匹配项报告。扫描 `SKILL.md` 以及所有存在的文本附属文件，匹配以下正则：
 
 ```regex
-(sk-(?:(?:proj|svcacct|admin|ant)-[a-zA-Z0-9_-]{20,}|[a-zA-Z0-9]{20,})|github_pat_[a-zA-Z0-9_]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\)
+(sk-(?:(?:proj|svcacct|admin|ant)-[a-zA-Z0-9_-]{20,}|[a-zA-Z0-9]{20,})|github_pat_[a-zA-Z0-9_]{20,}|ghp_[a-zA-Z0-9]{36}|AKIA[0-9A-Z]{16}|/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|[A-Z]:\\Users\\[a-zA-Z0-9._-]+)
 ```
 
-涵盖传统与现代 OpenAI `sk-`、`sk-proj-`、`sk-svcacct-`、`sk-admin-` 密钥、Anthropic `sk-ant-` 密钥、GitHub Fine-grained 令牌（`github_pat_`）、经典 GitHub 令牌（`ghp_`）、AWS Access Key ID（`AKIA`），以及 `/Users/`、`/home/`、`C:\Users\` 等本机绝对路径。常见占位符（例如 `your-key`、`example`、`placeholder`、`sk-xxxx…` 这类重复字符示例）会被忽略，避免误报。二进制文件（前 512 字节含 NUL 字节）以及被文件过滤管道跳过的文件不参与扫描。同一文件中的重复匹配仅报告一次。
+涵盖传统与现代 OpenAI `sk-`、`sk-proj-`、`sk-svcacct-`、`sk-admin-` 密钥、Anthropic `sk-ant-` 密钥、GitHub Fine-grained 令牌（`github_pat_`）、经典 GitHub 令牌（`ghp_`）、AWS Access Key ID（`AKIA`），以及 `/Users/`、`/home/`、`C:\Users\` 等本机绝对路径。常见占位符（例如 `your-key`、`example`、`placeholder`、`sk-xxxx…` 这类重复字符示例）会被忽略，避免误报。二进制文件（前 512 字节含 NUL 字节）以及被文件过滤管道跳过的文件不参与扫描。同一文件中的重复匹配仅报告一次。所有命中在进入终端、JSON、SARIF 与 lint 门禁错误前都会强制脱敏：密钥仅保留识别前缀加 `****`（例如 `sk-proj-****`、`ghp_****`、`AKIA****`），本机路径隐藏用户名（`/Users/<redacted>`、`/home/<redacted>`、`C:\Users\<redacted>`），绝不输出明文。
 
 ```text
 potential hardcoded secret or local absolute path detected in %s: %s
@@ -214,7 +214,7 @@ potential hardcoded secret or local absolute path detected in %s: %s
 script "%s" should have executable permissions (+x) and a #! shebang line
 ```
 
-**自动修复**：部分支持。当 `scripts/` 下常规非符号链接文件已具备 `#!` 首行但缺少执行位时，自动添加 `0111` 并保留原有其他权限位。绝不根据后缀猜测补写 shebang。Windows 无 POSIX 执行位，也不提供该修复。只读文件在写入阶段会被拒绝。
+**自动修复**：部分支持。当 `scripts/` 下常规非符号链接文件已具备 `#!` 首行但缺少执行位时，自动添加 `0111` 并保留原有其他权限位。修复通过同目录临时文件重写 + `Rename` 替代原地 `chmod`，断开硬链接，防止外部 inode 权限逃逸。绝不根据后缀猜测补写 shebang。Windows 无 POSIX 执行位，也不提供该修复。
 
 ## 相关阅读
 

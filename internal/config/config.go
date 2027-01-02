@@ -5,16 +5,29 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/agore-dev/agore-skill/internal/atomicfile"
+	"github.com/agore-dev/agore-skill/internal/filefilter"
+	"github.com/agore-dev/agore-skill/internal/skill"
 	"gopkg.in/yaml.v3"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // DefaultFileName is part of the public package API.
 const DefaultFileName = "agore.yaml"
+
+// KnownRuleIDs lists every lint rule that may appear in ignore configuration.
+var KnownRuleIDs = []string{
+	"SPEC-001", "SPEC-002", "SPEC-003", "LAYOUT-001", "TRIG-001",
+	"CTX-001", "CTX-002", "CTX-003", "SEC-001", "SEC-002",
+}
+
+var knownTopLevel = map[string]struct{}{"version": {}, "project": {}, "workspace": {}, "skill": {}}
 
 // Config is part of the public package API.
 type Config struct {
@@ -53,9 +66,17 @@ type LintConfig struct {
 
 // LintOverride is part of the public package API.
 type LintOverride struct {
-	Strict  *bool        `yaml:"strict,omitempty"`
-	Ignore  []string     `yaml:"ignore,omitempty"`
-	Budgets BudgetConfig `yaml:"budgets,omitempty"`
+	Strict  *bool          `yaml:"strict,omitempty"`
+	Ignore  []string       `yaml:"ignore,omitempty"`
+	Budgets BudgetOverride `yaml:"budgets,omitempty"`
+}
+
+// BudgetOverride holds optional per-skill budget overrides. Pointer fields keep
+// omitted values out of serialized configuration.
+type BudgetOverride struct {
+	DescriptionMaxTokens *int `yaml:"description_max_tokens,omitempty"`
+	BodyMaxTokens        *int `yaml:"body_max_tokens,omitempty"`
+	BodyMaxLines         *int `yaml:"body_max_lines,omitempty"`
 }
 
 // BudgetConfig is part of the public package API.
@@ -94,14 +115,14 @@ func (c LintConfig) ForSkill(name, relPath string) LintConfig {
 		if !ok {
 			continue
 		}
-		if override.Budgets.DescriptionMaxTokens > 0 {
-			resolved.Budgets.DescriptionMaxTokens = override.Budgets.DescriptionMaxTokens
+		if override.Budgets.DescriptionMaxTokens != nil && *override.Budgets.DescriptionMaxTokens > 0 {
+			resolved.Budgets.DescriptionMaxTokens = *override.Budgets.DescriptionMaxTokens
 		}
-		if override.Budgets.BodyMaxTokens > 0 {
-			resolved.Budgets.BodyMaxTokens = override.Budgets.BodyMaxTokens
+		if override.Budgets.BodyMaxTokens != nil && *override.Budgets.BodyMaxTokens > 0 {
+			resolved.Budgets.BodyMaxTokens = *override.Budgets.BodyMaxTokens
 		}
-		if override.Budgets.BodyMaxLines > 0 {
-			resolved.Budgets.BodyMaxLines = override.Budgets.BodyMaxLines
+		if override.Budgets.BodyMaxLines != nil && *override.Budgets.BodyMaxLines > 0 {
+			resolved.Budgets.BodyMaxLines = *override.Budgets.BodyMaxLines
 		}
 		if override.Ignore != nil {
 			resolved.Ignore = appendUnique(resolved.Ignore, override.Ignore...)
@@ -190,15 +211,31 @@ func Exists(path string) bool { info, err := os.Stat(path); return err == nil &&
 // Load is part of the public package API.
 func Load(path string) (Config, error) {
 	cfg := Default()
-	data, err := os.ReadFile(path)
+	data, err := readBounded(path, skill.MaxConfigBytes)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return cfg, nil
 		}
 		return Config{}, fmt.Errorf("read config %s: %w", path, err)
 	}
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return Config{}, fmt.Errorf("parse config %s: %w", path, err)
+	}
+	if doc.Kind != 0 {
+		if len(doc.Content) == 0 {
+			return Config{}, fmt.Errorf("parse config %s: empty document", path)
+		}
+		top := doc.Content[0]
+		if top.Kind != yaml.MappingNode {
+			return Config{}, fmt.Errorf("parse config %s: top-level value must be a mapping", path)
+		}
+		if err := decodeKnownSections(top, &cfg); err != nil {
+			return Config{}, fmt.Errorf("parse config %s: %w", path, err)
+		}
+	}
+	if cfg.Version == 0 {
+		cfg.Version = 1
 	}
 	if err := Validate(cfg); err != nil {
 		return Config{}, fmt.Errorf("invalid config %s: %w", path, err)
@@ -206,17 +243,157 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// Validate is part of the public package API.
-func Validate(cfg Config) error {
-	for _, publisher := range cfg.Skill.Release.Publishers {
-		if publisher.Type != PublisherGitHub && publisher.Type != PublisherClawhub {
-			return fmt.Errorf("unsupported publisher type %q (allowed: %s, %s)", publisher.Type, PublisherGitHub, PublisherClawhub)
+func readBounded(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s exceeds the %d-byte config limit", filepath.Base(path), limit)
+	}
+	return data, nil
+}
+
+func decodeKnownSections(top *yaml.Node, cfg *Config) error {
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		key, value := top.Content[i].Value, top.Content[i+1]
+		var target any
+		switch key {
+		case "version":
+			target = &cfg.Version
+		case "project":
+			target = &cfg.Project
+		case "workspace":
+			target = &cfg.Workspace
+		case "skill":
+			target = &cfg.Skill
+		default:
+			// Unknown sibling domains (for example `eval:`) are intentionally
+			// preserved and ignored by agore-skill.
+			continue
+		}
+		if value.Kind == yaml.ScalarNode && value.Tag == "!!null" {
+			continue
+		}
+		if err := decodeStrict(value, target); err != nil {
+			return fmt.Errorf("%s: %w", key, err)
 		}
 	}
 	return nil
 }
 
-// Save is part of the public package API.
+func decodeStrict(value *yaml.Node, target any) error {
+	raw, err := yaml.Marshal(value)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(target); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ValidateBranchName validates a git branch name for configuration and YAML
+// template safety.
+func ValidateBranchName(base string) error {
+	if base == "" {
+		return errors.New("workspace.base must not be empty")
+	}
+	if strings.HasPrefix(base, "-") {
+		return fmt.Errorf("workspace.base %q must not start with '-'", base)
+	}
+	if strings.ContainsAny(base, "\"'`$\\{}[]") {
+		return fmt.Errorf("workspace.base %q contains disallowed characters", base)
+	}
+	for _, r := range base {
+		if r == '\n' || r == '\r' || unicode.IsControl(r) || unicode.IsSpace(r) {
+			return fmt.Errorf("workspace.base %q must not contain whitespace or control characters", base)
+		}
+	}
+	if strings.Contains(base, "..") || strings.Contains(base, "//") || strings.HasPrefix(base, "/") || strings.HasSuffix(base, "/") || strings.HasSuffix(base, ".") || strings.HasSuffix(base, ".lock") {
+		return fmt.Errorf("workspace.base %q is not a valid git branch name", base)
+	}
+	return nil
+}
+
+// Validate is part of the public package API.
+func Validate(cfg Config) error {
+	var problems []string
+	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
+	if cfg.Version != 0 && cfg.Version != 1 {
+		add("unsupported config version %d (expected 1)", cfg.Version)
+	}
+	if cfg.Workspace.Base != "" {
+		if err := ValidateBranchName(cfg.Workspace.Base); err != nil {
+			add("%v", err)
+		}
+	}
+	knownRules := map[string]struct{}{}
+	for _, id := range KnownRuleIDs {
+		knownRules[id] = struct{}{}
+	}
+	for _, id := range cfg.Skill.Lint.Ignore {
+		if _, ok := knownRules[id]; !ok {
+			add("unknown lint rule %q in skill.lint.ignore", id)
+		}
+	}
+	if cfg.Skill.Lint.Budgets.DescriptionMaxTokens < 0 || cfg.Skill.Lint.Budgets.BodyMaxTokens < 0 || cfg.Skill.Lint.Budgets.BodyMaxLines < 0 {
+		add("skill.lint.budgets values must not be negative")
+	}
+	overrideKeys := make([]string, 0, len(cfg.Skill.Lint.Overrides))
+	for key := range cfg.Skill.Lint.Overrides {
+		overrideKeys = append(overrideKeys, key)
+	}
+	sort.Strings(overrideKeys)
+	for _, key := range overrideKeys {
+		override := cfg.Skill.Lint.Overrides[key]
+		for _, id := range override.Ignore {
+			if _, ok := knownRules[id]; !ok {
+				add("unknown lint rule %q in skill.lint.overrides.%s.ignore", id, key)
+			}
+		}
+		b := override.Budgets
+		if (b.DescriptionMaxTokens != nil && *b.DescriptionMaxTokens < 0) ||
+			(b.BodyMaxTokens != nil && *b.BodyMaxTokens < 0) ||
+			(b.BodyMaxLines != nil && *b.BodyMaxLines < 0) {
+			add("skill.lint.overrides.%s.budgets values must not be negative", key)
+		}
+	}
+	for _, pattern := range cfg.Skill.Exclude {
+		if err := filefilter.ValidatePattern(pattern); err != nil {
+			add("invalid skill.exclude pattern %q: %v", pattern, err)
+		}
+	}
+	seenPublishers := map[string]struct{}{}
+	for _, publisher := range cfg.Skill.Release.Publishers {
+		if publisher.Type != PublisherGitHub && publisher.Type != PublisherClawhub {
+			add("unsupported publisher type %q (allowed: %s, %s)", publisher.Type, PublisherGitHub, PublisherClawhub)
+			continue
+		}
+		if _, dup := seenPublishers[publisher.Type]; dup {
+			add("duplicate publisher type %q", publisher.Type)
+		}
+		seenPublishers[publisher.Type] = struct{}{}
+		if publisher.Type == PublisherGitHub && strings.TrimSpace(publisher.Slug) != "" {
+			add("publisher type %s must not configure slug", PublisherGitHub)
+		}
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "; "))
+	}
+	return nil
+}
+
+// Save is part of the public package API. It writes the configuration
+// atomically and preserves unknown top-level sibling domains from an existing
+// file (for example `eval:`).
 func Save(path string, cfg Config) error {
 	var buffer bytes.Buffer
 	buffer.WriteString("# Generated by agore-skill init. Edit freely.\n")
@@ -228,11 +405,46 @@ func Save(path string, cfg Config) error {
 	if err := encoder.Close(); err != nil {
 		return fmt.Errorf("marshal config: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("create config directory: %w", err)
+	output := buffer.Bytes()
+	if existing, err := readBounded(path, skill.MaxConfigBytes); err == nil {
+		if merged, mergeErr := mergeUnknownSiblings(existing, output); mergeErr == nil {
+			output = merged
+		}
 	}
-	if err := os.WriteFile(path, buffer.Bytes(), 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, output, 0o644); err != nil {
 		return fmt.Errorf("write config %s: %w", path, err)
 	}
 	return nil
+}
+
+func mergeUnknownSiblings(existing, rendered []byte) ([]byte, error) {
+	var oldDoc, newDoc yaml.Node
+	if err := yaml.Unmarshal(existing, &oldDoc); err != nil || oldDoc.Kind == 0 || len(oldDoc.Content) == 0 {
+		return nil, errors.New("no existing mapping")
+	}
+	if err := yaml.Unmarshal(rendered, &newDoc); err != nil || newDoc.Kind == 0 || len(newDoc.Content) == 0 {
+		return nil, errors.New("cannot parse rendered config")
+	}
+	oldTop, newTop := oldDoc.Content[0], newDoc.Content[0]
+	if oldTop.Kind != yaml.MappingNode || newTop.Kind != yaml.MappingNode {
+		return nil, errors.New("config is not a mapping")
+	}
+	for i := 0; i+1 < len(oldTop.Content); i += 2 {
+		key := oldTop.Content[i].Value
+		if _, known := knownTopLevel[key]; known {
+			continue
+		}
+		newTop.Content = append(newTop.Content, oldTop.Content[i], oldTop.Content[i+1])
+	}
+	var out bytes.Buffer
+	out.WriteString("# Generated by agore-skill init. Edit freely.\n")
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	if err := enc.Encode(&newDoc); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
 }

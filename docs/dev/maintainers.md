@@ -30,17 +30,18 @@ Day-to-day repository maintenance lives in `mise.toml` and `.github/workflows/`.
 ## Repository conventions & CI workflows
 
 - **Branching & commits**: `go.mod` sets the language floor to `go 1.26.0`; the docs package is versioned independently in `docs/package.json`. PRs target `main`, with commit prefixes `feat:`, `fix:`, `docs:`, `test:`, `chore:` (Dependabot uses `chore(deps)` and `chore(ci)`).
-- **Five GitHub Actions workflows** (all third-party Actions pinned to commit SHAs):
+- **Six GitHub Actions workflows** (all third-party Actions pinned to commit SHAs):
 
 | Workflow | Triggers | Key permissions & jobs |
 | --- | --- | --- |
-| `ci.yml` | push/PR to `main`, `workflow_dispatch` | `contents: read`; `go` matrix (ubuntu/macos/windows), `quality` (14-day `coverage.out` artifact, skipped in `act`), `lint`, `security`, `docs` |
-| `codeql.yml` | push/PR to `main`, Monday `03:24 UTC` | Analyzes Go (`go build ./...`) and `javascript-typescript`, uploads SARIF |
+| `ci.yml` | push/PR to `main`, `workflow_dispatch` | `contents: read`; fast gate with changed-path detection via `env:` (no inline `${{ github.* }}` in `run:`), vet/unit/build/lint and docs typecheck |
+| `release-gate.yml` | PR to `release`, `workflow_dispatch` | Full gate: race+coverage, lint, security, e2e, docs build + site verification, Windows/macOS matrix; all checkouts use `persist-credentials: false` |
+| `codeql.yml` | push/PR to `main`, Monday `03:24 UTC` | `timeout-minutes: 30`, `persist-credentials: false`; analyzes Go and `javascript-typescript` |
 | `dependency-review.yml` | PR to `main` | `fail-on-severity: high`, posts summary comment |
-| `release.yml` | `v*` tag push, `workflow_dispatch` (`dry_run` default `true`) | `contents: write`, `id-token: write`; non-cancelling concurrency |
-| `scorecard.yml` | `branch_protection_rule`, push to `main`, Monday `04:40 UTC` | Uploads `results.sarif`; `publish_results: false` while repository is private |
+| `release.yml` | `v*` tag push, `workflow_dispatch` (`dry_run` default `true`) | Top-level `contents: read`; separate read-only `dry-run`, `verify-tag` (tag push **and** `dry_run=false` dispatch must be an ancestor of `release`/`main`), and `publish` job with scoped `contents: write` + `id-token: write`; `timeout-minutes: 30` |
+| `scorecard.yml` | Monday `04:40 UTC`, `workflow_dispatch` | Uploads `results.sarif` with `publish_results: true`; `persist-credentials: false` |
 
-Trigger map: push/PR to `main` runs `ci.yml` (Go matrix, quality, lint, security, docs) plus `dependency-review.yml` on PRs; `codeql.yml` runs Mondays 03:24 UTC plus push/PR; `scorecard.yml` runs Mondays 04:40 UTC plus push; pushing a `v*` tag (never skill tags) runs `release.yml`, where `dry_run` defaults to `true` (snapshot artifacts, no signing) and an actual tag push publishes with cosign keyless signing.
+Trigger map: push/PR to `main` runs `ci.yml` (fast gate) plus `dependency-review.yml` on PRs and `codeql.yml` on push/PR; `scorecard.yml` runs Mondays 04:40 UTC; pushing a `v*` tag (never skill tags) or dispatching `dry_run=false` runs `verify-tag` then `publish` with cosign keyless signing, while a default `workflow_dispatch` runs only the read-only snapshot dry run.
 
 ## Docs site & VHS demos
 

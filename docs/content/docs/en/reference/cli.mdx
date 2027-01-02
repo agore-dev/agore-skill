@@ -28,7 +28,7 @@ Available on every command:
 | Flag | Default | Effect |
 | --- | --- | --- |
 | `--config` | `agore.yaml` | Path to the config file; relative paths resolve against the working directory. |
-| `--verbose` | off | Print verbose diagnostics to stderr (e.g. `wrote config <path>`). |
+| `--verbose` | off | Print verbose diagnostics to stderr, including config/target resolution in `inspect`, `lint`, and `release` (e.g. `debug: loading config <path>`). |
 | `--no-color` | off | Disable ANSI color output. Non-TTY output and `NO_COLOR` also render plain text. |
 | `-h`, `--help` | — | Show help for the command. |
 | `-v`, `--version` | — | Print the build version and exit (`dev` for local builds; tag without leading `v` for releases). |
@@ -48,7 +48,7 @@ Banner printed when running `agore-skill` with no arguments:
 | `0` | Success — including non-strict `lint` with warnings only. |
 | `1` | Invalid arguments, missing files, invalid git state, or blocking lint diagnostics (any `Error`, or any `Warning` under `--strict`). |
 
-The CLI reads no configuration from environment variables except `GITHUB_TOKEN` and `CLAWHUB_TOKEN` in the upload publishers. All git operations run through the `git` binary on `PATH`.
+Environment variables read by the CLI: `NO_COLOR` (disable ANSI color output), `GITHUB_TOKEN` and `CLAWHUB_TOKEN` (upload publishers), and `GITHUB_REF_TYPE` / `GITHUB_REF_NAME` (tag detection when `GITHUB_REF_TYPE=tag`). All git operations run through the `git` binary on `PATH` with sanitized environment (`GIT_TERMINAL_PROMPT=0`, `GIT_CONFIG_NOSYSTEM=1`, no `GITHUB_TOKEN`/`CLAWHUB_TOKEN`/`GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE`) and a 30-second timeout.
 
 ---
 
@@ -90,16 +90,18 @@ on:
       - "*/v*"
       - "v*"
 permissions:
-  contents: write
+  contents: read
 jobs:
   verify:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: agore-dev/setup-agore@v0
+          persist-credentials: false
+      - uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
         with:
           plugins: skill
       - name: Inspect changed skills
@@ -117,11 +119,15 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: agore-dev/setup-agore@v0
+          persist-credentials: false
+      - uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
         with:
           plugins: skill
       - name: Release skill
@@ -166,7 +172,7 @@ Renders one of three embedded templates into `<parent>/<skill-name>/`, passing a
 
 - **Placement**: writes into `--dir` when passed; otherwise into `skills/<name>` when `skill.paths` contains `skills/*` (the default), else into `./<name>`. Creating a skill never rewrites `agore.yaml`.
 - **Interactive completion**: in a TTY, omitting the name or description opens a form that collects the name, a summary, the trigger timing, and the template, then composes the description as `<what>. Use when <when>.` (a duplicate leading `"use when "` is stripped automatically).
-- **Name validation**: must match `^[a-z0-9]+(-[a-z0-9]+)*$` and be at most 64 characters, keeping it consistent with `SPEC-002`.
+- **Name validation**: uses the same `skill.ValidateName` rule as `SPEC-002`, `release`, and git tag parsing: lowercase ASCII kebab-case `^[a-z0-9]+(-[a-z0-9]+)*$`, 1–64 characters, with no leading/trailing or consecutive hyphens.
 - **No overwriting**: if the target directory or file already exists, the command aborts without writing anything.
 
 ### Error cases
@@ -176,7 +182,7 @@ Renders one of three embedded templates into `<parent>/<skill-name>/`, passing a
 | Unknown template | `Unknown template "<t>" (allowed: minimal, progressive, scripted).` | `1` |
 | Missing name (non-TTY) | `skill name is required (pass it as an argument or use a TTY)` | `1` |
 | Missing description (non-TTY) | `--description is required outside a TTY` | `1` |
-| Invalid name | `Skill name "..." must be kebab-case (1-64 chars, e.g. demo-skill).` | `1` |
+| Invalid name | `skill name "..." must be lowercase` / `may contain only lowercase ASCII letters, numbers, and hyphens` / `must be at most 64 characters` | `1` |
 | Target exists | `Target <path> already exists as a <file\|directory>; refusing to overwrite.` | `1` |
 
 ---
@@ -192,7 +198,7 @@ agore-skill inspect [target...] [--flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--changed` | off | Inspect only skills changed since `workspace.base` plus uncommitted working-tree edits |
-| `--json` | off | Print a 2-space-indented JSON array (`[]inspect.Report`) |
+| `--format` | `text` | Output format: `text` or `json` (`--format json` prints a 2-space-indented `[]inspect.Report` array) |
 
 ### Behavior
 
@@ -202,6 +208,7 @@ agore-skill inspect [target...] [--flags]
 - **Transitive reachability**: starting from `SKILL.md` references, it walks relative links inside `references/*.md` breadth-first (cycle-safe). Files reachable over multiple hops do not count as orphans, while links missing at the end of a multi-hop chain still count as `broken_refs` and `[MISSING]`.
 - **Binary detection**: files whose first 512 bytes contain a NUL byte (`0x00`) are marked binary, displayed as `(N B, binary)` in the panel, and excluded from `l3_total_tokens`.
 - **Version badge**: `[unreleased]` with no tag; `[vX.Y.Z]` when `HEAD` is on the latest `<skill>/v*` tag; `[vX.Y.Z · +N unreleased]` when newer commits exist.
+- **Per-skill budgets**: each panel resolves `skill.lint.overrides` for that skill (by name, then relative path) before rendering its bars. `--verbose` logs config loading, discovery, and each inspected target to stderr.
 
 ### Error cases
 
@@ -225,9 +232,8 @@ agore-skill lint [target...] [--flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--changed` | off | Lint only skills changed since `workspace.base` plus uncommitted working-tree edits |
-| `--strict` | off | Treat warnings as failures (overrides `skill.lint.strict`) |
-| `--json` | off | Emit flat JSON array of diagnostics (mutually exclusive with `--sarif`) |
-| `--sarif` | off | Emit SARIF 2.1.0 log for GitHub code scanning (mutually exclusive with `--json`) |
+| `--strict` | off | Treat warnings as failures; an explicit `--strict=false` overrides `skill.lint.strict: true` from config |
+| `--format` | `text` | Output format: `text`, `json` (flat diagnostic array), or `sarif` (SARIF 2.1.0 log) |
 | `--fix` | off | Apply safe fixes, then re-lint (mutually exclusive with `--fix-dry-run`) |
 | `--fix-dry-run` | off | Print deterministic unified diff without writing files (mutually exclusive with `--fix`) |
 
@@ -235,7 +241,7 @@ agore-skill lint [target...] [--flags]
 
 Runs all ten rules per target in fixed order — `SPEC-001`, `SPEC-002`, `SPEC-003`, `LAYOUT-001`, `TRIG-001`, `CTX-001`, `CTX-002`, `CTX-003`, `SEC-001`, `SEC-002`. Rules listed in `skill.lint.ignore` are skipped entirely and produce no fix suggestions either.
 
-Zero-config is supported. A directory is a skill when it directly contains `SKILL.md` or `skill.md` (`SKILL.md` wins when both exist); default `skill.paths` discovery skips directories without an entry file, while an explicitly targeted directory without an entry file is still linted and reports `SPEC-001`. With no discovered skills it prints `No skills found.` (`--json` prints `[]`, `--sarif` prints an empty `results` log) and exits `0`. If a target's entry file is missing or its frontmatter cannot be parsed, `lint` reports only `SPEC-001` — it never crashes or cascades into field-level diagnostics.
+Zero-config is supported. A directory is a skill when it directly contains `SKILL.md` or `skill.md` (`SKILL.md` wins when both exist); default `skill.paths` discovery skips directories without an entry file, while an explicitly targeted directory without an entry file is still linted and reports `SPEC-001`. With no discovered skills it prints `No skills found.` (`--format json` prints `[]`, `--format sarif` prints an empty `results` log) and exits `0`. When a target's entry file is missing or its frontmatter cannot be parsed, `SPEC-001` is reported together with frontmatter-independent rules (`SEC-001`, `SEC-002`, `LAYOUT-001`, `CTX-002`, `CTX-003`); frontmatter-dependent rules (`SPEC-002`, `SPEC-003`, `TRIG-001`, `CTX-001`) are skipped to avoid cascading false positives. `--verbose` logs config loading, discovery, and per-target work to stderr.
 
 ### Automatic fixes and safety boundaries
 
@@ -244,17 +250,17 @@ Three provably safe repairs are currently attached:
 | Rule | Repair |
 | --- | --- |
 | `SPEC-001` | Rename the top-level `allowed_tools` key to `allowed-tools` in place |
-| `SPEC-002` | Rewrite `name` when, after trimming whitespace, NFKC normalization, and lowercasing, it equals the directory name and passes `SPEC-002` |
+| `SPEC-002` | Rewrite `name` when, after trimming whitespace, NFKC normalization, and lowercasing, it equals the directory name and passes the unified `skill.ValidateName` rules |
 | `SEC-002` | Add execute permission bits (`0111`) to a script that already has a shebang |
 
 The `--fix` pipeline and its safety boundaries:
 
-1. Before the first repair round, every target is pre-flighted: each edit's `expected` raw bytes are verified and overlaps are rejected; any mismatch aborts with exit `1`.
-2. Edits are applied in memory and the file re-parsed; only once the target rule no longer fires is the result written atomically via a sibling temp file + `Sync` + `Chmod` + `Rename` (preserving permission bits including setuid/setgid/sticky; owner, ACLs, and extended attributes are not preserved).
-3. Up to 3 iterations run, until no new fixes appear or file hashes stop changing. The fix summary (`Fixed N issue(s) in M file(s):`) goes to **stderr**, while remaining diagnostics or JSON/SARIF stay on **stdout**.
-4. Symlinks (anywhere in the path), read-only files, and paths escaping the skill directory are refused; `agore.yaml` is never modified and no backup files are created. If a fix unexpectedly introduces a new `Error`, it aborts with exit `1` (already-written files are not rolled back; stderr lists what was written).
+1. Every target is planned once: `ApplyFixes` computes patches in memory and re-parses each `SKILL.md` to verify the repaired frontmatter is valid.
+2. Patches are written atomically through a same-directory temporary file (`Write` → `Chmod` → `Sync` → `Close` → `Rename`), preserving the existing permission bits. Mode-only `SEC-002` fixes rewrite the file through a temporary file as well, so hard links cannot leak new permissions to external inodes.
+3. Only skills that were actually modified are re-linted; unmodified skills keep their original diagnostics. The fix summary (`Fixed N issue(s)`) goes to **stderr**, while remaining diagnostics or JSON/SARIF stay on **stdout**.
+4. Symlinks anywhere in the path and paths escaping the skill directory are refused; `SKILL.md` entry files that are symlinks are never loaded. `agore.yaml` is never modified and no backup files are created.
 
-`--fix-dry-run` prints a deterministic unified diff (`a/` and `b/` prefixes, no timestamps; `old mode` / `new mode` lines for chmod-only edits). With `--json` or `--sarif`, stdout keeps the **pre-fix** output and the diff goes to stderr.
+`--fix-dry-run` prints a deterministic unified diff (`a/` and `b/` prefixes, no timestamps; `old mode` / `new mode` lines for chmod-only edits). With `--format json` or `--format sarif`, stdout keeps the **pre-fix** output and the diff goes to stderr.
 
 ### Exit-code matrix for `--fix` combinations
 
@@ -265,7 +271,7 @@ The `--fix` pipeline and its safety boundaries:
 | Errors remain, or warnings remain under `--strict` | `1` | `1` |
 | Nothing to fix and no blocking diagnostic | `0` | `0` |
 | Nothing to fix, an Error exists | `1` | `1` |
-| Stale bytes, overlap, read-only/symlink, I/O error | `1` | `1` |
+| Symlink/escaping path, I/O error | `1` | `1` |
 | No skills discovered | `0` | `0` |
 
 ### Error cases
@@ -277,7 +283,7 @@ The `--fix` pipeline and its safety boundaries:
 | Unknown target | `Skill target "<t>" not found (use a skill name or a directory containing SKILL.md or skill.md).` | `1` |
 | Explicit directory without entry | `SPEC-001` (`SKILL.md not found in skill directory "<dir>".`) | `1` |
 | Invalid base branch | `cannot compute changed skills from <base>...HEAD: ...` | `1` |
-| `--json` + `--sarif` | `--json and --sarif are mutually exclusive` | `1` |
+| Invalid `--format` value | `invalid --format "<v>" for lint (allowed: text, json or sarif)` | `1` |
 
 ---
 
@@ -291,8 +297,8 @@ agore-skill release [--flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--tag` | — | Explicit release tag (e.g. `diataxis/v1.2.0`) |
-| `--skill` | — | Target skill (required with `--snapshot` in multi-skill workspaces) |
+| `--tag` | — | Explicit release tag (e.g. `diataxis/v1.2.0`); mutually exclusive with `--snapshot` and `--skill` |
+| `--skill` | — | Target skill; selects its tag on `HEAD` or disambiguates multi-skill repos and multi-tag commits with `--snapshot` |
 | `--snapshot` | off | Local-only snapshot bundle (`v0.0.0-snapshot`; no tag or upload) |
 | `--clean` | off | Remove `dist/` before bundling |
 
@@ -320,14 +326,13 @@ Real releases require `agore.yaml`; `release --snapshot` works zero-config witho
 
 - **Snapshot mode (`--snapshot`)**: version and tag are both fixed to `v0.0.0-snapshot`. Single-skill repos auto-select the only skill; multi-skill repos must pass `--skill`. No `agore.yaml` needed, no clean-tree check, and it never uploads remotely.
 - **Real tag mode**: the tag is resolved in this precedence order:
-  1. the explicit `--tag` argument;
+  1. the explicit `--tag` argument (cannot be combined with `--skill`);
   2. CI environment variables: `GITHUB_REF_TYPE=tag` with a non-empty `GITHUB_REF_NAME`;
   3. when `--skill <name>` is passed: the lexicographically first `<skill>/v*` SemVer tag among `git tag --points-at HEAD`;
-  4. the lexicographically first release tag (`<skill>/v*` or `v*`) among `git tag --points-at HEAD`;
-  5. falling back to `git describe --tags --exact-match HEAD`.
+  4. the lexicographically first release tag (`<skill>/v*` or `v*`) pointing at `HEAD`.
 
-  It then requires a clean working tree and passes the lint gate (any `Error` blocks; with `skill.lint.strict: true`, warnings block the release too; `release` itself never modifies `SKILL.md`).
-- **Bundle & publish**: writes the four artifacts into `dist/` (see [Release format](./release-format.mdx)). In real mode, the `github` publisher uploads via the GitHub REST API over pure HTTPS when enabled; the `clawhub` publisher then streams the filtered skill directory straight to `https://clawhub.ai/api/v1/skills` over HTTPS `multipart/form-data`, independently after `github` (no temporary zip, 4MB cap, `CLAWHUB_TOKEN`).
+  It then requires a clean working tree and verifies `git rev-parse --verify <tag>^{commit}` equals `HEAD` before bundling. The lint gate runs next (any `Error` blocks; with `skill.lint.strict: true` or per-skill override, warnings block the release too; `release` itself never modifies `SKILL.md`).
+- **Bundle & publish**: writes the four artifacts into `dist/` (see [Release format](./release-format.mdx)). Publishers run strictly in the order declared in `skill.release.publishers`: `github` uploads via the GitHub REST API over HTTPS, and `clawhub` streams the already-collected bundle file list to `https://clawhub.ai/api/v1/skills` over HTTPS `multipart/form-data` (no temporary zip, 4MB cap including multipart overhead, `CLAWHUB_TOKEN`). Publisher clients use a 60-second timeout, independent transports, no redirect following, and HTTPS-only API bases.
 
 ### Error cases
 
@@ -340,6 +345,9 @@ Real releases require `agore.yaml`; `release --snapshot` works zero-config witho
 | Unknown skill in tag | `Tag "<t>" references unknown skill "<s>".` | `1` |
 | Plain tag in multi-skill repo | `plain tag "<t>" is ambiguous in a workspace with N skills; use <skill>/<t>` | `1` |
 | Dirty working tree | `Working tree is not clean; commit or stash changes before releasing <tag>.` | `1` |
+| Tag not on HEAD | `bundle: tag <tag> does not point at HEAD; check out the tag or pass --snapshot` | `1` |
+| `--tag` + `--snapshot` | `if any flags in the group [tag snapshot] are set none of the others can be` | `1` |
+| `--tag` + `--skill` (non-snapshot) | `--tag and --skill cannot be combined without --snapshot` | `1` |
 | Lint gate failure | `lint gate failed for <skill> (N violation(s)): ...` | `1` |
 | Missing `GITHUB_TOKEN` | `github publisher: GITHUB_TOKEN is not set` | `1` |
 | Missing `CLAWHUB_TOKEN` | `clawhub publisher: CLAWHUB_TOKEN is not set` | `1` |

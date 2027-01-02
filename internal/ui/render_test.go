@@ -32,11 +32,11 @@ func sampleReport() inspect.Report {
 }
 
 func TestRenderReports(t *testing.T) {
-	SetNoColor(true)
-	defer SetNoColor(false)
+	r := NewRenderer()
+	r.SetNoColor(true)
 	var buf bytes.Buffer
 	budgets := config.Default().Skill.Lint.Budgets
-	if err := RenderReports(&buf, []inspect.Report{sampleReport()}, budgets); err != nil {
+	if err := r.RenderReports(&buf, []inspect.Report{sampleReport()}, budgets); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()
@@ -51,12 +51,12 @@ func TestRenderReports(t *testing.T) {
 }
 
 func TestRenderReportsVariants(t *testing.T) {
-	SetNoColor(true)
-	defer SetNoColor(false)
+	r := NewRenderer()
+	r.SetNoColor(true)
 	var buf bytes.Buffer
 	second := sampleReport()
 	second.SkillName = "second"
-	if err := RenderReports(&buf, []inspect.Report{sampleReport(), second}, config.BudgetConfig{}); err != nil {
+	if err := r.RenderReports(&buf, []inspect.Report{sampleReport(), second}, config.BudgetConfig{}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Count(buf.String(), "L1 Metadata") != 2 {
@@ -70,7 +70,7 @@ func TestRenderReportsVariants(t *testing.T) {
 		report := sampleReport()
 		report.LatestVersion, report.UnreleasedCommits = tc.version, tc.unreleased
 		buf.Reset()
-		if err := RenderReports(&buf, []inspect.Report{report}, config.Default().Skill.Lint.Budgets); err != nil {
+		if err := r.RenderReports(&buf, []inspect.Report{report}, config.Default().Skill.Lint.Budgets); err != nil {
 			t.Fatal(err)
 		}
 		if !strings.Contains(buf.String(), tc.want) {
@@ -78,22 +78,22 @@ func TestRenderReportsVariants(t *testing.T) {
 		}
 	}
 	buf.Reset()
-	if err := RenderReports(&buf, nil, config.BudgetConfig{}); err != nil || !strings.Contains(buf.String(), "No skills found.") {
+	if err := r.RenderReports(&buf, nil, config.BudgetConfig{}); err != nil || !strings.Contains(buf.String(), "No skills found.") {
 		t.Errorf("empty = %q, %v", buf.String(), err)
 	}
 	report := sampleReport()
 	report.Files = nil
 	buf.Reset()
-	if err := RenderReports(&buf, []inspect.Report{report}, config.Default().Skill.Lint.Budgets); err != nil || !strings.Contains(buf.String(), "No attached references") {
+	if err := r.RenderReports(&buf, []inspect.Report{report}, config.Default().Skill.Lint.Budgets); err != nil || !strings.Contains(buf.String(), "No attached references") {
 		t.Errorf("no files = %q, %v", buf.String(), err)
 	}
 }
 
 func TestRenderLintAndColor(t *testing.T) {
-	SetNoColor(true)
-	defer SetNoColor(false)
+	r := NewRenderer()
+	r.SetNoColor(true)
 	var buf bytes.Buffer
-	if err := RenderLint(&buf, nil); err != nil || !strings.Contains(buf.String(), "No lint issues") {
+	if err := r.RenderLint(&buf, nil); err != nil || !strings.Contains(buf.String(), "No lint issues") {
 		t.Errorf("clean lint = %q, %v", buf.String(), err)
 	}
 	diagnostics := []lint.Diagnostic{
@@ -102,7 +102,7 @@ func TestRenderLintAndColor(t *testing.T) {
 		{RuleID: "UNKNOWN", Severity: "Info", Skill: "demo", Message: "other"},
 	}
 	buf.Reset()
-	if err := RenderLint(&buf, diagnostics); err != nil {
+	if err := r.RenderLint(&buf, diagnostics); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()
@@ -114,29 +114,33 @@ func TestRenderLintAndColor(t *testing.T) {
 	if strings.Contains(out, "\x1b[") {
 		t.Errorf("ANSI leaked in no-color mode: %q", out)
 	}
-	if got := Title("x"); got != "x" || StripANSI("\x1b[31mred\x1b[0m") != "red" {
-		t.Errorf("no-color helpers = %q %q", got, StripANSI("\x1b[31mred\x1b[0m"))
+	if got := r.Title("x"); got != "x" || r.StripANSI("\x1b[31mred\x1b[0m") != "red" {
+		t.Errorf("no-color helpers = %q %q", got, r.StripANSI("\x1b[31mred\x1b[0m"))
 	}
-	SetNoColor(false)
-	if got := Title("x"); got == "x" || !strings.Contains(StripANSI(Title("x")), "x") {
+	if r.FormTheme() == nil || RelativeDisplay("skills/demo/SKILL.md") != "skills/demo/SKILL.md" {
+		t.Error("theme/relative display failed")
+	}
+	colored := NewRenderer()
+	if got := colored.Title("x"); got == "x" || !strings.Contains(colored.StripANSI(colored.Title("x")), "x") {
 		t.Errorf("colored title = %q", got)
 	}
-	if FormTheme() == nil || RelativeDisplay("skills/demo/SKILL.md") != "skills/demo/SKILL.md" {
-		t.Error("theme/relative display failed")
+	if got := SanitizeText("a\x1b[31mb\x1b]0;title\x07c\x00d\te\nf"); got != "abcd\te\nf" {
+		t.Errorf("SanitizeText = %q", got)
 	}
 }
 
 func TestRenderWriteErrors(t *testing.T) {
-	if err := RenderReports(errWriter{}, []inspect.Report{sampleReport()}, config.Default().Skill.Lint.Budgets); err == nil {
+	r := NewRenderer()
+	if err := r.RenderReports(errWriter{}, []inspect.Report{sampleReport()}, config.Default().Skill.Lint.Budgets); err == nil {
 		t.Error("expected reports write error")
 	}
-	if err := RenderReports(errWriter{}, nil, config.BudgetConfig{}); err == nil {
+	if err := r.RenderReports(errWriter{}, nil, config.BudgetConfig{}); err == nil {
 		t.Error("expected empty reports write error")
 	}
-	if err := RenderLint(errWriter{}, nil); err == nil {
+	if err := r.RenderLint(errWriter{}, nil); err == nil {
 		t.Error("expected clean lint write error")
 	}
-	if err := RenderLint(errWriter{}, []lint.Diagnostic{{RuleID: "X", Severity: lint.SeverityError}}); err == nil {
+	if err := r.RenderLint(errWriter{}, []lint.Diagnostic{{RuleID: "X", Severity: lint.SeverityError}}); err == nil {
 		t.Error("expected lint write error")
 	}
 }

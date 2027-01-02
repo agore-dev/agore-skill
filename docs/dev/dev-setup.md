@@ -39,7 +39,7 @@ A cross-package invariant in `internal/lint/rules_test.go` asserts that all thre
 
 ### What `scripts/e2e.sh` verifies
 
-`mise run e2e` (or `sh scripts/e2e.sh`) runs 11 stages in an isolated temp directory:
+`mise run e2e` (or `sh scripts/e2e.sh`) exercises the full lifecycle in an isolated temp directory:
 
 1. Compiles `./cmd/agore-skill` with `-trimpath`.
 2. Runs `agore-skill --help`.
@@ -47,11 +47,12 @@ A cross-package invariant in `internal/lint/rules_test.go` asserts that all thre
 4. Scaffolds `skills/demo-skill` with `create -t progressive`.
 5. Runs `inspect` without crashing.
 6. Verifies `lint --strict` exits `0`.
-7. Runs `release --snapshot --clean` to produce all four artifacts.
-8. Verifies `demo-skill/SKILL.md` and `demo-skill/references/guide.md` exist in both `.tar.gz` and `.zip`.
-9. Verifies `sha256sum -c` (`shasum -a 256 -c` on macOS).
-10. Verifies `SKILL.md` hash is identical before and after release.
-11. Confirms `dist/` never leaks into the repository.
+7. Exercises `lint --fix-dry-run` and atomic `lint --fix` (frontmatter alias, name lowercase, script mode) and verifies idempotency.
+8. Runs `release --snapshot --clean` to produce all four artifacts.
+9. Verifies `demo-skill/SKILL.md` and `demo-skill/references/guide.md` exist in both `.tar.gz` and `.zip`.
+10. Verifies `sha256sum -c` (`shasum -a 256 -c` on macOS), including the changelog entry.
+11. Verifies `SKILL.md` hash is identical before and after release.
+12. Confirms `dist/` never leaks into the repository.
 
 ### Full local gate in one pass
 

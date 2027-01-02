@@ -73,9 +73,16 @@ func TestDiscoverErrorsAndEdgeCases(t *testing.T) {
 	}
 	other := t.TempDir()
 	writeSkill(t, filepath.Join(other, "outside"), "outside")
-	targets, err := Discover(root, []string{filepath.Join(other, "*")})
-	if err != nil || len(targets) != 1 || targets[0].Name != "outside" {
-		t.Fatalf("absolute = %#v, %v", targets, err)
+	if _, err := Discover(root, []string{filepath.Join(other, "*")}); err == nil || !strings.Contains(err.Error(), "relative") {
+		t.Fatalf("absolute pattern error = %v", err)
+	}
+	if _, err := Discover(root, []string{"../" + filepath.Base(other) + "/*"}); err == nil || !strings.Contains(err.Error(), "..") {
+		t.Fatalf("traversal pattern error = %v", err)
+	}
+	if err := os.Symlink(other, filepath.Join(root, "linked")); err == nil {
+		if targets, err := Discover(root, []string{"linked"}); err != nil || len(targets) != 0 {
+			t.Fatalf("symlink target = %#v, %v", targets, err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(root, "plain.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
@@ -315,5 +322,25 @@ func TestChangedFilesWithoutGitBinary(t *testing.T) {
 	t.Setenv("PATH", "")
 	if _, err := ChangedFiles(t.TempDir(), "main"); err == nil {
 		t.Fatal("expected error when git is not on PATH")
+	}
+}
+
+func TestResolveWithinRootRejectsEscapesAndSymlinks(t *testing.T) {
+	root := t.TempDir()
+	if _, err := resolveWithinRoot(root, root); err != nil {
+		t.Errorf("root rejected: %v", err)
+	}
+	outside := t.TempDir()
+	if _, err := resolveWithinRoot(root, outside); err == nil {
+		t.Error("outside path accepted")
+	}
+	symlink := filepath.Join(root, "link")
+	if err := os.Symlink(outside, symlink); err == nil {
+		if _, err := resolveWithinRoot(root, symlink); err == nil {
+			t.Error("symlink path accepted")
+		}
+	}
+	if _, err := resolveWithinRoot(root, filepath.Join(root, "missing")); err == nil {
+		t.Error("missing path accepted")
 	}
 }

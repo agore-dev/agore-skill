@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"path"
 	"path/filepath"
 	"sort"
@@ -64,7 +65,36 @@ func sarifURI(d Diagnostic) string {
 	if d.SkillDir != "" && d.SkillDir != "." {
 		uri = path.Join(path.Clean(filepath.ToSlash(d.SkillDir)), uri)
 	}
-	return strings.TrimPrefix(strings.TrimPrefix(uri, "./"), "/")
+	uri = strings.TrimPrefix(strings.TrimPrefix(uri, "./"), "/")
+	if uri == "" || uri == "." {
+		return ""
+	}
+	segments := strings.Split(uri, "/")
+	for i, segment := range segments {
+		segments[i] = url.PathEscape(segment)
+	}
+	return strings.Join(segments, "/")
+}
+
+func cloneSarifRules() []map[string]any {
+	cloned := make([]map[string]any, 0, len(sarifRules))
+	for _, rule := range sarifRules {
+		copyRule := make(map[string]any, len(rule))
+		for k, v := range rule {
+			switch typed := v.(type) {
+			case map[string]any:
+				inner := make(map[string]any, len(typed))
+				for ik, iv := range typed {
+					inner[ik] = iv
+				}
+				copyRule[k] = inner
+			default:
+				copyRule[k] = v
+			}
+		}
+		cloned = append(cloned, copyRule)
+	}
+	return cloned
 }
 func sarifFingerprint(d Diagnostic, uri string) string {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%d\x00%s", d.RuleID, uri, d.Line, d.Message)))
@@ -101,11 +131,12 @@ func ToSARIF(diagnostics []Diagnostic, version string) SarifLog {
 		}
 		results = append(results, result)
 	}
+	rules := cloneSarifRules()
 	return SarifLog{
 		"$schema": SARIFSchema, "version": SARIFVersion,
 		"runs": []map[string]any{{
 			"tool": map[string]any{"driver": map[string]any{
-				"name": "agore-skill", "semanticVersion": version, "informationUri": sarifInformationURI, "rules": sarifRules,
+				"name": "agore-skill", "semanticVersion": version, "informationUri": sarifInformationURI, "rules": rules,
 			}},
 			"columnKind": "utf16CodeUnits", "results": results,
 		}},

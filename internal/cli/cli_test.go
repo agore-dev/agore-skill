@@ -10,7 +10,6 @@ import (
 	"github.com/agore-dev/agore-skill/internal/lint"
 	"github.com/agore-dev/agore-skill/internal/release"
 	"github.com/agore-dev/agore-skill/internal/skill"
-	"github.com/agore-dev/agore-skill/internal/ui"
 	"github.com/agore-dev/agore-skill/internal/workspace"
 	"os"
 	"os/exec"
@@ -60,6 +59,12 @@ func (f *fakeGit) SkillTagPointsAt(root, skill string) (string, error) {
 	}
 	return "", nil
 }
+func (f *fakeGit) LatestTag(root, skill string, rootSkill bool) string     { return "" }
+func (f *fakeGit) PreviousTag(root, skill, relPath, current string) string { return "" }
+func (f *fakeGit) ChangelogCommits(root, skillRelPath, previousTag, currentTag string) ([]string, error) {
+	return nil, nil
+}
+func (f *fakeGit) TagMatchesHEAD(root, tag string) (bool, error) { return true, nil }
 
 type testEnv struct {
 	t   *testing.T
@@ -124,7 +129,7 @@ func TestInitFreshInteractiveAndForce(t *testing.T) {
 	}
 	text := string(workflow)
 	for _, want := range []string{
-		"name: Skill Lifecycle", `branches: ["main"]`, "uses: agore-dev/setup-agore@v0", "plugins: skill",
+		"name: Skill Lifecycle", `branches: ["main"]`, "uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff", "plugins: skill",
 		"agore skill inspect --changed", "agore skill lint --changed --strict",
 		"\n        run: agore skill inspect\n", "\n        run: agore skill lint --strict\n",
 		"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -273,7 +278,7 @@ func TestCreateTemplatesAndErrors(t *testing.T) {
 	if _, err := env.run("create", "demo-skill"); err == nil || !strings.Contains(err.Error(), "--description") {
 		t.Fatalf("description error = %v", err)
 	}
-	if _, err := env.run("create", "Bad_Name", "-d", testDescription); err == nil || !strings.Contains(err.Error(), "kebab-case") {
+	if _, err := env.run("create", "Bad_Name", "-d", testDescription); err == nil || !strings.Contains(err.Error(), "skill name") {
 		t.Fatalf("kebab error = %v", err)
 	}
 	if _, err := env.run("create", "demo-skill", "-t", "fancy", "-d", testDescription); err == nil {
@@ -312,11 +317,11 @@ func TestCreateTemplatesAndErrors(t *testing.T) {
 			t.Errorf("compose(%q,%q) = %q", tc.what, tc.when, got)
 		}
 	}
-	if validateSkillName("demo-skill") != nil {
+	if skill.ValidateName("demo-skill") != nil {
 		t.Error("valid name rejected")
 	}
-	for _, name := range []string{"", "Demo", "demo_skill", "-demo", "demo-", strings.Repeat("a", 65)} {
-		if validateSkillName(name) == nil {
+	for _, name := range []string{"", "Demo", "demo_skill", "-demo", "demo-", "demo--skill", strings.Repeat("a", 65), "技能"} {
+		if skill.ValidateName(name) == nil {
 			t.Errorf("invalid name %q accepted", name)
 		}
 	}
@@ -333,7 +338,7 @@ func TestInspect(t *testing.T) {
 			t.Errorf("missing %q:\n%s", want, out)
 		}
 	}
-	out = env.mustRun("inspect", "--json")
+	out = env.mustRun("inspect", "--format", "json")
 	var reports []inspect.Report
 	if err := json.Unmarshal([]byte(out), &reports); err != nil || len(reports) != 1 || reports[0].SkillName != "demo-skill" || len(reports[0].Files) != 1 {
 		t.Fatalf("reports = %#v, %v", reports, err)
@@ -366,14 +371,14 @@ func TestInspect(t *testing.T) {
 	if out := empty.mustRun("inspect"); !strings.Contains(out, "No skills found") {
 		t.Errorf("empty = %q", out)
 	}
-	if out := empty.mustRun("inspect", "--json"); strings.TrimSpace(out) != "[]" {
+	if out := empty.mustRun("inspect", "--format", "json"); strings.TrimSpace(out) != "[]" {
 		t.Errorf("empty json = %q", out)
 	}
 	env.app.Out = failingWriter{}
 	if _, err := env.run("inspect"); err == nil {
 		t.Error("expected inspect render write error")
 	}
-	if _, err := env.run("inspect", "--json"); err == nil {
+	if _, err := env.run("inspect", "--format", "json"); err == nil {
 		t.Error("expected inspect json write error")
 	}
 }
@@ -395,7 +400,7 @@ func TestLintAndSARIF(t *testing.T) {
 	if _, err := env.run("lint", "warn-skill", "--strict"); !errors.Is(err, ErrLintFailed) {
 		t.Fatalf("strict err = %v", err)
 	}
-	out, err = env.run("lint", "warn-skill", "--json")
+	out, err = env.run("lint", "warn-skill", "--format", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +408,7 @@ func TestLintAndSARIF(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &diagnostics); err != nil || len(diagnostics) != 1 || diagnostics[0].RuleID != "TRIG-001" || diagnostics[0].SkillDir != "skills/warn-skill" {
 		t.Fatalf("diagnostics = %#v, %v", diagnostics, err)
 	}
-	out, err = env.run("lint", "warn-skill", "--sarif")
+	out, err = env.run("lint", "warn-skill", "--format", "sarif")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,14 +443,14 @@ func TestLintAndSARIF(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# no frontmatter\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out, err = bad.run("lint", "bad-skill", "--sarif")
+	out, err = bad.run("lint", "bad-skill", "--format", "sarif")
 	if !errors.Is(err, ErrLintFailed) || !strings.Contains(out, `"message"`) || strings.Contains(out, `"msg"`) {
 		t.Fatalf("bad sarif err=%v out=%s", err, out)
 	}
-	if _, err := bad.run("lint", "bad-skill", "--json", "--sarif"); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Fatalf("conflict = %v", err)
+	if _, err := bad.run("lint", "bad-skill", "--format", "xml"); err == nil || !strings.Contains(err.Error(), "invalid --format") {
+		t.Fatalf("format error = %v", err)
 	}
-	out, err = bad.run("lint", "bad-skill", "--json")
+	out, err = bad.run("lint", "bad-skill", "--format", "json")
 	if !errors.Is(err, ErrLintFailed) {
 		t.Fatalf("broken frontmatter error = %v", err)
 	}
@@ -458,11 +463,11 @@ func TestLintAndSARIF(t *testing.T) {
 	}
 	emptySARIF := newTestEnv(t)
 	emptySARIF.mustRun("init", "--yes")
-	if out = emptySARIF.mustRun("lint", "--sarif"); !strings.Contains(out, `"results": []`) {
+	if out = emptySARIF.mustRun("lint", "--format", "sarif"); !strings.Contains(out, `"results": []`) {
 		t.Errorf("empty sarif = %q", out)
 	}
 	bad.mustRun("create", "warn-skill", "-d", "Use when short.")
-	if _, err := bad.run("lint", "warn-skill", "--sarif", "--strict"); !errors.Is(err, ErrLintFailed) {
+	if _, err := bad.run("lint", "warn-skill", "--format", "sarif", "--strict"); !errors.Is(err, ErrLintFailed) {
 		t.Fatalf("strict sarif = %v", err)
 	}
 	cfg, _ := config.Load(filepath.Join(bad.dir, "agore.yaml"))
@@ -489,11 +494,11 @@ func TestLintAndSARIF(t *testing.T) {
 	if out := empty.mustRun("lint"); !strings.Contains(out, "No skills found") {
 		t.Errorf("empty = %q", out)
 	}
-	if out := empty.mustRun("lint", "--json"); strings.TrimSpace(out) != "[]" {
+	if out := empty.mustRun("lint", "--format", "json"); strings.TrimSpace(out) != "[]" {
 		t.Errorf("empty json = %q", out)
 	}
 	for _, flag := range []string{"--fix", "--fix-dry-run"} {
-		if out := empty.mustRun("lint", flag, "--json"); strings.TrimSpace(out) != "[]" {
+		if out := empty.mustRun("lint", flag, "--format", "json"); strings.TrimSpace(out) != "[]" {
 			t.Errorf("empty %s json = %q", flag, out)
 		}
 		if out := empty.mustRun("lint", flag); !strings.Contains(out, "No skills found") {
@@ -504,7 +509,7 @@ func TestLintAndSARIF(t *testing.T) {
 	if _, err := env.run("lint", "warn-skill"); err == nil {
 		t.Error("expected lint render error")
 	}
-	if _, err := env.run("lint", "warn-skill", "--json"); err == nil {
+	if _, err := env.run("lint", "warn-skill", "--format", "json"); err == nil {
 		t.Error("expected lint json error")
 	}
 }
@@ -548,7 +553,7 @@ func TestLintExplicitDirectoryMissingEntry(t *testing.T) {
 	if !strings.Contains(out, "No skills found") {
 		t.Errorf("default output = %q", out)
 	}
-	out, err := env.run("lint", "skills/orphan", "--json")
+	out, err := env.run("lint", "skills/orphan", "--format", "json")
 	if !errors.Is(err, ErrLintFailed) {
 		t.Fatalf("error = %v\n%s", err, out)
 	}
@@ -661,7 +666,7 @@ func TestLintFixFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, filepath.Join(linkDir, "SKILL.md")); err == nil {
-		if _, err := linkEnv.run("lint", "--fix"); err == nil {
+		if _, err := linkEnv.run("lint", "skills/myskill", "--fix"); err == nil {
 			t.Fatal("expected symlink fix refusal")
 		}
 		if data, _ := os.ReadFile(outside); string(data) != original {
@@ -754,6 +759,7 @@ func TestReleaseSnapshotAndCleanTiming(t *testing.T) {
 }
 func TestReleaseTaggedAndPublishers(t *testing.T) {
 	env := newTestEnv(t)
+	env.git.remote = func(string) (string, error) { return "https://github.com/owner/repo", nil }
 	env.setup()
 	env.git.describe = func(string) (string, error) { return "demo-skill/v1.2.0", nil }
 	var gh []release.GitHubRequest
@@ -945,20 +951,19 @@ func TestNoColorFlagThroughRootCmd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = devNull.Close() }()
-	defer ui.SetNoColor(false)
 	app := NewApp()
 	app.Out, app.Err, app.WorkDir = devNull, devNull, t.TempDir()
 	run := func(args ...string) error { cmd := NewRootCmd(app); cmd.SetArgs(args); return cmd.Execute() }
 	if err := run(); err != nil {
 		t.Fatal(err)
 	}
-	if ui.Title("x") == "x" {
+	if app.UI.Title("x") == "x" {
 		t.Fatal("expected color output on a TTY without --no-color")
 	}
 	if err := run("--no-color"); err != nil {
 		t.Fatal(err)
 	}
-	if ui.Title("x") != "x" {
-		t.Fatalf("--no-color was ignored: %q", ui.Title("x"))
+	if app.UI.Title("x") != "x" {
+		t.Fatalf("--no-color was ignored: %q", app.UI.Title("x"))
 	}
 }

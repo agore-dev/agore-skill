@@ -16,10 +16,12 @@ description: Tag grammar, shared file funnel, exclude globs, archive layout, SHA
 
 When `--tag` is omitted, tag resolution checks only tags on `HEAD` in this order (never falling back to an older tag):
 
-1. CI tag push: `GITHUB_REF_TYPE=tag` with non-empty `GITHUB_REF_NAME`;
-2. With `--skill <name>`: lexicographically first `<skill>/v*` SemVer tag from `git tag --points-at HEAD`;
-3. Lexicographically first `<skill>/v*` or `v*` SemVer tag from `git tag --points-at HEAD`;
-4. Fallback: `git describe --tags --exact-match HEAD`.
+1. Explicit `--tag` (cannot be combined with `--skill`);
+2. CI tag push: `GITHUB_REF_TYPE=tag` with non-empty `GITHUB_REF_NAME`;
+3. With `--skill <name>`: lexicographically first `<skill>/v*` SemVer tag from `git tag --points-at HEAD`;
+4. Lexicographically first `<skill>/v*` or `v*` SemVer tag from `git tag --points-at HEAD`.
+
+In real (non-snapshot) releases, `agore-skill` also verifies `git rev-parse --verify <tag>^{commit}` equals `git rev-parse HEAD`; a tag pointing at another commit aborts before bundling (`--tag` and `--snapshot` are mutually exclusive).
 
 ## Archive layout & determinism
 
@@ -58,6 +60,9 @@ Entry timestamps are pinned to `1980-01-01 00:00:00 UTC` and original file permi
    - Rules ending in `/` (such as `dist/`, `node_modules/`) match that directory and everything inside it, at any depth.
    - Rules without `/` (such as `*.log`) match by file name at any depth.
    - Rules containing `/` (such as `build/out.txt`, optional leading `/`) anchor to the directory containing that `.gitignore`.
+   - Nested `.gitignore` files in subdirectories are loaded during traversal; `!` negation rules are supported with last-match-wins semantics, and `dir/**` rules prune the directory itself during `WalkDir`.
+   - Root `.gitignore` rules are compiled once via `filefilter.Cache` and reused across skills within a command.
+   - Invalid glob patterns return an error; `config.Validate` rejects uncompilable `skill.exclude` patterns instead of silently ignoring them.
 3. **Exclude globs** from `skill.exclude` (see below).
 
 ## Exclude globs
@@ -73,11 +78,12 @@ Patterns come from `skill.exclude` (defaults `evals/**`, `tests/**`, `**/*_test.
 
 ## Checksums
 
-`dist/<skill>_<version>_checksums.txt` lists SHA-256 digests in `<hex>  <basename>` format (`sha256sum -c` compatible):
+`dist/<skill>_<version>_checksums.txt` lists SHA-256 digests in `<hex>  <basename>` format (`sha256sum -c` compatible). It covers the `.zip`, `.tar.gz`, **and** `_CHANGELOG.md`, computed while streaming archives via `io.MultiWriter` rather than re-reading complete archives from disk:
 
 <Terminal title="demo-skill_v0.0.0-snapshot_checksums.txt">
   <TerminalLine type="output" noWrap>b5ade79099be2132e127443f6462e65ee448fbe8c57f9f1ccc20f6b980d85444  demo-skill_v0.0.0-snapshot.zip</TerminalLine>
   <TerminalLine type="output" noWrap>a7cee2e555a1792da1304d646d98952e6f446566724e9d8de9e2190ae28def62  demo-skill_v0.0.0-snapshot.tar.gz</TerminalLine>
+  <TerminalLine type="output" noWrap>9f0a4d4b2c8e0d1d3e5a7b9c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6  demo-skill_v0.0.0-snapshot_CHANGELOG.md</TerminalLine>
 </Terminal>
 
 ## Changelog
@@ -98,7 +104,7 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 ## Changes
 ````
 
-2. **`## Changes`**: `git log <range> --oneline -- <skill-rel-path>` from the newest previous `<skill>/v*` tag (`git tag --list "<skill>/v*" --sort=-v:refname`) to the current tag/HEAD. Snapshot mode or repos without history write `_No changes recorded for this skill._`.
+2. **`## Changes`**: `git log <range> --oneline -- <skill-rel-path>` from the newest previous `<skill>/v*` tag to the current tag. Snapshot mode passes an empty current tag, so it runs `git log HEAD -- <skill-rel-path>` and lists commits touching the skill path; repositories without git history write `_No changes recorded for this skill._`. Commit subjects are sanitized (escape sequences and control characters removed, backticks neutralized, and HTML characters escaped). `slug`, `installTag`, and `SkillName` containing newlines or backticks are rejected. Repository URLs are stripped of embedded credentials before being written to the changelog.
 
 ## Snapshot vs. real release
 
@@ -109,7 +115,9 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 | Clean tree | Not required | Required |
 | `agore.yaml` | Optional (zero-config) | Required |
 | Remote publishing | Never | Configured `publishers` (`github`, `clawhub`) |
-| Changelog commits | None | Path-scoped git log |
+| Changelog commits | All commits touching the skill path on HEAD (`git log HEAD -- path`) | Scoped between previous and current tags |
+| Tag must point at HEAD | Not applicable | Verified (`rev-parse --verify <tag>^{commit}` == HEAD) |
+| Checksums | zip, tar.gz, changelog | zip, tar.gz, changelog |
 
 ## Related
 

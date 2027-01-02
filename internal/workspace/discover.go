@@ -30,6 +30,9 @@ func Discover(root string, patterns []string) ([]Target, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve workspace root: %w", err)
 	}
+	if canonical, evalErr := filepath.EvalSymlinks(absRoot); evalErr == nil {
+		absRoot = canonical
+	}
 	if len(patterns) == 0 {
 		patterns = []string{".", "skills/*"}
 	}
@@ -41,11 +44,11 @@ func Discover(root string, patterns []string) ([]Target, error) {
 			return nil, err
 		}
 		for _, candidate := range candidates {
-			info, err := os.Stat(candidate)
-			if err != nil || !info.IsDir() || !hasSkillFile(candidate) {
+			info, err := os.Lstat(candidate)
+			if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() || !hasSkillFile(candidate) {
 				continue
 			}
-			abs, err := filepath.Abs(candidate)
+			abs, err := resolveWithinRoot(absRoot, candidate)
 			if err != nil {
 				continue
 			}
@@ -71,6 +74,7 @@ func Discover(root string, patterns []string) ([]Target, error) {
 	})
 	return targets, nil
 }
+
 func expand(root, pattern string) ([]string, error) {
 	if pattern == "" {
 		return nil, nil
@@ -78,16 +82,70 @@ func expand(root, pattern string) ([]string, error) {
 	if strings.HasPrefix(pattern, "~") {
 		return nil, fmt.Errorf("unsupported home-relative skill path %q", pattern)
 	}
-	glob := pattern
-	if !filepath.IsAbs(glob) {
-		glob = filepath.Join(root, glob)
+	if filepath.IsAbs(pattern) {
+		return nil, fmt.Errorf("skill path pattern %q must be relative to the workspace root", pattern)
 	}
+	for _, segment := range strings.FieldsFunc(filepath.ToSlash(pattern), func(r rune) bool { return r == '/' }) {
+		if segment == ".." {
+			return nil, fmt.Errorf("skill path pattern %q must not contain '..' path segments", pattern)
+		}
+	}
+	glob := filepath.Join(root, pattern)
 	matches, err := filepath.Glob(glob)
 	if err != nil {
 		return nil, fmt.Errorf("invalid skill path pattern %q: %w", pattern, err)
 	}
-	return matches, nil
+	var safe []string
+	for _, match := range matches {
+		info, err := os.Lstat(match)
+		if err != nil || info.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		resolved, err := resolveWithinRoot(root, match)
+		if err != nil {
+			return nil, err
+		}
+		safe = append(safe, resolved)
+	}
+	return safe, nil
 }
+
+// resolveWithinRoot verifies candidate stays inside root and traverses no
+// symbolic links, returning its canonical path.
+func resolveWithinRoot(absRoot, candidate string) (string, error) {
+	abs, err := filepath.Abs(candidate)
+	if err != nil {
+		return "", err
+	}
+	if rel, err := filepath.Rel(absRoot, abs); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("path %q escapes workspace root %q", candidate, absRoot)
+	}
+	canonical, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", err
+	}
+	if rel, err := filepath.Rel(absRoot, canonical); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("path %q resolves outside workspace root %q", candidate, absRoot)
+	}
+	for cur := abs; ; cur = filepath.Dir(cur) {
+		info, err := os.Lstat(cur)
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("refusing symbolic link path %q", cur)
+		}
+		if cur == absRoot {
+			break
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", fmt.Errorf("path %q escapes workspace root %q", candidate, absRoot)
+		}
+	}
+	return canonical, nil
+}
+
 func hasSkillFile(dir string) bool {
 	_, err := skill.FindEntryFile(dir)
 	return err == nil
@@ -102,6 +160,9 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
+	}
+	if canonical, evalErr := filepath.EvalSymlinks(absRoot); evalErr == nil {
+		absRoot = canonical
 	}
 	seen := map[string]struct{}{}
 	var selected []Target
@@ -118,18 +179,30 @@ func Select(root string, patterns []string, explicit []string) ([]Target, error)
 			}
 		}
 		if match == nil {
+			if strings.HasPrefix(want, "~") {
+				return nil, fmt.Errorf("unsupported home-relative skill path %q", want)
+			}
+			for _, segment := range strings.FieldsFunc(filepath.ToSlash(want), func(r rune) bool { return r == '/' }) {
+				if segment == ".." {
+					return nil, fmt.Errorf("skill target %q must not contain '..' path segments", want)
+				}
+			}
 			path := want
 			if !filepath.IsAbs(path) {
 				path = filepath.Join(absRoot, path)
 			}
-			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() && skill.IsEntryFileName(filepath.Base(path)) {
+			if _, err := resolveWithinRoot(absRoot, path); err != nil {
+				return nil, fmt.Errorf("skill target %q: %w", want, err)
+			}
+			if info, statErr := os.Lstat(path); statErr == nil && !info.IsDir() && skill.IsEntryFileName(filepath.Base(path)) {
 				path = filepath.Dir(path)
 			}
 			// An explicitly named directory is selected even without an entry
 			// file so lint can report the missing entry point instead of a
 			// generic "target not found".
-			if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
-				if abs, absErr := filepath.Abs(path); absErr == nil {
+			if info, statErr := os.Lstat(path); statErr == nil && info.IsDir() {
+				abs, absErr := resolveWithinRoot(absRoot, path)
+				if absErr == nil {
 					rel, _ := filepath.Rel(absRoot, abs)
 					match = &Target{Name: filepath.Base(abs), Dir: abs, RelPath: filepath.ToSlash(filepath.Clean(rel))}
 				}
@@ -154,10 +227,13 @@ func FilterChanged(targets []Target, files []string) []Target {
 	if len(files) == 0 {
 		return nil
 	}
+	cleaned := make([]string, 0, len(files))
+	for _, file := range files {
+		cleaned = append(cleaned, filepath.ToSlash(filepath.Clean(file)))
+	}
 	var filtered []Target
 	for _, target := range targets {
-		for _, file := range files {
-			file = filepath.ToSlash(filepath.Clean(file))
+		for _, file := range cleaned {
 			if target.RelPath == "." {
 				if file == "agore.yaml" || file == "README.md" || file == "README.zh.md" || file == "README.zh-CN.md" || strings.HasPrefix(file, ".github/") {
 					continue

@@ -166,14 +166,14 @@ export async function generateMetadata(props: { params: Promise<{ lang: string }
   };
 }
 
-const publishersYaml = `# agore.yaml
+const publishersYaml = (zh: boolean) => `# agore.yaml
 skill:
   release:
     publishers:
       - type: github
-      # 可选：启用 ClawHub 注册表发布（通过 HTTPS 使用 CLAWHUB_TOKEN）
+${zh ? '      # 可选：启用 ClawHub 注册表发布（通过 HTTPS 使用 CLAWHUB_TOKEN）' : '      # Optional: enable ClawHub registry publishing (HTTPS with CLAWHUB_TOKEN)'}
       # - type: clawhub
-      #   slug: my-skill   # 可选，覆盖注册表中的 Skill slug`;
+${zh ? '      #   slug: my-skill   # 可选，覆盖注册表中的 Skill slug' : '      #   slug: my-skill   # optional registry slug override'}`;
 
 export default async function ReleasePage(props: { params: Promise<{ lang: string }> }) {
   const { lang } = await props.params;
@@ -196,7 +196,7 @@ export default async function ReleasePage(props: { params: Promise<{ lang: strin
     </ul>
   );
 
-  const configPanel = <HighlightedCode code={publishersYaml} lang="yaml" />;
+  const configPanel = <HighlightedCode code={publishersYaml(zhLang)} lang="yaml" />;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -298,7 +298,7 @@ export default async function ReleasePage(props: { params: Promise<{ lang: strin
                 id: 'config',
                 label: t.demoTabs.config,
                 hash: 'publishers',
-                code: publishersYaml,
+                code: publishersYaml(zhLang),
                 content: configPanel,
               },
               {

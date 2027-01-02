@@ -189,15 +189,6 @@ func TestGitHubPublisherErrors(t *testing.T) {
 	})
 	t.Run("upload asset edge cases", func(t *testing.T) {
 		p := &GitHubPublisher{Token: "t"}
-		if err := p.uploadAsset(context.Background(), http.DefaultClient, "http://example.invalid/upload", filepath.Join(dir, "missing")); err == nil {
-			t.Error("expected open error")
-		}
-		if err := p.uploadAsset(context.Background(), http.DefaultClient, "http://example.invalid/upload", dir); err == nil {
-			t.Error("expected non-regular error")
-		}
-		if err := p.uploadAsset(context.Background(), http.DefaultClient, "://bad", asset); err == nil {
-			t.Error("expected request error")
-		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Get("name") != "asset.bin" || r.URL.Query().Get("foo") != "bar" {
 				t.Errorf("query = %q", r.URL.RawQuery)
@@ -205,8 +196,82 @@ func TestGitHubPublisherErrors(t *testing.T) {
 			w.WriteHeader(201)
 		}))
 		defer server.Close()
-		if err := p.uploadAsset(context.Background(), server.Client(), server.URL+"/uploads?foo=bar{?name,label}", asset); err != nil {
+		hostP := &GitHubPublisher{Token: "t", APIBase: server.URL}
+		if err := hostP.uploadAsset(context.Background(), server.Client(), server.URL+"/uploads?foo=bar{?name,label}", filepath.Join(dir, "missing")); err == nil {
+			t.Error("expected open error")
+		}
+		if err := hostP.uploadAsset(context.Background(), server.Client(), server.URL+"/uploads", dir); err == nil {
+			t.Error("expected non-regular error")
+		}
+		if err := hostP.uploadAsset(context.Background(), server.Client(), "://bad", asset); err == nil {
+			t.Error("expected request error")
+		}
+		if err := hostP.uploadAsset(context.Background(), server.Client(), "https://evil.example/upload", asset); err == nil || !strings.Contains(err.Error(), "does not match") {
+			t.Errorf("host mismatch error = %v", err)
+		}
+		if err := hostP.uploadAsset(context.Background(), server.Client(), server.URL+"/uploads?foo=bar{?name,label}", asset); err != nil {
 			t.Errorf("uploadAsset query: %v", err)
 		}
+		// Default API host only accepts uploads.github.com over https.
+		def := &GitHubPublisher{Token: "t", APIBase: "https://api.github.com"}
+		if err := def.uploadAsset(context.Background(), server.Client(), "https://evil.example/upload", asset); err == nil || !strings.Contains(err.Error(), "unexpected upload host") {
+			t.Errorf("default host error = %v", err)
+		}
+		if err := def.uploadAsset(context.Background(), server.Client(), "http://uploads.github.com/upload", asset); err == nil || !strings.Contains(err.Error(), "https") {
+			t.Errorf("plain http upload error = %v", err)
+		}
+		if err := (&GitHubPublisher{Token: "t", APIBase: "http://api.github.com"}).Publish(context.Background(), GitHubRequest{Repository: "owner/repo", Tag: "v1.0.0", NotesFile: notesFile(t)}); err == nil || !strings.Contains(err.Error(), "must use https") {
+			t.Errorf("http api base error = %v", err)
+		}
+		if err := p.Publish(context.Background(), GitHubRequest{Repository: "owner/../repo", Tag: "v1.0.0", NotesFile: notesFile(t)}); err == nil || !strings.Contains(err.Error(), "invalid repository slug") {
+			t.Errorf("slug error = %v", err)
+		}
 	})
+}
+
+func TestGitHubPublisherPrereleaseFlag(t *testing.T) {
+	dir := t.TempDir()
+	notes := filepath.Join(dir, "notes.md")
+	if err := os.WriteFile(notes, []byte("notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		tag  string
+		want bool
+	}{
+		{"v0.5.0", false},
+		{"demo-skill/v1.2.3", false},
+		{"v1.2.3+build-1", false},
+		{"v0.5.0-rc.1", true},
+		{"clean-code/v1.3.3-rc.1", true},
+		{"demo-skill/v1.2.3-rc.1+build.5", true},
+	} {
+		t.Run(tc.tag, func(t *testing.T) {
+			var body map[string]any
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost && r.URL.Path == "/repos/owner/repo/releases" {
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Errorf("decode body: %v", err)
+					}
+					w.WriteHeader(http.StatusCreated)
+					_ = json.NewEncoder(w).Encode(map[string]any{"id": 1})
+					return
+				}
+				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
+			}))
+			defer server.Close()
+			p := &GitHubPublisher{Client: server.Client(), APIBase: server.URL, Token: "token"}
+			if err := p.Publish(context.Background(), GitHubRequest{Repository: "owner/repo", Tag: tc.tag, Title: tc.tag, NotesFile: notes}); err != nil {
+				t.Fatalf("Publish: %v", err)
+			}
+			got, ok := body["prerelease"].(bool)
+			if !ok || got != tc.want {
+				t.Fatalf("prerelease = %#v, want %v (body=%#v)", body["prerelease"], tc.want, body)
+			}
+		})
+	}
+	if !isPrereleaseTag("v1.0.0-rc.1") || isPrereleaseTag("v1.0.0") || isPrereleaseTag("v1.0.0+meta") {
+		t.Error("isPrereleaseTag mismatch")
+	}
 }

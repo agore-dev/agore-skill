@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"github.com/agore-dev/agore-skill/internal/atomicfile"
 	"gopkg.in/yaml.v3"
 	"io/fs"
 	"os"
@@ -18,12 +19,16 @@ import (
 //go:embed templates
 var templateFS embed.FS
 
+// ScriptMode is the executable mode applied to bundled scripts.
+const ScriptMode os.FileMode = 0o755
+
 // TemplateFile is part of the public package API.
 type TemplateFile struct {
 	Path    string
 	Content []byte
 	Mode    os.FileMode
 }
+
 // RenderedTemplate is part of the public package API.
 type RenderedTemplate struct {
 	Name  string
@@ -32,6 +37,7 @@ type RenderedTemplate struct {
 
 // TemplateNames is part of the public package API.
 func TemplateNames() []string { return []string{"minimal", "progressive", "scripted"} }
+
 // RenderTemplate is part of the public package API.
 func RenderTemplate(templateName, skillName, description string) (*RenderedTemplate, error) {
 	if templateName == "" {
@@ -40,9 +46,10 @@ func RenderTemplate(templateName, skillName, description string) (*RenderedTempl
 	if !slices.Contains(TemplateNames(), templateName) {
 		return nil, fmt.Errorf("unknown template %q (allowed: %s)", templateName, strings.Join(TemplateNames(), ", "))
 	}
-	if strings.TrimSpace(skillName) == "" {
-		return nil, fmt.Errorf("skill name is required")
+	if err := ValidateName(strings.TrimSpace(skillName)); err != nil {
+		return nil, err
 	}
+	skillName = strings.TrimSpace(skillName)
 	root := path.Join("templates", templateName)
 	rendered := &RenderedTemplate{Name: templateName}
 	data := struct{ Name, Description string }{skillName, normalizeDescription(description)}
@@ -79,9 +86,11 @@ func RenderTemplate(templateName, skillName, description string) (*RenderedTempl
 	}
 	return rendered, nil
 }
+
 func normalizeDescription(description string) string {
 	return strings.Join(strings.Fields(description), " ")
 }
+
 func yamlScalar(value string) string {
 	data, err := yaml.Marshal(value)
 	if err != nil {
@@ -89,6 +98,7 @@ func yamlScalar(value string) string {
 	}
 	return strings.TrimSuffix(string(data), "\n")
 }
+
 // WriteTemplate is part of the public package API.
 func WriteTemplate(dir string, rendered *RenderedTemplate) error {
 	if rendered == nil || len(rendered.Files) == 0 {
@@ -102,11 +112,8 @@ func WriteTemplate(dir string, rendered *RenderedTemplate) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return fmt.Errorf("create directory for %s: %w", file.Path, err)
 		}
-		if err := os.WriteFile(target, file.Content, file.Mode); err != nil {
+		if err := atomicfile.WriteFile(target, file.Content, file.Mode); err != nil {
 			return fmt.Errorf("write %s: %w", file.Path, err)
-		}
-		if err := os.Chmod(target, file.Mode); err != nil {
-			return fmt.Errorf("chmod %s: %w", file.Path, err)
 		}
 	}
 	return nil

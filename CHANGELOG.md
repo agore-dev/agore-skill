@@ -28,6 +28,92 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **SARIF rule help URI**: `sarifRuleHelpURI` now points to `https://skill.agore.dev/en/docs/reference/lint-rules` instead of the removed `/docs/user/reference/...` path.
 - **Root-skill change filtering**: `FilterChanged` treats `README.zh-CN.md` like `README.md` and `README.zh.md`, so editing the Chinese README no longer triggers root-skill CI work.
 
+
+### Security hardening (v0.5.0)
+
+- **H-01 git argument injection**: unified ref/tag/pattern validation rejects empty, `-`-prefixed, whitespace, control, and invalid revision characters; `ChangedFiles` passes `--` after the revision, tag lookups place options before `--` and patterns after it, and `ChangelogCommits` validates previous/current tags.
+- **H-02 workspace path traversal and symlink escape**: `workspace.expand` rejects absolute paths and `..` segments, rejects symlinked glob matches, and verifies canonical paths stay inside the canonical root; `Select` applies the same root boundary and symlink checks. `skill.FindEntryFile` / `Load` use `os.OpenRoot` + regular-file checks and never load a symlinked `SKILL.md`.
+- **H-03 secret redaction**: `SEC-001` now redacts every match before it reaches terminal, JSON, SARIF, or the release lint gate (`sk-proj-****`, `ghp_****`, `AKIA****`, `/Users/<redacted>`, `C:\Users\<redacted>`), so plaintext keys and local usernames never leak.
+- **H-04 credential stripping and repo slug validation**: `git.RemoteURL`, `init`, `release`, and `RepoSlug` strip embedded `user:token@` credentials; `RepoSlug` and `GitHubPublisher.Publish` require `owner/repo` matching `^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$` without `..`.
+- **H-05 generated workflow hardening**: the embedded workflow uses top-level `permissions: contents: read` with `contents: write` only on the `release` job, pins `agore-dev/setup-agore` to commit `73c087a316e80061d7a7ab9124117105a34bf3ff` (`v0.1.0`), sets `persist-credentials: false` on both checkouts, and adds `timeout-minutes: 15`. `init` validates `workspace.base` as a safe git branch name to prevent YAML injection.
+- **H-06 publisher HTTP trust boundary**: GitHub and ClawHub publishers create dedicated `*http.Client` instances with a 60-second timeout, independent `http.Transport`, and `CheckRedirect` that refuses redirects. Non-test endpoints must be `https://`, and GitHub asset uploads must target `https://uploads.github.com` (default API) or the same host as `APIBase`.
+- **Medium/Low hardening**: repository workflows now use least privilege (`release.yml` split into read-only `dry-run`, `verify-tag`, and scoped `publish`; `codeql.yml` runs on push/PR with `persist-credentials: false`; `ci.yml` passes `github.*` values via `env:`), Dependabot runs weekly with 5 PRs per ecosystem. Non-snapshot releases verify `<tag>^{commit}` == `HEAD`; `*_CHANGELOG.md` is included in `*_checksums.txt`; one collected file list feeds the lint gate, archives, and ClawHub upload. Atomic writes use a shared temp+Sync+Chmod+Rename helper; `SEC-002` rewrites files through a temp file to break hard links; archive temp files are cleaned on error and `zf.Close()`/`tf.Close()` errors are checked. Reads are bounded (1 MiB config, 2 MiB `SKILL.md`, 10 MiB per L3 file, 64 MiB per skill) and binary detection samples only the first 512 bytes. `git` runs with a 30-second context timeout, bounded buffers, and a sanitized environment. `ui.SanitizeText` strips ESC/control sequences; changelogs reject newline/backtick fields and sanitize commit subjects. Glob errors are surfaced, `dir/**` prunes during `WalkDir`, nested `.gitignore` and `!` negations are supported, and root ignore rules are cached across skills. `docs/public/_headers` adds baseline security headers.
+
+### Fixed
+
+- **`lint` parse-blocked cascade**: only frontmatter-dependent rules (`SPEC-002`, `SPEC-003`, `TRIG-001`, `CTX-001`) are skipped when frontmatter is missing/unparsable; `SEC-001`, `SEC-002`, `LAYOUT-001`, `CTX-002`, and `CTX-003` still run.
+- **`lint` swallowed analyzer errors**: `inspect.AnalyzeWithOptions` failures are returned instead of being silently ignored.
+- **`inspect` per-skill budgets**: rendered bars now resolve `skill.lint.overrides` per skill.
+- **Publisher order**: `release` executes publishers strictly in `skill.release.publishers` declaration order.
+- **Performance**: `inspect.Options.SkipVersion` avoids `git` version lookups in `lint` and the release lint gate; `FilterChanged` cleans paths once; `lint --fix` re-lints only modified skills; `SEC-001` tracks line numbers with a cursor; `ParseContent` stores field line numbers from the YAML node; ClawHub's 4 MiB guard includes multipart overhead and drains its writer goroutine on error paths.
+- **State cleanup**: `cli.Version`/`LookupEnv` moved onto `App`, UI color/bar state moved into `ui.Renderer`, `ToSARIF` returns isolated rule copies, and `inspect`/`release` use injectable git interfaces instead of bypassing `App.Git`.
+
+### Breaking changes and migration (v0.5.0, rolling minor Beta)
+
+| Surface | Before | v0.5.0 |
+| --- | --- | --- |
+| `inspect` output | `--json` | `--format text\|json` (default `text`) |
+| `lint` output | `--json` / `--sarif` (mutually exclusive) | `--format text\|json\|sarif` (default `text`) |
+| `lint --format json` severity | `"Error"` / `"Warning"` | lowercase `"error"` / `"warning"` |
+| `lint --format json` skill field | `"skill"` | `"skill_name"` (matches `inspect --format json`) |
+| `lint --strict=false` | ignored when config had `strict: true` | explicitly overrides config `strict: true` |
+| `release --tag` + `--snapshot` / `--skill` | ambiguous / unchecked | mutually exclusive / rejected conflict |
+| `agore.yaml` nested typos / `skill.release.exclude` | silently ignored | strict `KnownFields(true)` error for owned subtrees; unknown top-level siblings such as `eval:` still allowed and preserved by `init --force` |
+| `agore.yaml` validation | first error only / `ignore` unknown IDs ignored | aggregated errors; only 10 known lint rule IDs accepted; negative budgets, duplicate publishers, `github`+`slug`, invalid `workspace.base` and invalid `skill.exclude` globs rejected |
+| `agore.yaml` overrides budgets | zero values could serialize | separate `BudgetOverride` (`*int` + `omitempty`) |
+| Skill names | lint allowed Unicode; `create`/`release` used ASCII regex | single `skill.ValidateName` lowercase ASCII kebab-case rule everywhere; `SPEC-002` reports all naming errors |
+| `SEC-001` output | full match printed | secrets/local paths redacted |
+| Release tag check | tag could point elsewhere | non-snapshot requires tag commit == `HEAD` |
+| Checksums | zip + tar.gz | zip + tar.gz + `_CHANGELOG.md` |
+| `.gitignore` negation / nested files | ignored | supported (last match wins); nested `.gitignore` loaded during traversal |
+| Publisher ordering | hard-coded GitHub then ClawHub | declaration order in `skill.release.publishers` |
+| `agore-skill init` workflow | `contents: write` globally, `setup-agore@v0`, credentials persisted | read-only default, release-scoped write, SHA-pinned action, `persist-credentials: false`, 15-minute timeouts |
+| `docs` Beta policy | pre-1.0 mixed signals | rolling `v0.x` minor releases until `v1.0`; breaking changes documented here with migration table |
+
+### Migration guide to `v0.5.0`
+
+1. Replace `inspect --json` with `inspect --format json` and `lint --json`/`--sarif` with `lint --format json`/`--format sarif` in scripts and CI.
+2. Update JSON consumers: read `severity` as lowercase and use `skill_name` instead of `skill`.
+3. Remove `skill.release.exclude` if present; keep exclusions in `skill.exclude`. Fix any typo'd keys under `version`, `project`, `workspace`, or `skill`.
+4. Move any `slug` off a `type: github` publisher (only ClawHub uses `slug`), remove duplicate publisher types, and keep at most the 10 valid lint rule IDs in `ignore` lists.
+5. Rename any non-ASCII or non-ASCII-kebab skill names to lowercase ASCII kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`, ≤64 chars).
+6. Re-run `agore-skill init --force` in repositories to regenerate the hardened workflow; unknown top-level domains such as `eval:` are preserved.
+7. If you rely on snapshot changelogs, note they now list commits touching the skill path on `HEAD`; release tags must point at `HEAD`.
+
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- **Unified setup action and per-skill lint overrides**: `agore-skill init` generates a workflow using `agore-dev/setup-agore` with `plugins: skill`; `skill.lint.overrides` supports per-skill `strict`, `ignore`, and budget overrides keyed by name or relative path, applied consistently by `inspect`, `lint`, and `release`.
+- **BRAND refreshed static docs**: warm paper-ink redesign, feature pages, slim `/docs`, and unified `@agore` registry lockup.
+
+### Changed
+
+- Docs site navigation, bilingual feature pages, VHS recordings, and accessibility refinements.
+- Repository contribution language policy added to `AGENTS.md`; English docs aligned with the Chinese source.
+
+### Fixed
+
+- Root-skill changed filtering and Windows-aware script mode handling; generated workflows keep the configured base branch.
+
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- **Lint autofix and SARIF**: `lint --fix` / `--fix-dry-run` with lazy per-rule fix hooks, `lint --sarif` for GitHub code scanning, and strict exit-code behavior.
+- **HTTP publishers**: GitHub Releases and optional ClawHub direct directory upload both use pure HTTPS APIs with `GITHUB_TOKEN` / `CLAWHUB_TOKEN`; `release --snapshot` works zero-config.
+- **Flattened bilingual docs**: redesigned feature pages and docs site, refreshed brand lockup, and updated VHS demos.
+
+### Changed
+
+- Removed the top-level `eval` command; evaluation lives in `agore-eval`.
+- Reworked CI to split the fast gate from release-branch validation and added a Homebrew cask/winget-compatible GoReleaser setup.
+- Hardened GitHub Actions permissions and checkout credential handling; fixed release tag validation.
+
+### Fixed
+
+- Skill validation aligned with skills-ref, frontmatter reference extraction handles `./` prefixes and trailing punctuation, CRLF/BOM files parse consistently, and the release lint gate runs before writing archives.
+
 ## [0.2.0] - 2026-12-06
 
 Phase 2 closes the MVP loop: the CLI now reports its release version and shell completions, every command shares one file-filtering funnel, progressive disclosure is followed transitively, and version state is visible in `inspect`.

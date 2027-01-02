@@ -7,16 +7,18 @@ on:
       - "*/v*"
       - "v*"
 permissions:
-  contents: write
+  contents: read
 jobs:
   verify:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: agore-dev/setup-agore@v0
+          persist-credentials: false
+      - uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
         with:
           plugins: skill
       - name: Inspect changed skills
@@ -34,11 +36,15 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: agore-dev/setup-agore@v0
+          persist-credentials: false
+      - uses: agore-dev/setup-agore@73c087a316e80061d7a7ab9124117105a34bf3ff # v0.1.0
         with:
           plugins: skill
       - name: Release skill
