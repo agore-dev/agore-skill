@@ -32,6 +32,8 @@ func TestParseReleaseTag(t *testing.T) {
 		{"diataxis/v1.2.0", names, ParsedTag{"diataxis", "v1.2.0"}, false},
 		{"alpha/v0.0.0", nil, ParsedTag{"alpha", "v0.0.0"}, false},
 		{"alpha/v1.2.3-rc.1+build.5", names, ParsedTag{"alpha", "v1.2.3-rc.1+build.5"}, false},
+		{"diataxis/v1.2.3-rc.1", names, ParsedTag{"diataxis", "v1.2.3-rc.1"}, false},
+		{"v1.2.3-rc.1", []string{"alpha"}, ParsedTag{"alpha", "v1.2.3-rc.1"}, false},
 		{"v2.3.4", []string{"alpha"}, ParsedTag{"alpha", "v2.3.4"}, false},
 		{"v2.3.4", names, ParsedTag{}, true},
 		{"v2.3.4", nil, ParsedTag{}, true},
@@ -54,7 +56,7 @@ func TestParseReleaseTag(t *testing.T) {
 			t.Errorf("ParseReleaseTag(%q) = %#v, %v want %#v", tc.tag, got, err, tc.want)
 		}
 	}
-	if !IsSemver("v1.2.3") || IsSemver("1.2.3") {
+	if !IsSemver("v1.0.0-rc.1") || !IsSemver("v1.2.3-rc.1+build.5") || !IsSemver("v1.2.3") || IsSemver("1.2.3") {
 		t.Error("IsSemver mismatch")
 	}
 }

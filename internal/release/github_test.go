@@ -228,3 +228,50 @@ func TestGitHubPublisherErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestGitHubPublisherPrereleaseFlag(t *testing.T) {
+	dir := t.TempDir()
+	notes := filepath.Join(dir, "notes.md")
+	if err := os.WriteFile(notes, []byte("notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		tag  string
+		want bool
+	}{
+		{"v0.5.0", false},
+		{"demo-skill/v1.2.3", false},
+		{"v1.2.3+build-1", false},
+		{"v0.5.0-rc.1", true},
+		{"clean-code/v1.3.3-rc.1", true},
+		{"demo-skill/v1.2.3-rc.1+build.5", true},
+	} {
+		t.Run(tc.tag, func(t *testing.T) {
+			var body map[string]any
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost && r.URL.Path == "/repos/owner/repo/releases" {
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Errorf("decode body: %v", err)
+					}
+					w.WriteHeader(http.StatusCreated)
+					_ = json.NewEncoder(w).Encode(map[string]any{"id": 1})
+					return
+				}
+				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
+			}))
+			defer server.Close()
+			p := &GitHubPublisher{Client: server.Client(), APIBase: server.URL, Token: "token"}
+			if err := p.Publish(context.Background(), GitHubRequest{Repository: "owner/repo", Tag: tc.tag, Title: tc.tag, NotesFile: notes}); err != nil {
+				t.Fatalf("Publish: %v", err)
+			}
+			got, ok := body["prerelease"].(bool)
+			if !ok || got != tc.want {
+				t.Fatalf("prerelease = %#v, want %v (body=%#v)", body["prerelease"], tc.want, body)
+			}
+		})
+	}
+	if !isPrereleaseTag("v1.0.0-rc.1") || isPrereleaseTag("v1.0.0") || isPrereleaseTag("v1.0.0+meta") {
+		t.Error("isPrereleaseTag mismatch")
+	}
+}

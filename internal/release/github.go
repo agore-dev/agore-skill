@@ -58,6 +58,17 @@ func (p *GitHubPublisher) Publish(ctx context.Context, req GitHubRequest) error 
 	return p.publishREST(ctx, req)
 }
 
+func isPrereleaseTag(tag string) bool {
+	tag = strings.TrimSpace(tag)
+	if idx := strings.LastIndex(tag, "/"); idx >= 0 {
+		tag = tag[idx+1:]
+	}
+	if idx := strings.IndexByte(tag, '+'); idx >= 0 {
+		tag = tag[:idx]
+	}
+	return strings.Contains(tag, "-")
+}
+
 func validateGitTag(tag string) error {
 	if tag == "" || strings.HasPrefix(tag, "-") || strings.ContainsAny(tag, " \t\r\n") {
 		return fmt.Errorf("invalid git tag %q", tag)
@@ -80,7 +91,12 @@ func (p *GitHubPublisher) publishREST(ctx context.Context, req GitHubRequest) er
 	if err != nil {
 		return fmt.Errorf("read release notes %s: %w", req.NotesFile, err)
 	}
-	body, err := json.Marshal(map[string]any{"tag_name": req.Tag, "name": req.Title, "body": string(notes)})
+	body, err := json.Marshal(map[string]any{
+		"tag_name":   req.Tag,
+		"name":       req.Title,
+		"body":       string(notes),
+		"prerelease": isPrereleaseTag(req.Tag),
+	})
 	if err != nil {
 		return err
 	}
