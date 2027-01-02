@@ -779,7 +779,7 @@ func TestReleaseTaggedAndPublishers(t *testing.T) {
 	}
 	// Clawhub configured, GitHub omitted.
 	cfg, _ := config.Load(filepath.Join(env.dir, "agore.yaml"))
-	cfg.Skill.Release.Publishers = []config.PublisherConfig{{Type: config.PublisherClawhub, Slug: "acme-skill"}}
+	cfg.Skill.Release.Publishers = []config.PublisherConfig{{Type: config.PublisherClawhub, Slug: "acme-skill", Owner: "@agore-dev"}}
 	_ = config.Save(filepath.Join(env.dir, "agore.yaml"), cfg)
 	gh = nil
 	out = env.mustRun("release", "--tag", "v2.0.0")
@@ -787,7 +787,7 @@ func TestReleaseTaggedAndPublishers(t *testing.T) {
 		t.Fatalf("clawhub out=%q gh=%#v ch=%#v", out, gh, ch)
 	}
 	cr := ch[0]
-	if cr.Version != "v2.0.0" || cr.Slug != "acme-skill" || cr.SkillDir == "" || cr.Root != env.dir || !strings.HasSuffix(cr.ChangelogPath, "demo-skill_v2.0.0_CHANGELOG.md") || len(cr.Exclude) == 0 {
+	if cr.Version != "v2.0.0" || cr.Slug != "acme-skill" || cr.Owner != "@agore-dev" || cr.SkillDir == "" || cr.Root != env.dir || !strings.HasSuffix(cr.ChangelogPath, "demo-skill_v2.0.0_CHANGELOG.md") || len(cr.Exclude) == 0 {
 		t.Errorf("clawhub request = %#v", cr)
 	}
 	// GitHub env tag and publisher failure.

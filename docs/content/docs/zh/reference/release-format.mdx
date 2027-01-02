@@ -108,6 +108,24 @@ npx skills add agore-dev/my-repo@diataxis/v1.2.0 --skill diataxis
 
 2. **路径限定提交列表（`## Changes`）**：执行 `git log <range> --oneline -- <skill-rel-path>`，只列出改动过该 Skill 目录的提交。上一个版本 Tag 通过 `git tag --list --sort=-v:refname -- "<skill>/v*"` 选取，区间为 `<previous-tag>..<current-tag>`。快照模式不传当前 Tag，因此执行 `git log HEAD -- <skill-rel-path>` 列出触及该 Skill 路径的提交；没有 Git 历史时写入 `_No changes recorded for this skill._`。提交标题会被净化（剥离转义/控制字符、中和反引号、转义 HTML 字符）；`slug`、`installTag`、`SkillName` 含换行或反引号会被拒绝；写入 Changelog 前仓库 URL 中的嵌入凭据会被剥离。
 
+## ClawHub 组织发布
+
+`clawhub` 发布器支持可选的 `owner` 组织标识，用于发布到共享的组织命名空间，而非 `CLAWHUB_TOKEN` 所属个人账号：
+
+```yaml
+skill:
+  release:
+    publishers:
+      - type: github
+      - type: clawhub
+        slug: my-skill
+        owner: agore-dev
+```
+
+- `owner` 会先去除首尾空白与可选前导 `@`（如 `@agore-dev` → `agore-dev`），再按 `^[A-Za-z0-9][A-Za-z0-9_-]*$` 校验，长度为 1..64。包含 `/`、`..`、空白或控制字符的取值会被拒绝。
+- 规范化后的 owner 非空时，`POST /api/v1/skills` 的 JSON `payload` 会包含 `"ownerHandle": "<owner>"`。省略 `owner` 时 payload 不输出该键，行为保持发布到 Token 所属个人账号。
+- `owner` 仅允许用于 `type: clawhub`，在 `type: github` 上配置会导致配置校验失败。
+
 ## 快照模式与正式发布对照
 
 | 维度 | `--snapshot` 快照模式 | 正式发布 |

@@ -128,7 +128,7 @@ func TestReleaseFlagsAndPublisherOrder(t *testing.T) {
 	}
 	cfg, _ := config.Load(filepath.Join(env.dir, "agore.yaml"))
 	cfg.Skill.Release.Publishers = []config.PublisherConfig{
-		{Type: config.PublisherClawhub, Slug: "demo-skill"},
+		{Type: config.PublisherClawhub, Slug: "demo-skill", Owner: "agore-dev"},
 		{Type: config.PublisherGitHub},
 	}
 	if err := config.Save(filepath.Join(env.dir, "agore.yaml"), cfg); err != nil {
@@ -145,13 +145,16 @@ func TestReleaseFlagsAndPublisherOrder(t *testing.T) {
 		if len(req.Files) == 0 {
 			t.Error("clawhub did not reuse bundle file list")
 		}
+		if req.Owner != "agore-dev" {
+			t.Errorf("clawhub owner = %q", req.Owner)
+		}
 		return nil
 	}
 	out := env.mustRun("release", "--verbose")
 	if len(order) != 2 || order[0] != "clawhub" || order[1] != "github" {
 		t.Fatalf("publisher order = %#v", order)
 	}
-	if !strings.Contains(out, "Published demo-skill v1.0.0 to ClawHub") || !strings.Contains(out, "debug:") {
+	if !strings.Contains(out, "Published demo-skill v1.0.0 to ClawHub") || !strings.Contains(out, "debug:") || !strings.Contains(out, "owner agore-dev") {
 		t.Errorf("output = %q", out)
 	}
 }

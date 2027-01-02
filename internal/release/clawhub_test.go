@@ -165,6 +165,45 @@ func TestClawhubNoZipExtractionAndSlugOverride(t *testing.T) {
 	}
 }
 
+func TestClawhubOwnerHandlePayload(t *testing.T) {
+	cases := []struct {
+		owner string
+		want  string
+	}{
+		{"", ""},
+		{"agore-dev", "agore-dev"},
+		{"@agore-dev", "agore-dev"},
+		{"  @agore-dev  ", "agore-dev"},
+	}
+	for _, tc := range cases {
+		t.Run("owner="+tc.owner, func(t *testing.T) {
+			server, captured := clawhubServer(t, http.StatusOK, `{"ok":true}`, nil)
+			skillDir := writeClawSkill(t, map[string]string{"SKILL.md": "---\nname: demo-skill\n---\n"})
+			p := &ClawhubPublisher{Client: server.Client(), APIBase: server.URL, Token: "t"}
+			if err := p.Publish(context.Background(), ClawhubRequest{SkillDir: skillDir, Version: "v1.0.0", Owner: tc.owner}); err != nil {
+				t.Fatal(err)
+			}
+			got, ok := captured.payload["ownerHandle"]
+			if tc.want == "" {
+				if ok {
+					t.Fatalf("payload unexpectedly includes ownerHandle: %#v", captured.payload)
+				}
+				return
+			}
+			if !ok || got != tc.want {
+				t.Fatalf("payload ownerHandle = %#v (present=%v), want %q", got, ok, tc.want)
+			}
+		})
+	}
+	skillDir := writeClawSkill(t, map[string]string{"SKILL.md": "x"})
+	for _, owner := range []string{"@", "   ", "agore/dev", "..", "agore dev", "-bad", "bad!", strings.Repeat("a", 65), "agore\x00dev", "@@agore-dev"} {
+		err := (&ClawhubPublisher{Token: "t", APIBase: "http://example.invalid"}).Publish(context.Background(), ClawhubRequest{SkillDir: skillDir, Version: "v1.0.0", Owner: owner})
+		if err == nil || !strings.Contains(err.Error(), "invalid owner") {
+			t.Errorf("owner %q error = %v", owner, err)
+		}
+	}
+}
+
 func TestClawhubPublisherErrors(t *testing.T) {
 	skillDir := writeClawSkill(t, map[string]string{"SKILL.md": "x"})
 	req := ClawhubRequest{SkillDir: skillDir, Version: "v1.0.0"}

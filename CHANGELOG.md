@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **ClawHub organization publishing**: `skill.release.publishers[].owner` is a new optional field on the `clawhub` publisher. Surrounding whitespace and an optional leading `@` are stripped (`@agore-dev` → `agore-dev`), and the normalized handle must match `^[A-Za-z0-9][A-Za-z0-9_-]*$` (1..64 characters). When set, the ClawHub `POST /api/v1/skills` payload includes `"ownerHandle"` to publish into that organization's namespace; when omitted, `ownerHandle` is not sent and publishing stays on the token owner's personal account. Configuring `owner` on the `github` publisher fails validation.
 - **Per-skill lint overrides**: `skill.lint.overrides` in `agore.yaml` accepts overrides keyed by Skill name or workspace-relative path. Non-zero budget fields override only the selected Skill, `ignore` entries append to the global ignore list, and optional `strict` overrides warning blocking for that Skill in `lint` and `release`. Configs without `overrides` keep the previous behavior unchanged.
 - **Modern secret detection and placeholder filtering**: `SEC-001` now detects OpenAI `sk-proj-` / `sk-svcacct-` / `sk-admin-`, Anthropic `sk-ant-`, and GitHub Fine-grained `github_pat_` credentials in addition to its existing patterns, while skipping common placeholders and repeated-character fixture values.
 
